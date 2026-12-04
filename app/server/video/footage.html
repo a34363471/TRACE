@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{overflow:hidden;background:#07070f;font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;color:#f5f7fb}
+#stage{position:relative;overflow:hidden;width:var(--W);height:var(--H)}
+.abs{position:absolute}
+em{font-style:normal;color:var(--hi)}
+.promo.h{--hi:#ffd54a}.promo.v{--hi:#ff5db4}.howto{--hi:#ffd54a}
+.promo.h #stage{background:radial-gradient(ellipse at 50% 15%,rgba(244,201,93,.18),transparent 55%),#0b0d12}
+.promo.h #floor{position:absolute;left:-40%;right:-40%;top:52%;height:120%;transform-origin:50% 0;transform:perspective(700px) rotateX(72deg);
+ background-image:linear-gradient(rgba(244,201,93,.38) 2px,transparent 2px),linear-gradient(90deg,rgba(244,201,93,.38) 2px,transparent 2px);background-size:140px 140px}
+.promo.h #fade{position:absolute;left:0;right:0;top:46%;height:22%;background:linear-gradient(#0b0d12,transparent)}
+.promo.v #stage{background:radial-gradient(circle at 18% 28%,rgba(124,92,255,.34),transparent 34%),radial-gradient(circle at 86% 74%,rgba(255,63,164,.26),transparent 34%),#07070f}
+.howto #stage{background:linear-gradient(180deg,#101b33,#0a0f1d)}
+#bg{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);object-fit:cover;filter:blur(26px) brightness(.38);display:none}
+.howto .card{border-radius:0;box-shadow:none}
+.star{position:absolute;width:6px;height:6px;background:#cfc4ff}
+#brand{left:40px;top:26px;font-size:24px;color:#9aa4b8}
+#chip{left:40px;top:66px;padding:6px 20px;border-radius:999px;background:#f4c95d;color:#2a2108;font-weight:900;font-size:26px}
+.promo.v #brand,.promo.v #chip,.howto #brand,.howto #chip{display:none}
+#head{left:0;right:0;top:130px;text-align:center;font-weight:900;font-size:84px;padding:0 40px}
+#head span{display:inline-block;white-space:pre}
+#bar{left:34px;right:34px;top:44px;padding:26px 34px 28px;border-radius:26px;background:rgba(14,22,40,.9);box-shadow:0 18px 40px rgba(0,0,0,.45)}
+#barTop{display:flex;align-items:center;justify-content:space-between;gap:20px}
+#bar b{font-size:27px;color:#2a2108;background:#f4a93d;border-radius:999px;padding:4px 18px;white-space:nowrap;overflow:hidden;max-width:60%}
+#bar span{display:block;font-size:48px;font-weight:900;margin-top:16px}
+#dots{display:flex;gap:10px}
+#dots i{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.45);font:700 24px/38px sans-serif;font-style:normal;text-align:center;color:#c9d2e3}
+#dots i.on{border-color:#f4a93d;background:#f4a93d;color:#2a2108}
+.howto.h #bar{left:40px;right:auto;min-width:760px;top:30px;padding:16px 26px}.howto.h #bar span{font-size:36px;margin-top:8px}
+.howto #cap .zh{display:inline-block;background:rgba(10,15,29,.86);border-radius:18px;padding:12px 30px;font-size:52px}
+.howto.h #cap .zh{font-size:44px}
+.card{position:absolute;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 70px rgba(0,0,0,.6),0 0 0 3px rgba(255,255,255,.18)}
+.card img{position:absolute;max-width:none}
+#host{background:var(--host) bottom/contain no-repeat;transform-origin:50% 100%;filter:drop-shadow(0 14px 20px rgba(0,0,0,.55))}
+.h #host{left:36px;bottom:-6px;width:230px;height:424px}
+.v #host{left:30px;bottom:14px;width:120px;height:220px}
+.howto #host{display:none}
+#cap{left:0;right:0;text-align:center;text-shadow:0 4px 18px rgba(0,0,0,.9);padding:0 40px}
+#cap .zh{font-weight:900}
+#cap .en{color:#c9d2e3;font-weight:700;margin-top:8px}
+.h #cap{bottom:44px}.promo.h #cap{padding-left:240px}
+.h #cap .zh{font-size:52px}.h #cap .en{font-size:25px}
+.v #cap{top:1560px}
+.v #cap .zh{font-size:56px}.v #cap .en{font-size:30px}
+#big{left:0;right:0;text-align:center;font-weight:900;padding:0 60px}
+.h #big{top:230px;font-size:104px}.promo.h #big{padding-left:240px}
+.v #big{top:520px;font-size:100px}
+#big div{margin-bottom:26px}
+#big .item{font-size:.55em;display:inline-block;margin:0 10px 22px;padding:14px 34px;border-radius:20px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+#big .arrow{font-size:.55em;color:var(--hi);display:inline-block;margin:0 4px}
+.v #big .item{display:table;margin:0 auto 14px}.v #big .arrow{display:block}
+.howto.v #big{top:420px}.howto #big div:first-child{padding-bottom:22px;background:linear-gradient(#f4a93d,#f4a93d) bottom center/180px 6px no-repeat}
+#big .row{display:flex;align-items:center;gap:26px;width:760px;margin:0 auto 18px;padding:20px 30px;border-radius:20px;background:rgba(20,32,56,.88);font-size:46px;text-align:left}
+#big .row i{flex:none;width:60px;height:60px;border-radius:50%;background:#f4a93d;color:#2a2108;font:900 32px/60px sans-serif;font-style:normal;text-align:center}
+.h #big .row{font-size:36px;margin-bottom:10px;padding:10px 24px}
+#logo{left:50%;width:300px;height:300px;margin-left:-150px;border-radius:64px;background:#fff8e8 var(--host) 50% 12%/200px no-repeat;box-shadow:0 0 0 8px #f4c95d,0 0 110px rgba(244,201,93,.55)}
+.h #logo{top:130px}.v #logo{top:430px;box-shadow:0 0 0 8px #7c5cff,0 0 110px rgba(124,92,255,.7)}
+#word{left:0;right:0;text-align:center;font-weight:900;padding:0 60px}
+.h #word{top:480px;font-size:110px}.v #word{top:800px;font-size:100px}
+#word small{display:block;font-size:46px;letter-spacing:4px;color:#c9d2e3;margin-top:14px}
+#flash{inset:0;background:#fff;opacity:0}
+#wipe{position:absolute;inset:0}
+#wipe i{position:absolute;background:#7c5cff}
+</style></head><body>
+<div id="stage">
+ <img id="bg"><div id="floor"></div><div id="fade"></div><div id="stars"></div>
+ <div id="brand" class="abs"></div><div id="chip" class="abs"></div>
+ <div id="head" class="abs"></div>
+ <div id="prev" class="card"><img></div>
+ <div id="card" class="card"><img></div>
+ <div id="bar" class="abs"><div id="barTop"><b></b><div id="dots"></div></div><span></span></div>
+ <div id="big" class="abs"></div>
+ <div id="logo" class="abs"></div><div id="word" class="abs"></div>
+ <div id="host" class="abs"></div>
+ <div id="cap" class="abs"><div class="zh"></div><div class="en"></div></div>
+ <div id="wipe"></div><div id="flash" class="abs"></div>
+</div>
+<script>
+const DATA = /*DATA*/null/*END*/;
+const V = DATA.v, W = V ? 1080 : 1920, H = V ? 1920 : 1080, PROMO = DATA.look === 'promo';
+const root = document.documentElement;
+root.className = DATA.look + (V ? ' v' : ' h');
+root.style.setProperty('--W', W + 'px'); root.style.setProperty('--H', H + 'px');
+if (DATA.host) root.style.setProperty('--host', `url(${DATA.host})`);
+const $ = (q) => document.querySelector(q);
+const clamp = (x) => Math.max(0, Math.min(1, x)), ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const back = (x) => { x = clamp(x) - 1; return 1 + x * x * (2.7 * x + 1.7) };
+const ESC = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const HI = (t) => ESC(t).replace(/\{(.*?)\}/g, '<em>$1</em>');
+const S = DATA.scenes;
+const ZOOM = { 左: [0, .15, .62, .7], 右: [.38, .15, .62, .7], 中: [.18, .15, .64, .7], 上: [.12, 0, .76, .62], 下: [.12, .38, .76, .62] };
+$('#brand').textContent = DATA.series;
+const stars = Array.from({ length: PROMO && V ? 60 : 0 }, (_, i) => { const e = document.createElement('div'); e.className = 'star'; e.x = (i * 389) % 1080; e.y = (i * 733) % 1920; $('#stars').appendChild(e); return e });
+const cells = [], CS = 120;
+for (let y = 0; y < H; y += CS) for (let x = 0; x < W; x += CS) { const e = document.createElement('i'); e.d = (x / W + (1 - y / H)) / 2; e.style.left = x + 'px'; e.style.top = y + 'px'; $('#wipe').appendChild(e); cells.push(e) }
+const BOX = PROMO ? (V ? { x: 20, y: 430, w: 1040, h: 1060 } : { x: 330, y: 50, w: 1540, h: 850 }) : { x: 0, y: 0, w: W, h: H };
+if (!PROMO && DATA.bg) $('#bg').src = DATA.bg;
+let lastHead = '';
+
+// draw one footage scene into a card; view = which part of the picture is shown, p = progress through the scene
+async function footage(card, s, lt, opacity) {
+  const m = s.media, img = card.firstElementChild;
+  const f = Math.min(m.n, Math.max(1, Math.floor(lt * DATA.fps) + 1));
+  const url = `${m.dir}/${String(f).padStart(5, '0')}.jpg`;
+  if (img.getAttribute('src') !== url) { img.src = url; await img.decode() }
+  const len = s.b - s.a, p = clamp(lt / len);
+  let view = [0, 0, 1, 1];
+  if (s.zoom) { const q = (() => { const x = clamp((p - .3) / .45); return x * x * (3 - 2 * x) })(); view = view.map((a, i) => a + (ZOOM[s.zoom][i] - a) * q) }
+  else { const k = .05 * p; view = [k / 2, k / 2, 1 - k, 1 - k] } // gentle push in
+  // how-to: footage shaped like the video fills the whole screen; other shapes are shown whole over the blurred picture
+  if (!PROMO && Math.abs(m.w / m.h - W / H) / (W / H) < .15) {
+    const k = Math.max(W / (view[2] * m.w), H / (view[3] * m.h)), iw = m.w * k, ih = m.h * k;
+    const x = Math.min(0, Math.max(W - iw, W / 2 - (view[0] + view[2] / 2) * iw)), y = Math.min(0, Math.max(H - ih, H / 2 - (view[1] + view[3] / 2) * ih));
+    Object.assign(card.style, { display: 'block', left: '0px', top: '0px', width: W + 'px', height: H + 'px', transform: 'none', opacity });
+    Object.assign(img.style, { width: iw + 'px', height: ih + 'px', left: x + 'px', top: y + 'px' });
+    return;
+  }
+  const ar = (view[2] * m.w) / (view[3] * m.h);
+  let cw = BOX.w, ch = cw / ar; if (ch > BOX.h) { ch = BOX.h; cw = ch * ar }
+  const intro = PROMO ? .9 + .1 * back(lt / .4) : 1;
+  Object.assign(card.style, { display: 'block', left: BOX.x + (BOX.w - cw) / 2 + 'px', top: BOX.y + (BOX.h - ch) / 2 + 'px', width: cw + 'px', height: ch + 'px', transform: `scale(${intro})`, opacity });
+  const iw = cw / view[2], ih = ch / view[3];
+  Object.assign(img.style, { width: iw + 'px', height: ih + 'px', left: -view[0] * iw + 'px', top: -view[1] * ih + 'px' });
+}
+
+async function render(t) {
+  let k = S.findIndex((s) => t >= s.a && t < s.b); if (k < 0) k = S.length - 1;
+  const s = S[k], lt = t - s.a;
+  $('#floor').style.backgroundPosition = `0 ${t * 26}px`;
+  stars.forEach((e, i) => { e.style.left = e.x + 'px'; e.style.top = (e.y + t * (8 + i % 5 * 5)) % 1920 + 'px'; e.style.opacity = .25 + .5 * Math.abs(Math.sin(t * 1.7 + i)) });
+  // captions
+  let line = null; for (const l of s.lines) if (t >= l.t0 - .05) line = l;
+  const speaking = line && t <= line.t1;
+  $('#cap').style.display = line ? 'block' : 'none';
+  if (line) { $('#cap .zh').innerHTML = HI(line.zh); $('#cap .en').textContent = line.en; const q = ease((t - line.t0 + .05) / .22); $('#cap').style.opacity = q; $('#cap').style.transform = `translateY(${(1 - q) * 24}px)` }
+  $('#host').style.transform = `translateY(${speaking ? -Math.abs(Math.sin(t * 9)) * 7 : 0}px) scale(${1 + Math.sin(t * 2.2) * .008})`;
+  // footage (how-to scenes cross-fade into each other)
+  const isClip = s.type === 'clip';
+  const fade = !PROMO && k > 0 && S[k - 1].type === 'clip' && lt < .4;
+  if (isClip) await footage($('#card'), s, lt, PROMO ? ease(lt / .2) : ease(lt / .4)); else $('#card').style.display = 'none';
+  if (isClip && fade) await footage($('#prev'), S[k - 1], S[k - 1].b - S[k - 1].a, 1 - lt / .4); else $('#prev').style.display = 'none';
+  // headers
+  $('#chip').textContent = isClip && s.title ? s.title : '';
+  $('#chip').style.visibility = isClip && s.title ? 'visible' : 'hidden';
+  const headOn = PROMO && V && isClip && s.title;
+  $('#head').style.display = headOn ? 'block' : 'none';
+  if (headOn) {
+    if (lastHead !== k) { lastHead = k; $('#head').innerHTML = [...s.title].map((c) => `<span>${ESC(c)}</span>`).join('') }
+    [...$('#head').children].forEach((c, i) => { const q = ease((lt - i * .045) / .2); c.style.opacity = q; c.style.transform = `translateY(${(1 - q) * 40}px)` });
+  }
+  const barOn = !PROMO && isClip;
+  $('#bar').style.display = barOn ? 'block' : 'none';
+  if (barOn) {
+    $('#bar b').textContent = DATA.series; $('#bar span').textContent = (s.step ? `STEP ${s.step}｜` : '') + (s.title || DATA.title);
+    $('#dots').innerHTML = s.step ? Array.from({ length: s.steps }, (_, i) => `<i class="${i + 1 === s.step ? 'on' : ''}">${i + 1}</i>`).join('') : '';
+  }
+  $('#bg').style.display = !PROMO && DATA.bg ? 'block' : 'none';
+  // big text: opening and cards (the end card of a how-to video too)
+  const parts = String(s.title || '').split(/\s*[\/／]\s*/).filter(Boolean);
+  const bigOn = s.type === 'hook' || s.type === 'card' || (s.type === 'end' && !PROMO);
+  $('#big').style.display = bigOn ? 'block' : 'none';
+  if (bigOn) {
+    const len = s.b - s.a;
+    $('#big').innerHTML = parts.map((p, i) => {
+      const q = back((lt - i * Math.min(.7, len / (parts.length + 1))) / .45);
+      const style = `transform:scale(${Math.max(0, q)})`;
+      if (!PROMO && s.type !== 'hook' && i > 0 && p.includes('→')) return `<div style="${style}">${p.split(/\s*→\s*/).map((x, n) => `<span class="row"><i>${n + 1}</i><span>${HI(x)}</span></span>`).join('')}</div>`;
+      if (s.type === 'card' && i > 0) return `<div style="${style}">${p.split(/\s*→\s*/).map((x) => `<span class="item">${HI(x)}</span>`).join('<span class="arrow">' + (V ? '↓' : '→') + '</span>')}</div>`;
+      return `<div style="${style}">${i % 2 && s.type === 'hook' ? `<em>${ESC(p.replace(/[{}]/g, ''))}</em>` : HI(p)}</div>`;
+    }).join('');
+  }
+  const end = s.type === 'end' && PROMO;
+  $('#logo').style.display = end && DATA.host ? 'block' : 'none';
+  $('#word').style.display = end ? 'block' : 'none';
+  $('#host').style.visibility = end ? 'hidden' : 'visible';
+  if (end) {
+    $('#word').innerHTML = `${HI(parts[0] || DATA.title)}${parts[1] ? `<small>${ESC(parts[1])}</small>` : ''}`;
+    $('#logo').style.transform = `scale(${2.2 - 1.2 * ease(lt / .3)})`;
+    const q = ease((lt - .3) / .4); $('#word').style.opacity = q; $('#word').style.transform = `translateY(${(1 - q) * 50}px)`;
+  }
+  // transitions: the vertical promo alternates white flash and pixel wipe; others stay soft
+  let flash = 0, cover = 0;
+  if (PROMO && V) S.slice(1).forEach((x, i) => {
+    const d = t - x.a;
+    if (i % 2 === 0 || x.type === 'end') { if (d >= 0 && d < .25) flash = .8 * (1 - d / .25) }
+    else if (Math.abs(d) < .16) cover = 1 - Math.abs(d) / .16;
+  });
+  $('#flash').style.opacity = flash;
+  cells.forEach((e) => { const q = clamp(cover * 2 - e.d); e.style.width = e.style.height = q * (CS + 1) + 'px' });
+}
+window.render = render;
+render(0).then(() => { window.__ready = true });
+</script></body></html>

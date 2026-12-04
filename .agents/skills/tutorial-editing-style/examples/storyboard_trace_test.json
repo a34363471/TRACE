@@ -1,0 +1,23 @@
+{
+  "bpm": 120, "fps": 30, "size": [720, 1280],
+  "sections": [
+    {"type": "hook_scan", "bars": 1, "image": "img/house.png", "pixel_h": 72,
+     "title": "一間會自己工作的", "title2": "AI 創作小屋"},
+    {"type": "grid", "bars": 1, "images": ["img/tile0.png","img/tile1.png","img/tile2.png","img/tile3.png","img/tile4.png","img/tile5.png"],
+     "title": "一句話開始", "sub": "需求 → 分析 → 成品"},
+    {"type": "compare", "bars": 2, "image": "img/house.png", "pixel_h": 56,
+     "title": "參考插畫", "title2": "→ 像素風格", "left_label": "原圖", "right_label": "PIXEL · 56px"},
+    {"type": "carousel", "bars": 2, "title": "每個角落都能互動", "sub": "點擊家具 · 開啟功能（規劃中）",
+     "items": [{"image":"img/bed.png","label":"臥室"},{"image":"img/bookshelf.png","label":"收納櫃"},{"image":"img/wall.png","label":"展示牆"},
+               {"image":"img/desk.png","label":"電腦桌 → 創作室"},{"image":"img/tv.png","label":"電視 → 成果"},{"image":"img/sofa.png","label":"沙發 → 休息"},
+               {"image":"img/stairs.png","label":"樓梯"},{"image":"img/garden.png","label":"花園陽台"}]},
+    {"type": "big_number", "bars": 2, "title": "角色解析度隨你選", "energy": "soft",
+     "steps": [{"at":0,"value":"32px","image":"img/avatar.png","pixel_h":32},{"at":1.33,"value":"64px","image":"img/avatar.png","pixel_h":64},{"at":2.67,"value":"128px","image":"img/avatar.png","pixel_h":128}]},
+    {"type": "checklist", "bars": 2, "image": "img/home1.png", "zoom": [1.0, 1.7], "zoom_time": [1.6, 2.0], "focus": [0.5, 0.48],
+     "tag": "首頁概念", "click_at": 0.5, "click_pos": [0.47, 0.06], "items_at": 0.9,
+     "title": "TRACE 首頁", "title2": "概念設計稿",
+     "items": ["上傳到雲端前一定先問你", "Claude ／ Codex 雙 AI", "真實用量，不灌水"]},
+    {"type": "end", "bars": 2, "logo": "TRACE", "images": ["img/avatar.png","img/sofa.png","img/desk.png"],
+     "url": "Your AI Creative Studio", "sub": "概念示範 · 剪輯風格驗證用", "button": "敬請期待"}
+  ]
+}

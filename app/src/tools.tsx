@@ -1,0 +1,173 @@
+// 小工具: record my voice, music, pictures, speech-to-text — everything that used to hide under 「能做什麼」.
+// All four run on this computer; nothing is sent to an AI service and no tokens are used.
+import { useEffect, useRef, useState } from 'react'
+import { api } from './api'
+import { Tabs, useTab } from './tabs'
+import { VoicePick, VoiceSetup, type VoiceInfo } from './voice'
+
+type Ready = Record<string, { ok: boolean; why?: string; note?: string }>
+type Job = { id: string; kind: string; status: 'running' | 'ready' | 'error'; progress?: string | null; error?: string; file?: string; text?: string; seconds?: number; at: string; match?: number | null; heard?: string | null
+  brief: { prompt?: string; seconds?: number; text?: string; file?: string; inputs?: string[] } }
+const MUSIC = [
+  ['輕快教學', 'light upbeat background music, soft claps, ukulele, friendly, positive, simple'],
+  ['溫暖鋼琴', 'warm gentle piano, soft strings, calm and hopeful, cinematic background'],
+  ['Lofi 生活', 'chill lofi hip hop, boom bap beat, warm piano chords, vinyl crackle, relaxed'],
+  ['科技宣傳', 'futuristic tech product launch, pulsing synth arpeggios, steady kick, cinematic build'],
+  ['可愛 8-bit', 'cute chiptune 8-bit, bouncy square wave melody, playful, happy video game'],
+  ['熱血電子', 'energetic electronic, four-on-the-floor kick, punchy drums, heavy bass, hype'],
+]
+// one-click ideas (tested on this PC 2026-12-02: Chinese instructions work; drawing from words alone works too)
+const DRAW = [
+  ['珍珠奶茶插畫', '一杯放在木桌上的珍珠奶茶，旁邊有一本打開的課本，日系插畫，溫暖的午後陽光'],
+  ['簡報封面背景', '乾淨的淺色抽象背景，柔和的幾何形狀和光影，留出中間的空白放標題，16:9'],
+  ['校園插畫', '傍晚的大學校園，學生在草地上聊天，溫暖的水彩插畫風格'],
+]
+const EDITS = [
+  ['水彩繪本', '改畫成日系水彩繪本風格，人物和動作不要變'],
+  ['坐在咖啡廳', '讓她坐在有陽光的咖啡廳窗邊，畫風、臉和衣服不要變'],
+  ['3D 公仔', '做成有圓形底座的 3D 公仔商品照，白色桌面，柔和的攝影棚燈光'],
+  ['白色背景', '把背景換成純白色，人物完全不要變'],
+  ['拿珍珠奶茶', '讓她一手拿著一杯珍珠奶茶，畫風、臉和衣服不要變'],
+]
+const newUpload = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36)
+const url = (j: Job, dl = false) => `/tools/${encodeURIComponent(j.id)}/${encodeURIComponent(j.file || '')}${dl ? '?download' : ''}`
+
+function Files({ accept, max, files, setFiles, upload, label }: { accept: string; max: number; files: string[]; setFiles: (f: string[]) => void; upload: string; label: string }) {
+  const [over, setOver] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const add = async (list: FileList) => {
+    setBusy(true)
+    const names = [...files]
+    for (const f of [...list].slice(0, max - files.length)) {
+      const r = await fetch('/api/tools/file', { method: 'POST', headers: { 'x-trace': '1', 'x-upload': upload, 'x-filename': encodeURIComponent(f.name) }, body: f }).then((x) => x.json()).catch(() => ({ ok: false }))
+      if (r.ok) names.push(r.name)
+    }
+    setFiles(names); setBusy(false)
+  }
+  return (
+    <label className={'refdrop' + (over ? ' over' : '')} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files) }}>
+      <input type="file" accept={accept} multiple={max > 1} hidden onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = '' }} />
+      <b>{busy ? '放進來中…' : files.length ? `✓ ${files.join('、')}` : label}</b>
+      {files.length > 0 && <small>點這裡可以再加{max > 1 ? `（最多 ${max} 個）` : '／換一個'}</small>}
+    </label>
+  )
+}
+
+function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reload: () => void; say: (t: string) => void }) {
+  const list = jobs.filter((j) => j.kind === kind)
+  if (!list.length) return null
+  const del = async (j: Job) => { if (!confirm('要把這個結果丟到資源回收筒嗎？')) return; const r = await api('/tools/' + encodeURIComponent(j.id), { method: 'DELETE' }); if (!r.ok) alert(r.error); reload() }
+  const stop = async () => { await api('/tools/stop', { body: {} }); reload() }
+  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => say('複製好了～'), () => say('這個視窗不能複製，請手動選取'))
+  return (
+    <div className="toolres">
+      <h4>做好的</h4>
+      {list.map((j) => (
+        <div key={j.id} className={'toolitem ' + j.status}>
+          <div className="row wrap"><b>{j.brief.prompt || j.brief.text || j.brief.file || '結果'}</b><small className="hint">{j.at.slice(5, 16).replace('T', ' ')}{j.seconds ? `・花了 ${j.seconds} 秒` : ''}</small></div>
+          {j.status === 'running' && <div className="row"><span className="busy"><span className="dots"><i /><i /><i /></span>{j.progress || '做中…'}</span><button className="link danger" onClick={stop}>停止</button></div>}
+          {j.status === 'error' && <p className="err">{j.error}</p>}
+          {j.status === 'ready' && (kind === 'image' ? <a href={url(j)} target="_blank" rel="noreferrer"><img className="toolimg" src={url(j)} alt="生成的圖片" /></a>
+            : kind === 'transcribe' ? <TextResult j={j} copy={copy} /> : <audio controls src={url(j)} />)}
+          {j.status === 'ready' && kind === 'speak' && j.heard && <small className="hint">語音辨識聽到：「{j.heard}」{j.match != null ? `（和原句吻合 ${Math.round(j.match * 100)}%）` : ''}</small>}
+          <div className="row">{j.status === 'ready' && <a className="btn small ghost" href={url(j, true)}>下載</a>}{j.status !== 'running' && <button className="link danger" onClick={() => del(j)}>丟到回收筒</button>}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+function TextResult({ j, copy }: { j: Job; copy: (t: string) => void }) {
+  const [t, setT] = useState(j.text || '')
+  useEffect(() => { if (!t) fetch(url(j)).then((r) => r.text()).then(setT).catch(() => {}) }, [j.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <><textarea className="doc" rows={6} readOnly value={t} /><button className="btn small" onClick={() => copy(t)}>複製文字</button></>
+}
+
+export function Tools({ say }: { say: (t: string) => void }) {
+  const [tab, setTab] = useTab('tools', 'voice')
+  const [data, setData] = useState<{ ready: Ready; running: string | null; jobs: Job[] } | null>(null)
+  const [voice, setVoice] = useState<VoiceInfo | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [music, setMusic] = useState({ prompt: MUSIC[0][1], seconds: 30 })
+  const [freeMusic, setFreeMusic] = useState(false) // 「換你試試」: an empty box for the user's own idea
+  const [img, setImg] = useState({ prompt: '', size: 'square' })
+  const [imgUp, setImgUp] = useState(newUpload), [imgFiles, setImgFiles] = useState<string[]>([])
+  const [txtUp, setTxtUp] = useState(newUpload), [txtFiles, setTxtFiles] = useState<string[]>([])
+  const [line, setLine] = useState('今天的報告由我來介紹，請大家多多指教。')
+  const [voiceId, setVoiceId] = useState('')
+  const load = () => api('/tools').then(setData).catch(() => {})
+  const loadVoice = () => api<VoiceInfo>('/voice').then(setVoice).catch(() => {})
+  useEffect(() => { load(); loadVoice() }, [])
+  const running = !!data?.running
+  const was = useRef(false)
+  // the newest result sits below the form: bring it into view when a job starts and when it ends, so nobody has to scroll to find it
+  const showNewest = () => setTimeout(() => document.querySelector('.toolres .toolitem')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 400)
+  useEffect(() => {
+    if (!running) { if (was.current) { was.current = false; say('做好了～在下面「做好的」'); showNewest() } return }
+    was.current = true; showNewest()
+    const t = setInterval(load, 1500); return () => clearInterval(t)
+  }, [running]) // eslint-disable-line react-hooks/exhaustive-deps
+  const start = async (kind: string, body: object, after?: () => void) => {
+    setErr(null)
+    const r = await api('/tools/' + kind, { body })
+    if (!r.ok) return setErr(r.error)
+    after?.(); say('開始了，在這台電腦上做，不用 AI 額度～'); load()
+  }
+  const can = (k: string) => data?.ready[k]
+  const Blocked = ({ k }: { k: string }) => (can(k) && !can(k)!.ok ? <p className="hint">⚠️ {can(k)!.why}</p> : null)
+  const tabs = [{ key: 'voice', label: '錄我的聲音', icon: '🎙️' }, { key: 'music', label: 'AI 配樂', icon: '🎵' }, { key: 'image', label: '生圖・改圖', icon: '🖼️' }, { key: 'transcribe', label: '語音轉文字', icon: '📝' }]
+
+  return (
+    <div className="tools">
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
+      <p className="hint">這四個都在這台電腦上做，不會上傳，也不用 AI 額度。一次做一個。</p>
+      {err && <p className="err">{err}</p>}
+      {tab === 'voice' && <>
+        <VoiceSetup info={voice} onChange={() => { loadVoice(); load() }} />
+        <div className="toolform">
+          <h4>用錄好的聲音唸一句（試聽）</h4>
+          <Blocked k="speak" />
+          <VoicePick voices={voice?.voices || []} value={voiceId} onChange={setVoiceId} />
+          <div className="row"><input className="grow" value={line} onChange={(e) => setLine(e.target.value)} maxLength={200} />
+            <button className="btn small" disabled={running || !can('speak')?.ok || !line.trim()} onClick={() => start('speak', { text: line, voiceId })}>唸出來</button></div>
+          <p className="hint">第一次要載入聲音模型，大約 1～2 分鐘。做影片時也可以挑要用誰的聲音。</p>
+        </div>
+        {data && <Results jobs={data.jobs} kind="speak" reload={load} say={say} />}
+      </>}
+      {tab === 'music' && <>
+        <div className="toolform">
+          <Blocked k="music" />
+          <div className="chips">{MUSIC.map(([l, c]) => <button key={l} type="button" className={'chip pickable' + (!freeMusic && music.prompt === c ? ' on' : '')} onClick={() => { setFreeMusic(false); setMusic({ ...music, prompt: c }) }}>{l}</button>)}
+            <button type="button" className={'chip pickable' + (freeMusic ? ' on' : '')} onClick={() => { setFreeMusic(true); setMusic({ ...music, prompt: '' }); setTimeout(() => document.getElementById('music-free')?.focus(), 0) }}>✏️ 換你試試</button></div>
+          <label className="field">{freeMusic ? '換你試試：寫下你想要的音樂（樂器、心情、速度、用在哪裡都可以寫）' : '曲風描述（英文效果最穩，也可以自己改）'}
+            <textarea id="music-free" rows={3} value={music.prompt} onChange={(e) => setMusic({ ...music, prompt: e.target.value })}
+              placeholder={'例如：下雨天的咖啡廳，慢慢的爵士鋼琴和輕刷的鼓\n或：epic orchestral trailer, big drums, rising strings'} /></label>
+          <div className="row"><label className="field">長度<select value={music.seconds} onChange={(e) => setMusic({ ...music, seconds: Number(e.target.value) })}>{[15, 30, 60, 90, 120].map((n) => <option key={n} value={n}>{n} 秒</option>)}</select></label>
+            <button className="btn" disabled={running || !can('music')?.ok || !music.prompt.trim()} onClick={() => start('music', music)}>做配樂</button></div>
+          <p className="hint">純音樂、沒有歌詞。30 秒大約要 1 分鐘（第一次要載入模型）。做出來的可以下載，拿去影片或簡報用。</p>
+        </div>
+        {data && <Results jobs={data.jobs} kind="music" reload={load} say={say} />}
+      </>}
+      {tab === 'image' && <>
+        <div className="toolform">
+          <Blocked k="image" />
+          <div className="field">要改的圖 <small>（可以不放：不放就從文字畫一張新的。最多 3 張，放兩張可以「把 A 的人放進 B 的場景」）</small>
+            <Files accept="image/*" max={3} files={imgFiles} setFiles={setImgFiles} upload={imgUp} label="把圖片拖進來，或點這裡選" /></div>
+          <div className="chips">{(imgFiles.length ? EDITS : DRAW).map(([l, t]) => <button key={l} type="button" className={'chip pickable' + (img.prompt === t ? ' on' : '')} onClick={() => setImg({ ...img, prompt: t })}>{l}</button>)}</div>
+          <label className="field">{imgFiles.length ? '要怎麼改' : '要畫什麼'}（點上面的例子，或自己寫一句）<textarea rows={3} value={img.prompt} onChange={(e) => setImg({ ...img, prompt: e.target.value })} placeholder={imgFiles.length ? "例如：讓她圍一條紅色圍巾，畫風不要變" : "例如：夜晚的夜市，霓虹燈招牌，人潮，日系插畫"} /></label>
+          <div className="row"><label className="field">尺寸<select value={img.size} onChange={(e) => setImg({ ...img, size: e.target.value })}><option value="square">方形 1:1</option><option value="wide">橫的 16:9</option><option value="tall">直的 9:16</option></select></label>
+            <button className="btn" disabled={running || !can('image')?.ok || !img.prompt.trim()} onClick={() => start('image', { ...img, upload: imgFiles.length ? imgUp : null }, () => { setImgFiles([]); setImgUp(newUpload()) })}>開始畫</button></div>
+          <p className="hint">TRACE 會自己開 ComfyUI（多一個黑色視窗，做完可以關）。第一張要載入模型，大約 1～2 分鐘；之後每張幾十秒。每次只生一張，不滿意就再按一次（每次結果都不一樣）。</p>
+        </div>
+        {data && <Results jobs={data.jobs} kind="image" reload={load} say={say} />}
+      </>}
+      {tab === 'transcribe' && <>
+        <div className="toolform">
+          <Files accept="audio/*,video/*" max={1} files={txtFiles} setFiles={setTxtFiles} upload={txtUp} label="把錄音或影片拖進來，或點這裡選" />
+          <button className="btn" disabled={running || !txtFiles.length} onClick={() => start('transcribe', { upload: txtUp }, () => { setTxtFiles([]); setTxtUp(newUpload()) })}>轉成文字</button>
+          <p className="hint">訪談、上課錄音、自己講的稿子都可以。同音字可能打錯，用之前看一遍。文字可以貼到「做報告」或「做簡報」。</p>
+        </div>
+        {data && <Results jobs={data.jobs} kind="transcribe" reload={load} say={say} />}
+      </>}
+    </div>
+  )
+}

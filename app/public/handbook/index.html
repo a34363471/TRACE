@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>剪輯手法手冊</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fdf6ea;--bg2:#fff;--card:#fffdf8;--ink:#2c4162;--ink2:#64779a;--line:#eadfca;--navy:#33547e;--gold:#e8bd5a;--gold2:#fbe7b5;--glow:rgba(232,189,90,.35);--shadow:0 10px 30px -16px rgba(51,84,126,.35)}
+:root[data-theme=dark]{--bg:#141b2e;--bg2:#1d2740;--card:#222d49;--ink:#eef2fa;--ink2:#a9b7d3;--line:#34436a;--navy:#cfe0f7;--gold:#f0c76a;--gold2:#4a3f22;--glow:rgba(240,199,106,.22);--shadow:0 14px 34px -18px rgba(0,0,0,.7)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.7 "Zen Maru Gothic","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+/* hero */
+.hero{position:relative;overflow:hidden;color:#f4f7ff;background:radial-gradient(circle at 12% 0%,#5c7fc4 0,transparent 48%),radial-gradient(circle at 92% 20%,#b9789f 0,transparent 44%),linear-gradient(160deg,#1c2848,#10162a)}
+.hero .wrap{position:relative;padding-top:58px;padding-bottom:64px}
+.kicker{display:inline-block;font-size:12.5px;letter-spacing:4px;color:#f5d58a;border:1px solid rgba(245,213,138,.45);border-radius:999px;padding:3px 16px}
+h1{font-size:clamp(34px,6vw,62px);font-weight:900;line-height:1.15;margin:16px 0 10px;letter-spacing:3px}
+.hero p{max-width:560px;color:#c9d4ee}
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.stat{min-width:128px;padding:12px 18px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px)}
+.stat b{display:block;font-size:30px;font-weight:900;color:#ffe3a0;line-height:1.1}.stat span{font-size:12.5px;color:#c9d4ee}
+.strip{position:absolute;left:0;right:0;bottom:0;height:18px;background:repeating-linear-gradient(90deg,transparent 0 10px,rgba(255,255,255,.35) 10px 26px,transparent 26px 36px);animation:strip 3s linear infinite;opacity:.45}
+@keyframes strip{to{background-position:36px 0}}
+.theme{position:absolute;top:18px;right:20px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:5px 14px;font-size:13px}
+/* toolbar */
+.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:12px 0}
+.tabs,.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tab,.chip{border:1px solid var(--line);background:var(--bg2);border-radius:999px;padding:6px 16px;font-size:13.5px;transition:.18s}
+.chip{padding:3px 12px;font-size:12.5px}
+.tab:hover,.chip:hover{transform:translateY(-1px);border-color:var(--gold)}
+.tab.on,.chip.on{background:var(--gold);border-color:var(--gold);color:#382a08;font-weight:900}
+.search{margin-left:auto;min-width:220px;border:1px solid var(--line);background:var(--bg2);border-radius:999px;padding:7px 16px;outline:none}
+.search:focus{border-color:var(--gold);box-shadow:0 0 0 4px var(--glow)}
+.chips{margin-top:9px}.chips i{width:1px;height:18px;background:var(--line);margin:0 4px}
+main{padding:10px 0 70px;min-height:60vh}
+h2{display:flex;align-items:baseline;gap:12px;font-size:23px;font-weight:900;color:var(--navy);margin:38px 0 16px}
+h2 em{font-style:normal;font-size:13px;color:var(--gold);letter-spacing:2px}h2::after{content:"";flex:1;height:1px;background:var(--line);align-self:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.c{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 10px 16px;box-shadow:var(--shadow);transition:transform .22s cubic-bezier(.2,.9,.25,1.2),border-color .22s,box-shadow .22s}
+.c:hover,.c:focus-visible{transform:translateY(-5px);border-color:var(--gold);box-shadow:0 0 0 4px var(--glow),var(--shadow);outline:none}
+.c h3{font-size:18px;font-weight:900;margin:12px 8px 0}.c h3 small{display:block;font-size:11.5px;color:var(--ink2);letter-spacing:1px;font-weight:500}
+.c p{margin:6px 8px 10px;font-size:13.5px;color:var(--ink2)}
+.tag{display:inline-block;font-size:11.5px;font-weight:900;padding:1px 11px;border-radius:999px;margin:0 8px}
+.sA{background:#cfeedd;color:#14502f}.sB{background:#d6e4ff;color:#1d3a7a}.sC{background:#fdeec2;color:#6a4d00}.sD{background:#f6d6d6;color:#7a1f1f}
+.tool{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:7px}
+.tool h3{font-size:16.5px;font-weight:900;word-break:break-word}.tool .kind{font-size:12px;color:var(--gold);letter-spacing:2px}.tool p{font-size:13.5px;color:var(--ink2);flex:1}
+.state{align-self:flex-start;font-size:11.5px;font-weight:900;border-radius:999px;padding:1px 11px}
+.t-ok{background:#cfeedd;color:#14502f}.t-installed{background:#d6e4ff;color:#1d3a7a}.t-broken{background:#f6d6d6;color:#7a1f1f}.t-none{background:var(--line);color:var(--ink2)}
+.recipe{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:var(--shadow)}
+.recipe h3{font-size:18px;font-weight:900}.recipe ol{list-style:none;margin:12px 0;counter-reset:n}
+.recipe li{counter-increment:n;position:relative;padding:5px 0 5px 40px}.recipe li::before{content:counter(n);position:absolute;left:0;top:6px;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#382a08;font-weight:900;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.recipe li:not(:last-child)::after{content:"";position:absolute;left:12.5px;top:33px;bottom:-5px;width:1px;background:var(--gold)}
+.recipe p{font-size:13px;color:var(--ink2);border-top:1px dashed var(--line);padding-top:10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 26px;box-shadow:var(--shadow)}
+.panel li{margin:6px 0 6px 20px}.panel .tag{margin:0 6px 0 0}
+.copy{margin-top:14px;border:0;background:var(--gold);color:#382a08;font-weight:900;border-radius:999px;padding:9px 22px}
+pre{white-space:pre-wrap;font:inherit;background:var(--bg);border:1px dashed var(--line);border-radius:14px;padding:14px 18px;margin-top:12px}
+.empty{padding:60px 0;text-align:center;color:var(--ink2)}
+/* detail */
+.veil{position:fixed;inset:0;z-index:50;background:rgba(10,14,28,.62);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:18px;animation:in .2s}
+@keyframes in{from{opacity:0}}
+.sheet{position:relative;width:min(860px,100%);max-height:calc(100vh - 36px);overflow:auto;background:var(--card);border-radius:28px;padding:18px;display:grid;grid-template-columns:1.15fr 1fr;gap:22px;animation:up .3s cubic-bezier(.2,.9,.25,1.15)}
+@keyframes up{from{transform:translateY(26px) scale(.97)}}
+.sheet .demo{height:300px;align-self:start}.sheet h3{font-size:26px;font-weight:900}.sheet h3 small{display:block;font-size:12.5px;color:var(--ink2);letter-spacing:1px}
+.sheet .tag{margin:8px 0}.sheet dt{font-size:12.5px;color:var(--gold);font-weight:900;letter-spacing:2px;margin-top:12px}.sheet dd{font-size:14.5px}
+.uses{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.close{position:absolute;right:14px;top:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--bg2)}
+.note{font-size:12.5px;color:var(--ink2);margin-top:30px}
+@media (max-width:720px){.sheet{grid-template-columns:1fr}.sheet .demo{height:200px}.search{margin-left:0;width:100%}.bar{position:static}}
+/* ---- mini demos: A and B are two pictures; x y z are extra shapes ---- */
+
+.demo{position:relative;height:130px;border-radius:12px;overflow:hidden;background:#0f1220}
+.demo i{position:absolute;display:block;font-style:normal}
+.a,.b{inset:0;display:flex!important;align-items:center;justify-content:center;font:900 46px Arial;color:#fff}
+.a{background:linear-gradient(135deg,#4d6bd6,#7fc4ee)}.b{background:linear-gradient(135deg,#d65a8f,#f4b45d);opacity:0}
+.x,.y,.z{display:none}
+@keyframes sw{0%,48%{opacity:0}52%,100%{opacity:1}}
+.d-cut .b,.d-action .b{animation:sw 2.4s steps(1) infinite alternate}
+.d-jump .a{animation:jump 2s steps(1) infinite}@keyframes jump{0%{transform:none}33%{transform:scale(1.25) translateX(14px)}66%{transform:translateX(-18px)}}
+.d-match .a,.d-match .b{font-size:0}.d-match .x{display:block!important;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;border:5px solid #fff}.d-match .b{animation:sw 2s steps(1) infinite}
+.d-action .x{display:block!important;width:26px;height:26px;border-radius:50%;background:#fff;bottom:18px;animation:run 2.4s linear infinite}@keyframes run{from{left:6%}to{left:88%}}
+.d-cross .b,.d-montage .b{animation:sw .6s steps(1) infinite alternate}
+.d-insert .b{inset:0;animation:ins 3s steps(1) infinite}@keyframes ins{0%{opacity:0}40%{opacity:1}65%{opacity:0}}
+.d-jcut .a,.d-lcut .a{bottom:50%}.d-jcut .b,.d-lcut .b{bottom:50%;animation:sw 3s steps(1) infinite}
+.d-jcut .x,.d-lcut .x,.d-jcut .y,.d-lcut .y{display:block!important;height:22px;top:76px;border-radius:6px;background:#4d6bd6}
+.d-jcut .y,.d-lcut .y{background:#d65a8f;top:102px}.d-jcut .x{left:4%;width:34%}.d-jcut .y{left:38%;width:58%}.d-lcut .x{left:4%;width:60%}.d-lcut .y{left:64%;width:32%}
+.d-beat .b{animation:sw .5s steps(1) infinite alternate}.d-beat .x{display:block!important;left:10px;bottom:10px;width:18px;height:18px;border-radius:50%;background:#fff;animation:pulse .5s infinite}@keyframes pulse{50%{transform:scale(1.8)}}
+.d-fast .x,.d-slow .x,.d-ramp .x,.d-freeze .x,.d-reverse .x,.d-pause .x{display:block!important;width:30px;height:30px;border-radius:50%;background:#fff;top:50px}
+.d-fast .x{animation:run .6s linear infinite}.d-slow .x{animation:run 5s linear infinite}.d-ramp .x{animation:run 2.4s cubic-bezier(.1,.9,.9,.1) infinite}
+.d-freeze .x{animation:fz 3s linear infinite}@keyframes fz{0%{left:6%}35%,75%{left:50%}100%{left:88%}}
+.d-reverse .x{animation:run 2s linear infinite reverse}.d-pause .x{animation:fz 2.6s ease-in-out infinite}
+.d-punch .a{animation:punch 2s infinite}@keyframes punch{0%,45%{transform:none}52%,85%{transform:scale(1.6)}100%{transform:none}}
+.d-kenburns .a{animation:kb 5s linear infinite alternate}@keyframes kb{to{transform:scale(1.35) translate(14px,-8px)}}
+.d-zoomout .a{animation:zo 3s ease infinite}@keyframes zo{from{transform:scale(2)}60%,to{transform:scale(1)}}
+.d-pan .a{right:-60%;animation:pn 3s ease-in-out infinite alternate}@keyframes pn{to{transform:translateX(-37%)}}
+.d-cursor .x{display:block!important;left:0;top:0;width:0;height:0;border-left:16px solid #fff;border-bottom:9px solid transparent;border-top:9px solid transparent;transform:rotate(40deg);animation:cur 3s ease-in-out infinite}
+@keyframes cur{0%{left:10%;top:80%}40%,100%{left:68%;top:34%}}.d-cursor .a{transform-origin:72% 36%;animation:cz 3s ease-in-out infinite}@keyframes cz{0%,35%{transform:none}60%,90%{transform:scale(1.7)}}
+.d-shake .a{animation:sh .35s linear infinite}@keyframes sh{25%{transform:translate(7px,-5px)}50%{transform:translate(-6px,4px)}75%{transform:translate(4px,5px)}}
+.d-stabilize .a{animation:sh 1.2s linear 2}
+.d-reframe .x{display:block!important;top:6px;bottom:6px;width:66px;border:4px solid #fff;box-shadow:0 0 0 400px rgba(0,0,0,.55);animation:rf 3s ease-in-out infinite alternate}@keyframes rf{from{left:15%}to{left:60%}}
+.d-tilt{perspective:500px}.d-tilt .a{inset:18px 34px;border-radius:8px;animation:tl 3s ease-in-out infinite alternate}@keyframes tl{from{transform:rotateY(-26deg) rotateX(8deg)}to{transform:none}}
+.d-fade .a{animation:fd 3s infinite}@keyframes fd{0%,100%{opacity:0}30%,70%{opacity:1}}
+.d-dissolve .b{animation:ds 3s infinite alternate}@keyframes ds{0%,30%{opacity:0}70%,100%{opacity:1}}
+.d-black .b{animation:sw 3s steps(1) infinite}.d-black .x,.d-flash .x{display:block!important;inset:0;background:#000;opacity:0;animation:dip 1.5s infinite}.d-flash .x{background:#fff}.d-flash .b{animation:sw 3s steps(1) infinite}@keyframes dip{40%{opacity:0}50%{opacity:1}65%{opacity:0}}
+.d-slide .b{opacity:1;animation:sl 2.6s ease-in-out infinite}@keyframes sl{0%,20%{transform:translateX(100%)}60%,100%{transform:none}}
+.d-push .b{opacity:1;animation:sl 2.6s ease-in-out infinite}.d-push .a{animation:ps 2.6s ease-in-out infinite}@keyframes ps{0%,20%{transform:none}60%,100%{transform:translateX(-100%)}}
+.d-wipe .b{opacity:1;animation:wp 2.6s ease-in-out infinite}@keyframes wp{0%,15%{clip-path:inset(0 100% 0 0)}70%,100%{clip-path:inset(0)}}
+.d-pixel .x{display:block!important;inset:0;background:conic-gradient(#7c5cff 25%,transparent 0 50%,#7c5cff 0 75%,transparent 0) 0 0/36px 36px,#9d85ff;animation:px 2s ease-in-out infinite}@keyframes px{0%,25%{clip-path:circle(0 at 0 100%)}50%{clip-path:circle(150% at 0 100%)}75%,100%{clip-path:circle(0 at 100% 0)}}.d-pixel .b{animation:sw 4s steps(1) infinite}
+.d-whip .a{animation:wh 2s ease-in infinite}@keyframes wh{0%,40%{transform:none;filter:none}55%,100%{transform:translateX(-110%);filter:blur(9px)}}.d-whip .b{opacity:1;animation:wh2 2s ease-out infinite}@keyframes wh2{0%,40%{transform:translateX(110%);filter:blur(9px)}60%,100%{transform:none;filter:none}}
+.d-mask .b{opacity:1;animation:wp 2.6s linear infinite}.d-mask .x{display:block!important;top:-10px;bottom:-10px;width:44px;background:#20243a;border-radius:20px;animation:mk 2.6s linear infinite}@keyframes mk{0%,15%{left:-18%}70%,100%{left:104%}}
+.d-zoomtrans .a{animation:zt 2.4s ease-in infinite}@keyframes zt{0%,30%{transform:none}60%,100%{transform:scale(5);opacity:0}}.d-zoomtrans .b{opacity:1;z-index:0}.d-zoomtrans .a{z-index:1}
+.d-glitch .a{animation:gl 1.4s steps(2) infinite}@keyframes gl{0%,60%{transform:none;filter:none}70%{transform:translateX(9px) skewX(14deg);filter:hue-rotate(120deg) saturate(3)}85%{transform:translateX(-11px);filter:hue-rotate(250deg)}}
+.d-iris .a{animation:ir 2.8s ease-in-out infinite}@keyframes ir{0%,100%{clip-path:circle(0)}40%,60%{clip-path:circle(120%)}}
+.d-split .a{right:50%}.d-split .b{left:50%;opacity:1;border-left:4px solid #fff}
+.d-pip .b{inset:auto 10px 10px auto;width:62px;height:62px;border-radius:50%;opacity:1;font-size:24px;border:3px solid #fff}
+.d-green .a{background:#21b34a;animation:gk 2.4s steps(1) infinite}@keyframes gk{50%{background:linear-gradient(135deg,#d65a8f,#f4b45d)}}
+.d-blur .x{display:block!important;left:34%;top:38%;width:32%;height:26%;backdrop-filter:blur(10px);background:rgba(255,255,255,.35);border-radius:8px}
+.d-track .x,.d-track .y{display:block!important;width:30px;height:30px;border-radius:50%;background:#fff;top:70px;animation:run 3s ease-in-out infinite alternate}.d-track .y{width:56px;height:20px;border-radius:6px;background:#f4c95d;top:40px;margin-left:-13px}
+.d-device .a{inset:18px 44px 28px;border:7px solid #1b1d24;border-radius:10px}.d-device .x{display:block!important;left:26px;right:26px;bottom:14px;height:12px;background:#b8bdca;border-radius:2px 2px 14px 14px}
+.d-blurfill .a{filter:blur(9px) brightness(.6)}.d-blurfill .b{inset:8px 38%;opacity:1;border-radius:6px}
+.d-sub .x,.d-lower .x,.d-karaoke .x,.d-karaoke .y{display:block!important;left:20%;right:20%;bottom:12px;height:20px;border-radius:6px;background:#10131f}
+.d-sub .x{animation:bl 2s infinite}@keyframes bl{0%,100%{opacity:0}15%,85%{opacity:1}}
+.d-karaoke .y{right:auto;width:0;background:#f4c95d;animation:kr 2.4s steps(6) infinite}@keyframes kr{to{width:60%}}
+.d-kinetic .a{animation:kn 2s cubic-bezier(.2,1.6,.4,1) infinite}@keyframes kn{0%{font-size:0}35%,100%{font-size:70px}}
+.d-lower .x{right:auto;width:46%;left:8px;height:30px;border-left:8px solid #f4c95d;animation:lw 2.6s infinite}@keyframes lw{0%,100%{transform:translateX(-110%)}20%,80%{transform:none}}
+.d-chapter .x{display:block!important;left:50%;top:50%;width:90px;height:90px;margin:-45px;border:4px solid #fff;border-radius:50%;animation:ch 2.2s ease-out infinite}@keyframes ch{from{transform:scale(0)}to{transform:scale(2.6);opacity:0}}
+.d-steps .x{display:block!important;left:14px;top:12px;height:14px;width:0;background:#f4c95d;border-radius:7px;animation:st 3s steps(5) infinite}@keyframes st{to{width:calc(100% - 28px)}}
+.d-counter .a{font-size:0}.d-counter .a::after{content:'0';font-size:52px;animation:ct 3s steps(1) infinite}@keyframes ct{20%{content:'25'}40%{content:'50'}60%{content:'75'}80%{content:'100'}}
+.d-callout .x{display:block!important;left:52%;top:28%;width:56px;height:56px;border:5px solid #ff3b57;border-radius:50%;animation:pulse 1.2s infinite}
+.d-wave .a,.d-voice .a,.d-duck .a{background:#171b2e;font-size:0}
+.d-wave .x,.d-voice .x,.d-duck .x,.d-duck .y{display:block!important;left:8%;right:8%;top:34px;height:60px;background:repeating-linear-gradient(90deg,#7fc4ee 0 5px,transparent 5px 11px);animation:wv .5s ease-in-out infinite alternate}@keyframes wv{from{transform:scaleY(.35)}}
+.d-voice .x{background:repeating-linear-gradient(90deg,#f4b45d 0 5px,transparent 5px 11px)}
+.d-duck .x{animation:dk 3s infinite}@keyframes dk{0%,30%,80%,100%{transform:scaleY(1)}40%,70%{transform:scaleY(.25)}}.d-duck .y{background:repeating-linear-gradient(90deg,#f4b45d 0 5px,transparent 5px 11px);left:35%;right:35%;top:8px;height:20px;animation:bl 3s infinite}
+.d-grade .a{animation:gr 2.6s steps(1) infinite}@keyframes gr{0%{filter:brightness(.45) sepia(.6)}50%{filter:none}}
+.d-grade2 .a{animation:gr2 3.6s steps(1) infinite}@keyframes gr2{33%{filter:sepia(.9)}66%{filter:grayscale(1) contrast(1.3)}}
+
+.demo:not(.live),.demo:not(.live) *{animation-play-state:paused!important}
+.demo:not(.live) .x{animation-play-state:paused!important}
+[hidden]{display:none!important}
+</style></head><body>
+<header class="hero"><button class="theme" id="theme">☀ / ☾</button><div class="wrap">
+ <span class="kicker">TRACE EDITING HANDBOOK</span>
+ <h1>剪輯手法手冊</h1>
+ <p>每一招都有會動的示意、使用時機和常見錯誤，並老實標出 TRACE 現在做不做得到。</p>
+ <div class="stats" id="stats"></div>
+</div><div class="strip"></div></header>
+<nav class="bar"><div class="wrap">
+ <div class="tabs" id="tabs"><input class="search" id="q" type="search" placeholder="搜尋：放大、轉場、字幕…" aria-label="搜尋手法"></div>
+ <div class="chips" id="chips"></div>
+</div></nav>
+<main class="wrap" id="main"></main>
+<script>
+const D = {"chapters": [{"title": "剪接：兩個畫面怎麼接", "short": "剪接", "items": [{"name": "硬切", "en": "Hard cut", "anim": "cut", "what": "前一個畫面直接換成下一個。", "when": "大部分的剪接；要乾脆俐落時。", "avoid": "兩個畫面太像，看起來像跳掉。", "st": "A", "how": "所有剪片模式的基本接法。", "uses": ["edit", "ffmpeg"]}, {"name": "跳剪", "en": "Jump cut", "anim": "jump", "what": "同一個鏡頭裡剪掉停頓，人像「跳」一下。", "when": "講話片、教學、短影音。", "avoid": "每句都跳又不放大遮掩，看了很累。", "st": "A", "how": "幫我剪片 → 講話／螢幕錄影（剪掉安靜和「嗯」）。", "uses": ["edit", "whisper", "ffmpeg"]}, {"name": "匹配剪接", "en": "Match cut", "anim": "match", "what": "前後畫面的形狀、位置或動作對齊。", "when": "轉換時間或地點，做出質感。", "avoid": "形狀只是「有點像」，觀眾看不出來。", "st": "C", "how": "要先挑好兩段對得上的素材。", "uses": ["ffmpeg"]}, {"name": "動作剪接", "en": "Cut on action", "anim": "action", "what": "動作做到一半切到另一個角度接完。", "when": "讓剪點不明顯。", "avoid": "兩邊動作沒接上，會重複或漏掉。", "st": "D", "how": "拍的時候要拍兩個角度。", "uses": []}, {"name": "交叉剪接", "en": "Cross cutting", "anim": "cross", "what": "兩件事來回切換。", "when": "製造緊張或對比。", "avoid": "切太快，觀眾分不清誰是誰。", "st": "C", "how": "給兩段素材和切換時間。", "uses": ["ffmpeg"]}, {"name": "插入鏡頭", "en": "Cutaway / B-roll", "anim": "insert", "what": "主畫面中插一段相關畫面再回來。", "when": "講到某樣東西時讓人看到它。", "avoid": "插入的畫面跟當下講的無關。", "st": "C", "how": "需要你提供插入用的素材。", "uses": ["ffmpeg"]}, {"name": "J cut", "en": "J cut", "anim": "jcut", "what": "下一段的聲音先進來，畫面後換。", "when": "訪談、換場前的鋪陳。", "avoid": "聲音提早太多，讓人困惑。", "st": "C", "how": "聲音與畫面分開剪。", "uses": ["ffmpeg"]}, {"name": "L cut", "en": "L cut", "anim": "lcut", "what": "畫面換了，上一段聲音還在繼續。", "when": "一邊聽解說一邊看操作。", "avoid": "兩段聲音疊在一起打架。", "st": "C", "how": "聲音與畫面分開剪。", "uses": ["ffmpeg"]}, {"name": "蒙太奇", "en": "Montage", "anim": "montage", "what": "一串短畫面快速交代過程。", "when": "回顧、成果展示、練習過程。", "avoid": "沒有順序或主題，只是亂放。", "st": "A", "how": "幫我剪片 → 生活片配音樂（每段取最熱鬧的幾秒）。", "uses": ["edit", "librosa"]}]}, {"title": "節奏與時間", "short": "節奏與時間", "items": [{"name": "卡點剪接", "en": "Beat sync", "anim": "beat", "what": "剪點落在音樂拍子上。", "when": "遊戲、生活片、宣傳。", "avoid": "每拍都切，沒有喘息。", "st": "A", "how": "幫我剪片 → 遊戲擊殺卡點／生活片。", "uses": ["edit", "librosa", "s-promo"]}, {"name": "快轉", "en": "Speed up", "anim": "fast", "what": "整段加速播放。", "when": "等待、打字、重複步驟。", "avoid": "快到看不清重點。", "st": "A", "how": "照腳本做片：素材比旁白長會自動快轉。", "uses": ["foot", "ffmpeg"]}, {"name": "慢動作", "en": "Slow motion", "anim": "slow", "what": "放慢強調瞬間。", "when": "精彩動作。", "avoid": "影格不夠會一頓一頓。", "st": "D", "how": "要用高影格率拍；TRACE 遊戲模式刻意不放慢。", "uses": []}, {"name": "變速", "en": "Speed ramp", "anim": "ramp", "what": "同一段裡快、慢、快。", "when": "運動、產品、遊戲。", "avoid": "變化太突然，沒有對上動作。", "st": "C", "how": "用 ffmpeg 分段變速；順滑度要實測。", "uses": ["ffmpeg"]}, {"name": "定格", "en": "Freeze frame", "anim": "freeze", "what": "畫面停住。", "when": "介紹人物、標出重點。", "avoid": "停太久像當機。", "st": "C", "how": "停住後通常配標註圈選。", "uses": ["ffmpeg"]}, {"name": "倒轉", "en": "Reverse", "anim": "reverse", "what": "畫面倒著播。", "when": "趣味、回到上一刻。", "avoid": "聲音也倒放，很刺耳。", "st": "C", "how": "影片反轉、聲音另配。", "uses": ["ffmpeg"]}, {"name": "縮時", "en": "Time-lapse", "anim": "fast", "what": "很長的過程壓成幾秒。", "when": "製作過程、天色變化。", "avoid": "手持拍攝，晃得很厲害。", "st": "D", "how": "最好固定機位拍。", "uses": []}, {"name": "停頓留白", "en": "Beat of silence", "anim": "pause", "what": "重點前後刻意安靜一下。", "when": "丟出結論、轉折。", "avoid": "整支片都沒停頓，重點不突出。", "st": "C", "how": "音樂和畫面刻意停半拍。", "uses": ["s-promo"]}]}, {"title": "鏡頭運動（後製做出來的）", "short": "鏡頭運動", "items": [{"name": "推近", "en": "Punch-in zoom", "anim": "punch", "what": "瞬間或快速放大重點。", "when": "強調一句話、擊殺瞬間。", "avoid": "放太大，畫質糊掉。", "st": "A", "how": "遊戲卡點的放大；照腳本做片的「放大左／右…」。", "uses": ["edit", "foot", "ffmpeg"]}, {"name": "慢推", "en": "Ken Burns", "anim": "kenburns", "what": "很慢地放大或移動靜態畫面。", "when": "照片、截圖、拍螢幕。", "avoid": "動得太快反而暈。", "st": "A", "how": "照腳本做片與生活片都有輕微推近。", "uses": ["foot", "edit"]}, {"name": "拉遠", "en": "Zoom out", "anim": "zoomout", "what": "由細節退到全景。", "when": "揭曉全貌、收尾。", "avoid": "一開始太近，不知道看什麼。", "st": "C", "how": "裁切範圍由小變大。", "uses": ["ffmpeg"]}, {"name": "平移", "en": "Pan", "anim": "pan", "what": "視野左右或上下移動。", "when": "寬畫面、長清單。", "avoid": "速度忽快忽慢。", "st": "C", "how": "移動裁切框。", "uses": ["ffmpeg"]}, {"name": "跟游標放大", "en": "Auto zoom to cursor", "anim": "cursor", "what": "點哪裡就放大哪裡，游標順滑移動。", "when": "軟體 Demo、操作教學。", "avoid": "一直放大縮小，看了會暈。", "st": "B", "how": "2026-12-01 的 TRACE Demo 影片用過。", "uses": ["demo", "rec"]}, {"name": "震動", "en": "Camera shake", "anim": "shake", "what": "畫面抖一下。", "when": "撞擊、爆點。", "avoid": "整片都在抖。", "st": "A", "how": "幫我剪片 → 遊戲模式勾「震動」。", "uses": ["edit"]}, {"name": "穩定化", "en": "Stabilization", "anim": "stabilize", "what": "把手震消掉。", "when": "手持拍攝。", "avoid": "修太重，畫面像果凍。", "st": "C", "how": "可用 ffmpeg 的穩定濾鏡，效果要實測。", "uses": ["ffmpeg"]}, {"name": "重新構圖", "en": "Reframe", "anim": "reframe", "what": "橫片裁成直片，讓主角留在中間。", "when": "同一支片發 IG、YouTube。", "avoid": "主角被裁掉。", "st": "C", "how": "固定裁切我做得到；自動追人要另外的工具。", "uses": ["ffmpeg"]}, {"name": "3D 傾斜", "en": "3D tilt", "anim": "tilt", "what": "畫面像一張板子微微轉向。", "when": "產品 Demo、開場。", "avoid": "角度太大，字看不清。", "st": "B", "how": "TRACE Demo 影片用過。", "uses": ["demo", "web"]}]}, {"title": "轉場：換場的方式", "short": "轉場", "items": [{"name": "淡入淡出", "en": "Fade in / out", "anim": "fade", "what": "從黑漸漸出現或消失。", "when": "開頭、結尾。", "avoid": "中間每段都淡，節奏變慢。", "st": "C", "how": "音樂結尾淡出 TRACE 已經有。", "uses": ["ffmpeg"]}, {"name": "交叉溶接", "en": "Cross dissolve", "anim": "dissolve", "what": "兩個畫面重疊著交換。", "when": "時間流逝、柔和換步驟。", "avoid": "兩邊都很雜時變成一團。", "st": "A", "how": "照腳本做片 → 操作教學。", "uses": ["foot", "web"]}, {"name": "黑場過渡", "en": "Dip to black", "anim": "black", "what": "先變黑再亮起下一段。", "when": "換章節。", "avoid": "黑太久像影片結束。", "st": "C", "how": "兩段中間加短黑場。", "uses": ["ffmpeg"]}, {"name": "閃白", "en": "White flash", "anim": "flash", "what": "白光一閃換畫面。", "when": "節拍重音、高潮。", "avoid": "太常閃，刺眼。", "st": "A", "how": "宣傳片版型、像素宣傳短片、遊戲卡點。", "uses": ["foot", "topic", "edit", "s-promo"]}, {"name": "滑動", "en": "Slide", "anim": "slide", "what": "新畫面從旁邊滑進來蓋住。", "when": "清單、換主題。", "avoid": "方向一直亂換。", "st": "C", "how": "位置動畫。", "uses": ["ffmpeg"]}, {"name": "推擠", "en": "Push", "anim": "push", "what": "新畫面把舊畫面推出去。", "when": "前後步驟。", "avoid": "速度太慢。", "st": "C", "how": "兩層一起移動。", "uses": ["ffmpeg"]}, {"name": "擦除", "en": "Wipe", "anim": "wipe", "what": "一條邊界掃過換畫面。", "when": "前後比較。", "avoid": "花樣太多顯得舊。", "st": "C", "how": "遮罩移動。", "uses": ["ffmpeg"]}, {"name": "像素擦除", "en": "Pixel wipe", "anim": "pixel", "what": "方塊蓋滿再揭開。", "when": "像素、遊戲風格。", "avoid": "跟影片風格不搭。", "st": "A", "how": "宣傳片（直式）與像素宣傳短片。", "uses": ["foot", "topic", "s-promo"]}, {"name": "甩鏡", "en": "Whip pan", "anim": "whip", "what": "快速模糊甩到下一景。", "when": "Vlog、旅遊。", "avoid": "前後甩的方向不一致。", "st": "C", "how": "位移加動態模糊。", "uses": ["ffmpeg"]}, {"name": "遮擋轉場", "en": "Mask / object wipe", "anim": "mask", "what": "畫面中的物體掃過時換景。", "when": "質感宣傳片。", "avoid": "遮罩邊緣露餡。", "st": "D", "how": "要拍配合的動作，並逐格描邊。", "uses": []}, {"name": "縮放轉場", "en": "Zoom transition", "anim": "zoomtrans", "what": "衝進畫面某處接到下一景。", "when": "短影音、章節切換。", "avoid": "兩邊中心沒對齊。", "st": "B", "how": "TRACE Demo 開場「鑽進筆電螢幕」。", "uses": ["demo", "web"]}, {"name": "故障", "en": "Glitch", "anim": "glitch", "what": "色彩錯位、條紋干擾。", "when": "科技、遊戲。", "avoid": "干擾到字看不懂。", "st": "C", "how": "色版位移與切條。", "uses": ["ffmpeg"]}, {"name": "圓形開合", "en": "Iris", "anim": "iris", "what": "圓圈收合或打開。", "when": "卡通、結尾。", "avoid": "圓心沒對在主角上。", "st": "B", "how": "「頭頂上的鳥巢」結尾用過。", "uses": ["s-cab"]}]}, {"title": "版面與合成", "short": "版面與合成", "items": [{"name": "分割畫面", "en": "Split screen", "anim": "split", "what": "一個畫面分兩格以上。", "when": "前後對比、多人反應。", "avoid": "格子太多，每格太小。", "st": "B", "how": "12/1 的舊片比對影片就是左右並排。", "uses": ["ffmpeg"]}, {"name": "子母畫面", "en": "Picture in picture", "anim": "pip", "what": "角落放小視窗。", "when": "邊講邊示範、鏡頭人像。", "avoid": "擋住重要按鈕。", "st": "B", "how": "TRACE Demo 的角色小圓圈（不是真人鏡頭）。", "uses": ["demo", "rec"]}, {"name": "綠幕去背", "en": "Chroma key", "anim": "green", "what": "把綠色背景換掉。", "when": "換場景、虛擬主播。", "avoid": "燈光不均，邊緣綠綠的。", "st": "C", "how": "要在綠幕前拍。", "uses": ["ffmpeg"]}, {"name": "遮罩打碼", "en": "Mask / blur", "anim": "blur", "what": "蓋住或模糊一塊區域。", "when": "電話、帳號、人臉。", "avoid": "畫面一動就露出來。", "st": "C", "how": "固定位置容易；會移動的要逐段調。隱私內容務必檢查。", "uses": ["ffmpeg"]}, {"name": "追蹤標籤", "en": "Motion tracking", "anim": "track", "what": "文字跟著物體移動。", "when": "標示移動中的東西。", "avoid": "標籤飄掉。", "st": "D", "how": "要追蹤軟體。", "uses": []}, {"name": "裝置外框", "en": "Device mockup", "anim": "device", "what": "畫面放進筆電或手機外框。", "when": "App、網站 Demo。", "avoid": "外框太大，內容太小。", "st": "B", "how": "TRACE Demo 影片用過。", "uses": ["demo", "web"]}, {"name": "模糊背景填滿", "en": "Blurred fill", "anim": "blurfill", "what": "比例不合時，用模糊畫面墊底。", "when": "直橫混用。", "avoid": "背景太亮搶戲。", "st": "A", "how": "幫我剪片自動處理；操作教學字卡也用。", "uses": ["edit", "ffmpeg"]}]}, {"title": "文字與圖形", "short": "文字與圖形", "items": [{"name": "字幕", "en": "Subtitles", "anim": "sub", "what": "把說的話打在畫面下方。", "when": "幾乎所有影片。", "avoid": "一次兩三行、字太小。", "st": "A", "how": "幫我剪片可上字幕；做片版型內建。", "uses": ["edit", "foot", "whisper"]}, {"name": "重點字變色", "en": "Keyword highlight", "anim": "karaoke", "what": "一句裡把關鍵詞換顏色。", "when": "教學、短影音。", "avoid": "每個字都是重點。", "st": "A", "how": "腳本裡用 { } 包住。", "uses": ["foot", "topic", "web"]}, {"name": "逐字高亮", "en": "Karaoke captions", "anim": "karaoke", "what": "唸到哪個字，哪個字亮起。", "when": "短影音、歌詞。", "avoid": "時間對不準更難受。", "st": "C", "how": "需要每個字的時間點。", "uses": ["whisper", "web"]}, {"name": "動態字卡", "en": "Kinetic typography", "anim": "kinetic", "what": "大字彈出、逐字出現。", "when": "開場鉤子、重點句。", "avoid": "字還沒看完就換。", "st": "A", "how": "宣傳版型的大標題與開場。", "uses": ["topic", "foot", "s-motion", "s-stage"]}, {"name": "下方名條", "en": "Lower third", "anim": "lower", "what": "左下角顯示名字或標題。", "when": "訪談、報告。", "avoid": "停太短來不及讀。", "st": "C", "how": "文字框滑入。", "uses": ["ffmpeg"]}, {"name": "章節卡", "en": "Chapter card", "anim": "chapter", "what": "整頁大字宣告新段落。", "when": "超過 1 分鐘的教學。", "avoid": "章節太碎。", "st": "A", "how": "用主題做影片、照腳本做片的 [字卡]。", "uses": ["topic", "foot", "s-stage"]}, {"name": "步驟進度條", "en": "Step indicator", "anim": "steps", "what": "顯示現在第幾步。", "when": "操作教學。", "avoid": "步驟數跟內容對不上。", "st": "A", "how": "操作教學版型：標題寫「1 …」。", "uses": ["foot", "web"]}, {"name": "數字跳動", "en": "Counter", "anim": "counter", "what": "數字往上跳到目標值。", "when": "成果、價格、數據。", "avoid": "用沒有來源的數字。", "st": "A", "how": "用主題做影片（只用你提供的數字）。", "uses": ["topic", "web"]}, {"name": "圈選箭頭", "en": "Callout", "anim": "callout", "what": "畫圈、箭頭指出位置。", "when": "教學、錯誤示範。", "avoid": "同時指太多地方。", "st": "C", "how": "指定時間與座標。", "uses": ["ffmpeg"]}]}, {"title": "聲音", "short": "聲音", "items": [{"name": "配樂", "en": "Music bed", "anim": "wave", "what": "背景音樂撐住氣氛。", "when": "多數影片。", "avoid": "用了沒授權的歌。", "st": "A", "how": "TRACE 程式合成或本機 AI 作曲；也可放自己的。", "uses": ["edit", "ace"]}, {"name": "旁白", "en": "Voice-over", "anim": "voice", "what": "另外配上的解說聲。", "when": "教學、介紹。", "avoid": "稿子太長、唸太快。", "st": "A", "how": "用你自己的聲音在本機合成（要 NVIDIA 顯示卡）。", "uses": ["topic", "foot", "tts", "whisper"]}, {"name": "自動壓低", "en": "Ducking", "anim": "duck", "what": "有人說話時音樂變小。", "when": "旁白加配樂。", "avoid": "音樂忽大忽小很明顯。", "st": "B", "how": "舊宣傳片做過；TRACE 現在是固定壓低音量。", "uses": ["ffmpeg"]}, {"name": "音效", "en": "Sound effects", "anim": "wave", "what": "點擊、咻聲等加強動作。", "when": "轉場、出現元素。", "avoid": "音效比內容還搶。", "st": "C", "how": "要有授權音效。你不喜歡刷子／刮擦聲，預設不加。", "uses": ["ffmpeg"]}, {"name": "聲音淡接", "en": "Audio crossfade", "anim": "duck", "what": "兩段聲音平滑交接。", "when": "剪掉停頓之後。", "avoid": "沒做會有「喀」聲。", "st": "C", "how": "剪點加幾十毫秒淡接。", "uses": ["ffmpeg"]}, {"name": "響度標準化", "en": "Loudness normalize", "anim": "wave", "what": "整支音量調到一致標準。", "when": "輸出前都要。", "avoid": "忽大忽小。", "st": "A", "how": "做片輸出時自動處理。", "uses": ["ffmpeg"]}, {"name": "降噪", "en": "Noise reduction", "anim": "wave", "what": "減少環境雜音。", "when": "教室、戶外收音。", "avoid": "修太重聲音像在水裡。", "st": "C", "how": "可用 ffmpeg 濾鏡，效果要實測。", "uses": ["ffmpeg"]}]}, {"title": "調色", "short": "調色", "items": [{"name": "校色", "en": "Color correction", "anim": "grade", "what": "修正曝光和白平衡。", "when": "拍起來太暗、偏色。", "avoid": "膚色變怪。", "st": "C", "how": "ffmpeg 調亮度、對比、色溫。", "uses": ["ffmpeg"]}, {"name": "風格調色", "en": "Color grading", "anim": "grade2", "what": "整支片統一成某種色調。", "when": "做出氛圍。", "avoid": "濾鏡太重看不清內容。", "st": "C", "how": "套色彩表（LUT）。", "uses": ["ffmpeg"]}, {"name": "去彩色波紋", "en": "Moiré reduction", "anim": "blur", "what": "減少拍螢幕的彩色條紋。", "when": "手機翻拍螢幕。", "avoid": "修太重文字變糊。", "st": "A", "how": "照腳本做片勾「手機拍螢幕」。", "uses": ["foot", "ffmpeg"]}]}], "status": {"A": "TRACE 裡有", "B": "做過・未進 TRACE", "C": "能寫・沒做過", "D": "要拍攝或專業軟體"}, "tools": [{"id": "edit", "name": "幫我剪片", "kind": "TRACE 功能", "state": "ok", "what": "放自己的素材：剪停頓、上字幕、遊戲擊殺卡點、生活片配音樂。"}, {"id": "topic", "name": "用主題做一支新影片", "kind": "TRACE 功能", "state": "ok", "what": "AI 寫逐句稿，程式畫舞台教學片或像素宣傳短片。呼叫 AI 1 次。"}, {"id": "foot", "name": "照腳本做片", "kind": "TRACE 功能", "state": "ok", "what": "你的錄影＋腳本，做成宣傳片或操作教學。不呼叫 AI。"}, {"id": "ffmpeg", "name": "FFmpeg", "kind": "影片引擎", "state": "ok", "what": "裁切、變速、轉場、混音、輸出 MP4，TRACE 的剪輯都靠它。"}, {"id": "web", "name": "網頁逐格算圖", "kind": "影片引擎", "state": "ok", "what": "用瀏覽器一格一格畫字卡和動畫，再合成影片。"}, {"id": "tts", "name": "Qwen3-TTS", "kind": "本機聲音", "state": "ok", "what": "用你自己的聲音唸旁白，在這台電腦合成（要 NVIDIA 顯示卡）。"}, {"id": "whisper", "name": "faster-whisper", "kind": "本機辨識", "state": "ok", "what": "把說的話轉成文字和時間點，用來上字幕、挑最清楚的配音。"}, {"id": "librosa", "name": "librosa", "kind": "本機分析", "state": "ok", "what": "找音樂的拍點，讓剪點對上節奏。"}, {"id": "ace", "name": "ACE-Step 1.5", "kind": "本機作曲", "state": "installed", "what": "本機 AI 做配樂；沒有版權歌曲的問題要自己留意授權說明。"}, {"id": "demo", "name": "Demo 錄製腳本", "kind": "實驗中", "state": "ok", "what": "操作 TRACE 時自動放大、順滑游標、筆電外框。12/1 用過，還沒做成 App 按鈕。"}, {"id": "s-promo", "name": "tutorial-editing-style", "kind": "剪輯 Skill", "state": "installed", "what": "從 SPRITFY 研究出的卡點宣傳片規則和算圖程式。"}, {"id": "s-stage", "name": "stage-tutorial-style", "kind": "剪輯 Skill", "state": "installed", "what": "舞台式口播教學片：一句話一個畫面動作。"}, {"id": "s-motion", "name": "huashu-motion", "kind": "動畫 Skill", "state": "installed", "what": "用程式做動態圖像、發布片、解說片。"}, {"id": "s-art", "name": "huashu-art-motion", "kind": "動畫 Skill", "state": "installed", "what": "拆解和重現藝術風格動畫、解說動畫語法。"}, {"id": "s-script", "name": "animation-screenwriter", "kind": "劇本 Skill", "state": "installed", "what": "把一個想法寫成劇本、節拍表和分鏡。"}, {"id": "s-research", "name": "video-research-and-skill-library", "kind": "研究 Skill", "state": "installed", "what": "完整看一支影片，做出附時間點的鏡頭拆解。"}, {"id": "s-sprite", "name": "spritfy-character", "kind": "角色 Skill", "state": "installed", "what": "製作像素角色的動作與圖組。"}, {"id": "s-cab", "name": "claude-animation-base-native", "kind": "動畫 Skill", "state": "broken", "what": "手繪風角色動畫。原本的渲染引擎目前找不到，暫時不能算圖。"}, {"id": "rec", "name": "Recordly／OpenScreen", "kind": "外部錄屏工具", "state": "none", "what": "開源的 Demo 錄屏程式。還沒下載，沒有測過。"}], "toolState": {"ok": "最近用過", "installed": "已安裝・這次沒實跑", "broken": "目前不能用", "none": "還沒安裝"}, "recipes": [{"kind": "軟體 Demo", "steps": ["跟游標放大", "裝置外框", "動態字卡", "卡點"], "tip": "30～60 秒；前 3 秒就要看到成果。"}, {"kind": "操作教學", "steps": ["步驟進度條", "字幕", "推近重點", "快轉等待", "交叉溶接"], "tip": "一步一個重點；做完回顧步驟。"}, {"kind": "短影音宣傳", "steps": ["開場大字鉤子", "卡點硬切", "閃白", "數字或清單", "結尾行動呼籲"], "tip": "直式；15～30 秒。"}, {"kind": "生活 Vlog", "steps": ["蒙太奇", "卡點", "J/L cut", "慢推", "環境音"], "tip": "先想好一個主題。"}, {"kind": "遊戲精華", "steps": ["卡點", "推近", "閃白", "震動（少量）"], "tip": "擊殺那一下落在重拍。"}, {"kind": "講話／訪談", "steps": ["跳剪", "推近換景別", "插入鏡頭", "重點字變色", "下方名條"], "tip": "觀點先講，細節後補。"}], "date": "2026-12-01"};
+const $ = (q) => document.querySelector(q);
+const E = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const ALL = D.chapters.flatMap((c, i) => c.items.map((x) => ({ ...x, ch: i })));
+const TOOL = Object.fromEntries(D.tools.map((t) => [t.id, t]));
+const state = { tab: 'tech', st: '', ch: -1, tool: '', q: '' };
+const demo = (x) => `<div class="demo d-${x.anim}" aria-hidden="true"><i class="a">A</i><i class="b">B</i><i class="x"></i><i class="y"></i><i class="z"></i></div>`;
+
+// theme: the app passes ?theme=; otherwise follow the system; the button remembers nothing it cannot
+const qs = new URLSearchParams(location.search);
+document.documentElement.dataset.theme = qs.get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+$('#theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark' };
+
+$('#stats').innerHTML = [[ALL.length, '種手法'], [ALL.filter((x) => x.st === 'A').length, 'TRACE 現在做得到'], [D.tools.filter((t) => t.state === 'ok' || t.state === 'installed').length, '個工具與 Skill'], [D.recipes.length, '套影片配方']]
+  .map(([n, l]) => `<div class="stat"><b data-n="${n}">${n}</b><span>${l}</span></div>`).join('');
+
+// only the demos on screen move
+const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('live', e.isIntersecting)));
+const watch = () => document.querySelectorAll('#main .demo').forEach((d) => io.observe(d));
+
+const TABS = [['tech', '手法'], ['tools', '我們的工具箱'], ['recipes', '配方'], ['order', '怎麼叫我做']];
+function draw() {
+  document.querySelectorAll('.tab').forEach((b) => b.remove());
+  $('#q').insertAdjacentHTML('beforebegin', TABS.map(([k, l]) => `<button class="tab${state.tab === k ? ' on' : ''}" data-tab="${k}">${l}</button>`).join(''));
+  const tech = state.tab === 'tech';
+  $('#q').hidden = !tech; $('#chips').hidden = !tech;
+  if (tech) {
+    const chip = (key, val, label) => `<button class="chip${String(state[key]) === String(val) ? ' on' : ''}" data-k="${key}" data-v="${val}">${E(label)}</button>`;
+    $('#chips').innerHTML = chip('ch', -1, '全部分類') + D.chapters.map((c, i) => chip('ch', i, c.short)).join('') + '<i></i>' + chip('st', '', '不限程度') + Object.entries(D.status).map(([k, v]) => chip('st', k, v)).join('') +
+      (state.tool ? `<i></i><button class="chip on" data-k="tool" data-v="">工具：${E(TOOL[state.tool].name)} ✕</button>` : '');
+    const q = state.q.trim().toLowerCase();
+    const hit = (x) => (state.ch < 0 || x.ch === state.ch) && (!state.st || x.st === state.st) && (!state.tool || x.uses.includes(state.tool)) &&
+      (!q || [x.name, x.en, x.what, x.when, x.how, D.chapters[x.ch].title].join(' ').toLowerCase().includes(q));
+    const found = ALL.filter(hit);
+    $('#main').innerHTML = found.length ? D.chapters.map((c, i) => {
+      const items = found.filter((x) => x.ch === i);
+      return items.length ? `<h2><em>${String(i + 1).padStart(2, '0')}</em>${E(c.title)}</h2><div class="grid">${items.map((x) => `<button class="c" data-open="${ALL.indexOf(x)}">${demo(x)}<h3>${E(x.name)}<small>${E(x.en)}</small></h3><p>${E(x.what)}</p><span class="tag s${x.st}">${E(D.status[x.st])}</span></button>`).join('')}</div>` : '';
+    }).join('') + '<p class="note">小圖是示意，不是實際成片。「能寫・沒做過」代表還沒實測，品質不保證。</p>' : '<div class="empty">找不到符合的手法，換個關鍵字或清掉篩選。</div>';
+    watch();
+  } else if (state.tab === 'tools') {
+    const kinds = [...new Set(D.tools.map((t) => t.kind))];
+    $('#main').innerHTML = kinds.map((k) => `<h2>${E(k)}</h2><div class="grid">${D.tools.filter((t) => t.kind === k).map((t) => {
+      const n = ALL.filter((x) => x.uses.includes(t.id)).length;
+      return `<div class="tool"><span class="kind">${E(t.kind)}</span><h3>${E(t.name)}</h3><span class="state t-${t.state}">${E(D.toolState[t.state])}</span><p>${E(t.what)}</p>${n ? `<button class="chip" data-tool="${t.id}">看相關手法（${n}）→</button>` : ''}</div>` }).join('')}</div>`).join('') +
+      `<p class="note">狀態整理日期：${D.date}。換一台電腦，能用的工具可能不同；TRACE 的「帳號與設定」可以看這台電腦的實際狀況。</p>`;
+  } else if (state.tab === 'recipes') {
+    $('#main').innerHTML = `<h2>什麼片用哪幾招</h2><div class="grid">${D.recipes.map((r) => `<div class="recipe"><h3>${E(r.kind)}</h3><ol>${r.steps.map((s) => `<li>${E(s)}</li>`).join('')}</ol><p>${E(r.tip)}</p></div>`).join('')}</div><p class="note">通則：一支片挑 3～5 招就好；轉場以硬切為主；每招都要有理由。</p>`;
+  } else {
+    $('#main').innerHTML = `<h2>下指令時講這幾件事</h2><div class="panel"><pre id="tpl">影片類型和長度：
+素材放在哪裡（有沒有要遮掉的私人資訊）：
+想用的手法（寫手冊裡的名稱）：
+節奏快或慢（有沒有參考影片）：
+要不要我的聲音旁白、用哪首配樂：
+先給我看 5～10 秒試剪，我同意再做整支。</pre><button class="copy" id="copy">複製這張指令表</button></div>
+<h2>標籤的意思</h2><div class="panel"><ul><li><span class="tag sA">${E(D.status.A)}</span>TRACE 的某個功能裡已經有。</li><li><span class="tag sB">${E(D.status.B)}</span>在 Demo 或以前的作品做過，還不是 TRACE 的按鈕。</li><li><span class="tag sC">${E(D.status.C)}</span>判斷可以用程式做出來，還沒實際測過。</li><li><span class="tag sD">${E(D.status.D)}</span>重點在拍攝，或需要專業軟體手工處理。</li></ul></div>`;
+    $('#copy').onclick = (e) => navigator.clipboard.writeText($('#tpl').textContent).then(() => { e.target.textContent = '複製好了' }, () => { e.target.textContent = '複製失敗，請手動選取' });
+  }
+}
+function open(i) {
+  const x = ALL[i], v = document.createElement('div');
+  v.className = 'veil';
+  v.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${E(x.name)}">${demo(x).replace('class="demo', 'class="demo live')}<div><h3>${E(x.name)}<small>${E(x.en)}</small></h3><span class="tag s${x.st}">${E(D.status[x.st])}</span><p>${E(x.what)}</p>
+<dl><dt>什麼時候用</dt><dd>${E(x.when)}</dd><dt>常見錯誤</dt><dd>${E(x.avoid)}</dd><dt>怎麼做</dt><dd>${E(x.how)}</dd>${x.uses.length ? `<dt>${x.st === 'C' || x.st === 'D' ? '可能用到的工具' : '用到的工具'}</dt><dd class="uses">${x.uses.map((u) => `<button class="chip" data-tool="${u}">${E(TOOL[u].name)}</button>`).join('')}</dd>` : ''}</dl></div><button class="close" aria-label="關閉">✕</button></div>`;
+  v.onclick = (e) => { if (e.target === v || e.target.closest('.close')) v.remove(); else if (e.target.dataset.tool) { v.remove(); pick(e.target.dataset.tool) } };
+  document.body.appendChild(v); v.querySelector('.close').focus();
+}
+function pick(tool) { Object.assign(state, { tab: 'tech', tool, ch: -1, st: '', q: '' }); $('#q').value = ''; draw(); scrollTo(0, $('.bar').offsetTop) }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('.veil')) return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { state.tab = b.dataset.tab; draw() }
+  else if (b.dataset.k) { state[b.dataset.k] = b.dataset.k === 'ch' ? Number(b.dataset.v) : b.dataset.v; draw() }
+  else if (b.dataset.open) open(Number(b.dataset.open));
+  else if (b.dataset.tool) pick(b.dataset.tool);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('.veil')?.remove() });
+$('#q').addEventListener('input', (e) => { state.q = e.target.value; draw(); $('#q').focus() });
+draw();
+</script></body></html>

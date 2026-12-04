@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><title>stage</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Archivo:wght@700;900&display=swap" rel="stylesheet">
+<style>
+/* 「舞台型教學片」風格：深色舞台＋透視格線地板、主持人固定左下、雙語字幕、一句話一個畫面動作。
+   顏色用 TRACE 自己的金色與天空藍，不照抄參考片的螢光綠。 */
+:root{--bg:#0b0d12;--gold:#f4c95d;--gold2:#ffd54a;--sky:#8fd3ff;--ink:#f5f7fb;--soft:#c9d2e3;--red:#ff5a5a;--ok:#5fd38d}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;color:var(--ink)}
+#stage{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 18%,rgba(244,201,93,.16),transparent 55%),var(--bg)}
+#floor{position:absolute;left:-40%;right:-40%;top:52%;height:120%;transform-origin:50% 0;transform:perspective(700px) rotateX(72deg);
+  background-image:linear-gradient(rgba(244,201,93,.42) 2px,transparent 2px),linear-gradient(90deg,rgba(244,201,93,.42) 2px,transparent 2px);background-size:140px 140px}
+#fade{position:absolute;left:0;right:0;top:46%;height:22%;background:linear-gradient(var(--bg),transparent)}
+.abs{position:absolute;will-change:transform,opacity}
+#brand{left:40px;top:30px;font-size:22px;color:#8d97ab;letter-spacing:1px}
+#chip{left:40px;top:66px;padding:6px 18px;border-radius:999px;background:var(--gold);color:#2a2108;font-weight:900;font-size:22px}
+#icon{right:40px;top:28px;width:76px;height:76px;border-radius:20px;background:#fff8e8 url(assets/tea.png) center/62px no-repeat;box-shadow:0 0 0 3px rgba(244,201,93,.6)}
+#host{left:40px;bottom:-6px;width:230px;height:424px;background:url(assets/trace.png) bottom/contain no-repeat;transform-origin:50% 100%;filter:drop-shadow(0 18px 24px rgba(0,0,0,.5))}
+#cap{left:0;right:0;bottom:58px;text-align:center}
+#cap .zh{font-size:50px;font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.8)}
+#cap .zh em{font-style:normal;color:var(--gold2)}
+#cap .en{font-size:25px;color:var(--soft);margin-top:6px;font-weight:700;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.pill{padding:10px 30px;border-radius:999px;border:3px solid var(--gold);font-weight:900;font-size:40px;color:var(--ink);background:rgba(244,201,93,.12);box-shadow:0 0 30px rgba(244,201,93,.35)}
+.card{border-radius:18px;background:#fff;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.card i{position:absolute;left:28px;right:28px;height:16px;border-radius:8px;background:#d9dee8}
+.box{border-radius:26px;border:3px solid #3a4152;background:rgba(20,24,33,.7)}
+.box.on{border-color:var(--gold);box-shadow:0 0 0 6px rgba(244,201,93,.16),0 0 60px rgba(244,201,93,.25)}
+.box .no{position:absolute;left:24px;top:20px;width:52px;height:52px;border-radius:50%;background:#3a4152;color:#fff;font:900 30px/52px Archivo,sans-serif;text-align:center}
+.box.on .no{background:var(--gold);color:#2a2108}
+.box .lb{position:absolute;left:94px;top:24px;font-size:36px;font-weight:900;color:#8d97ab}
+.box.on .lb,.box.done .lb{color:var(--ink)}
+.box .ck{position:absolute;right:22px;top:18px;font-size:44px;color:var(--ok);font-weight:900}
+.thumb{width:118px;height:66px;border-radius:8px;background-size:cover;background-position:center;box-shadow:0 6px 14px rgba(0,0,0,.5)}
+.tile{width:56px;height:34px;border-radius:6px;background:#e9edf4;font:900 20px/34px Archivo,sans-serif;text-align:center;color:#556}
+.doc{width:300px;height:380px;border-radius:24px;padding-top:150px;text-align:center;font:900 64px Archivo,sans-serif;color:#fff;box-shadow:0 24px 50px rgba(0,0,0,.55)}
+</style></head><body>
+<div id="stage">
+  <div id="floor"></div><div id="fade"></div>
+  <div id="brand" class="abs">TRACE 小教室｜AI 做簡報</div>
+  <div id="chip" class="abs">做簡報</div>
+  <div id="icon" class="abs"></div>
+
+  <!-- L0：三張投影片疊上來＋計數器 -->
+  <div id="cards">
+    <div id="c1" class="abs card" style="left:690px;top:250px;width:420px;height:250px"><i style="top:40px;width:55%"></i><i style="top:80px"></i><i style="top:116px"></i><i style="top:152px;width:70%"></i></div>
+    <div id="c2" class="abs card" style="left:750px;top:290px;width:420px;height:250px"><i style="top:40px;width:55%"></i><i style="top:80px"></i><i style="top:116px"></i><i style="top:152px;width:70%"></i></div>
+    <div id="c3" class="abs card" style="left:810px;top:330px;width:420px;height:250px"><i style="top:40px;width:55%"></i><i style="top:80px"></i><i style="top:116px"></i><i style="top:152px;width:70%"></i></div>
+  </div>
+  <div id="count" class="abs" style="left:1290px;top:330px;font:900 110px Archivo,sans-serif;color:var(--gold2)">×1</div>
+  <!-- L1：三個痛點 -->
+  <div id="p1" class="abs pill" style="left:560px;top:640px">排版</div>
+  <div id="p2" class="abs pill" style="left:840px;top:640px">配色</div>
+  <div id="p3" class="abs pill" style="left:1120px;top:640px">對齊</div>
+  <!-- L2：交給 TRACE -->
+  <div id="tile" class="abs" style="left:760px;top:250px;width:400px;text-align:center">
+    <div style="margin:0 auto;width:220px;height:220px;border-radius:48px;background:#fff8e8 url(assets/trace.png) 50% 12%/150px no-repeat;box-shadow:0 0 0 6px var(--gold),0 0 90px rgba(244,201,93,.55)"></div>
+    <div style="margin-top:26px;font:900 96px Archivo,sans-serif;letter-spacing:4px">TRACE</div>
+    <div style="font-size:28px;color:var(--soft);font-weight:700">AI Creative Studio</div>
+  </div>
+  <!-- L3：章節卡 -->
+  <div id="ring" class="abs" style="left:660px;top:140px;width:600px;height:600px;border-radius:50%;border:4px solid var(--gold);box-shadow:0 0 60px rgba(244,201,93,.4)"></div>
+  <div id="k1" class="abs" style="left:0;right:0;top:300px;text-align:center;font-size:96px;font-weight:900">只要</div>
+  <div id="k2" class="abs" style="left:0;right:0;top:420px;text-align:center;font-size:150px;font-weight:900;color:var(--gold2)">三步</div>
+  <!-- L3–L6：三步驟方框 -->
+  <div id="b1" class="abs box" style="left:300px;top:250px;width:420px;height:330px"><div class="no">1</div><div class="lb">填上主題</div><div class="ck" id="ck1">✓</div>
+    <div id="inp" class="abs" style="left:30px;top:150px;width:360px;height:74px;border-radius:14px;background:#fff;color:#223;font-size:28px;font-weight:700;padding:18px 18px;white-space:nowrap;overflow:hidden"></div></div>
+  <div id="b2" class="abs box" style="left:750px;top:250px;width:420px;height:330px"><div class="no">2</div><div class="lb">挑一個方向</div><div class="ck" id="ck2">✓</div>
+    <div id="t1" class="abs thumb" style="left:22px;top:150px;background-image:url(assets/dir1.jpg)"></div>
+    <div id="t2" class="abs thumb" style="left:151px;top:150px;background-image:url(assets/dir2.jpg)"></div>
+    <div id="t3" class="abs thumb" style="left:280px;top:150px;background-image:url(assets/dir3.jpg)"></div>
+    <div id="pick" class="abs" style="left:14px;top:142px;width:134px;height:82px;border-radius:12px;border:4px solid var(--gold)"></div>
+    <div id="picktag" class="abs" style="left:30px;top:240px;padding:4px 14px;border-radius:999px;background:var(--gold);color:#2a2108;font-weight:900;font-size:22px">選這個</div></div>
+  <div id="b3" class="abs box" style="left:1200px;top:250px;width:420px;height:330px"><div class="no">3</div><div class="lb">逐頁檢查</div>
+    <div id="tiles" class="abs" style="left:30px;top:130px;width:360px;display:grid;grid-template-columns:repeat(5,56px);gap:14px 16px"></div>
+    <div id="tcount" class="abs" style="left:30px;top:262px;font:900 34px Archivo,sans-serif;color:var(--gold2)"></div></div>
+  <!-- L7：只修第 5 頁 -->
+  <div id="pg" class="abs" style="left:560px;top:190px;width:800px;height:450px;border-radius:18px;background:url(assets/page5_before.jpg) center/cover;box-shadow:0 30px 70px rgba(0,0,0,.6)">
+    <div id="pgafter" class="abs" style="inset:0;border-radius:18px;background:url(assets/page5_after.jpg) center/cover"></div>
+    <div id="pgbad" class="abs" style="left:-10px;top:-10px;right:-10px;bottom:-10px;border-radius:24px;border:6px dashed var(--red)"></div>
+    <div id="pgok" class="abs" style="left:-10px;top:-10px;right:-10px;bottom:-10px;border-radius:24px;border:6px solid var(--ok)"></div>
+    <div id="pgx" class="abs" style="right:-30px;top:-34px;width:84px;height:84px;border-radius:50%;background:var(--red);font:900 54px/84px Archivo;text-align:center">✕</div>
+    <div id="pgv" class="abs" style="right:-30px;top:-34px;width:84px;height:84px;border-radius:50%;background:var(--ok);font:900 54px/84px Archivo;text-align:center;color:#0b2a17">✓</div>
+    <div class="abs" style="left:24px;top:-56px;padding:6px 18px;border-radius:999px;background:#2a3040;font-weight:900;font-size:26px">第 5 頁</div>
+    <div class="abs" style="left:24px;bottom:-44px;font-size:22px;color:var(--soft)">TRACE 實際測試畫面（測試時故意塞入過長的文字）</div>
+  </div>
+  <div id="only" class="abs pill" style="left:620px;top:730px;font-size:34px">只修第 5 頁，其他 9 頁不動</div>
+  <!-- L8：兩個檔案 -->
+  <div id="html" class="abs doc" style="left:560px;top:200px;background:linear-gradient(160deg,#f2994a,#c0571a)">HTML</div>
+  <div id="pptx" class="abs doc" style="left:1060px;top:200px;background:linear-gradient(160deg,#e3643b,#a8331a)">PPTX</div>
+  <div id="ok1" class="abs" style="left:800px;top:520px;width:96px;height:96px;border-radius:50%;background:var(--ok);font:900 64px/96px Archivo;text-align:center;color:#0b2a17">✓</div>
+  <div id="ok2" class="abs" style="left:1300px;top:520px;width:96px;height:96px;border-radius:50%;background:var(--ok);font:900 64px/96px Archivo;text-align:center;color:#0b2a17">✓</div>
+  <div id="both" class="abs pill" style="left:612px;top:650px;font-size:36px">可以播放，也可以在 PowerPoint 編輯</div>
+  <!-- 片尾 -->
+  <div id="end" class="abs" style="left:0;right:0;top:330px;text-align:center"><div style="font-size:44px;color:var(--soft);font-weight:700">20 秒看懂</div><div style="font:900 140px Archivo,'Noto Sans TC';color:var(--gold2)">TRACE 做簡報</div></div>
+
+  <div id="host" class="abs"></div>
+  <div id="cap" class="abs"><div class="zh"></div><div class="en"></div></div>
+</div>
+<script>
+const DATA = /*DATA*/{"duration":20,"lines":[]}/*END*/
+const L = DATA.lines, T = DATA.timing.lines
+const $ = (id) => document.getElementById(id)
+const clamp = (x) => Math.max(0, Math.min(1, x))
+const easeOut = (x) => 1 - Math.pow(1 - x, 3)
+const back = (x) => { const c = 1.70158; x = clamp(x); return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
+const s = (i) => T[i].start, e = (i) => T[i].end, d = (i) => e(i) - s(i)
+for (let k = 0; k < 10; k++) { const t = document.createElement('div'); t.className = 'tile'; t.id = 'tl' + k; t.textContent = k + 1; $('tiles').appendChild(t) }
+const ESC = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+
+// show an element between tIn and tOut: pops in (scale with overshoot) and fades out
+function show(id, tIn, tOut, t, kind = 'pop', base = '') {
+  const el = $(id), pi = clamp((t - tIn) / (kind === 'pop' ? 0.38 : 0.45)), po = clamp((t - tOut) / 0.28)
+  if (t < tIn || po >= 1) { el.style.opacity = 0; el.style.transform = base; return 0 }
+  let tr = base, op = 1
+  if (kind === 'pop') { const k = 0.6 + 0.4 * back(pi); tr += ` scale(${k})`; op = clamp(pi * 2.2) }
+  else if (kind === 'up') { tr += ` translateY(${(1 - easeOut(pi)) * 50}px)`; op = easeOut(pi) }
+  else if (kind === 'drop') { tr += ` translateY(${(1 - back(pi)) * -60}px)`; op = clamp(pi * 2) }
+  else op = easeOut(pi)
+  if (po > 0) { op *= 1 - po; tr += ` scale(${1 - 0.08 * po})` }
+  el.style.opacity = op; el.style.transform = tr
+  return pi
+}
+
+window.render = function (t) {
+  // floor drifts slowly so the stage feels alive
+  $('floor').style.backgroundPosition = `0 ${(t * 40) % 140}px`
+  const END = DATA.timing.duration
+  // host: gentle breathing, small bounce while speaking
+  const speaking = T.some((x) => t >= x.start && t <= x.end)
+  $('host').style.transform = `translateY(${Math.sin(t * 2.2) * 3 + (speaking ? -Math.abs(Math.sin(t * 9)) * 6 : 0)}px)`
+  // chapter chip
+  $('chip').textContent = t < s(3) ? '做簡報' : t < e(8) + 0.2 ? '三步驟' : 'TRACE'
+  // captions: one line at a time
+  const cur = T.findIndex((x, i) => t >= x.start - 0.05 && t < (T[i + 1] ? T[i + 1].start - 0.05 : x.end + 0.6))
+  const zh = $('cap').firstElementChild, en = $('cap').lastElementChild
+  if (cur >= 0) { zh.innerHTML = ESC(L[cur].zh).replace(/\{([^}]*)\}/g, '<em>$1</em>'); en.textContent = L[cur].en; $('cap').style.opacity = 1 } else $('cap').style.opacity = 0
+
+  // L0: three slides stack up, counter ×1 → ×3
+  const out01 = s(2) - 0.1
+  ;['c1', 'c2', 'c3'].forEach((id, k) => { show(id, s(0) + 0.15 + k * 0.45, out01, t, 'pop'); $(id).style.opacity *= t > s(1) ? 0.35 + 0.65 * (1 - clamp((t - s(1)) / 0.3)) : 1 })
+  const n = t < s(0) + 0.6 ? 1 : t < s(0) + 1.05 ? 2 : 3
+  show('count', s(0) + 0.2, out01, t, 'pop'); $('count').textContent = '×' + n
+  // L1: pain points pop on their words
+  ;['p1', 'p2', 'p3'].forEach((id, k) => show(id, s(1) + d(1) * [0.08, 0.38, 0.66][k], out01, t, 'pop'))
+  // L2: hand it to TRACE
+  show('tile', s(2) + 0.05, s(3) - 0.05, t, 'pop')
+  // L3: chapter card, then the three empty boxes
+  const pr = show('ring', s(3), e(3) + 0.05, t, 'fade'); if (t >= s(3)) $('ring').style.transform += ` scale(${0.2 + 0.8 * easeOut(clamp((t - s(3)) / 0.5))})`
+  show('k1', s(3) + 0.05, e(3) + 0.05, t, 'drop'); show('k2', s(3) + 0.25, e(3) + 0.05, t, 'drop')
+  const boxesOut = s(7) - 0.05
+  ;['b1', 'b2', 'b3'].forEach((id, k) => { show(id, e(3) + 0.05 + k * 0.08, boxesOut, t, 'up') })
+  // active / done states
+  const state = (id, from, to) => { $(id).classList.toggle('on', t >= from && t < to); $(id).classList.toggle('done', t >= to) }
+  state('b1', s(4), s(5)); state('b2', s(5), s(6)); state('b3', s(6), 99)
+  $('ck1').style.opacity = t >= s(5) ? 1 : 0; $('ck2').style.opacity = t >= s(6) ? 1 : 0
+  // L4: typing the topic
+  const topic = '社區咖啡店會員制度提案', typed = Math.floor(clamp((t - s(4) - 0.15) / (d(4) * 0.8)) * topic.length)
+  $('inp').textContent = t < s(4) ? '' : topic.slice(0, typed) + (t < e(4) && Math.floor(t * 3) % 2 ? '｜' : '')
+  // L5: three directions, the first gets picked
+  ;['t1', 't2', 't3'].forEach((id, k) => show(id, s(5) + 0.1 + k * 0.22, 99, t, 'pop'))
+  show('pick', s(5) + d(5) * 0.72, 99, t, 'pop'); show('picktag', s(5) + d(5) * 0.78, 99, t, 'up')
+  // L6: page tiles get ticked one by one; page 5 fails
+  for (let k = 0; k < 10; k++) {
+    const el = $('tl' + k), at = s(6) + 0.15 + k * (d(6) * 0.85 / 10)
+    if (t < at) { el.style.background = '#e9edf4'; el.style.color = '#556'; el.textContent = k + 1 }
+    else if (k === 4 && t < s(7) + d(7) * 0.6) { el.style.background = 'var(--red)'; el.style.color = '#fff'; el.textContent = '✕' }
+    else { el.style.background = 'var(--ok)'; el.style.color = '#0b2a17'; el.textContent = '✓' }
+  }
+  const done = T && [...Array(10).keys()].filter((k) => t >= s(6) + 0.15 + k * (d(6) * 0.85 / 10) && !(k === 4 && t < s(7) + d(7) * 0.6)).length
+  $('tcount').textContent = t >= s(6) ? `${done} / 10` : ''
+  // L7: zoom into page 5, broken -> fixed
+  show('pg', s(7), e(7) + 0.1, t, 'pop')
+  const fixed = t >= s(7) + d(7) * 0.6
+  $('pgafter').style.opacity = clamp((t - s(7) - d(7) * 0.6) / 0.35)
+  $('pgbad').style.opacity = fixed ? 0 : 1; $('pgx').style.opacity = fixed ? 0 : 1
+  $('pgok').style.opacity = fixed ? 1 : 0; $('pgv').style.opacity = fixed ? 1 : 0
+  if (fixed) $('pgv').style.transform = `scale(${0.6 + 0.4 * back((t - s(7) - d(7) * 0.6) / 0.35)})`
+  show('only', s(7) + d(7) * 0.62, e(7) + 0.1, t, 'up')
+  // L8: two files
+  show('html', s(8) + 0.05, e(8) + 0.35, t, 'pop', 'rotate(-6deg)'); show('pptx', s(8) + 0.3, e(8) + 0.35, t, 'pop', 'rotate(6deg)')
+  show('ok1', s(8) + d(8) * 0.45, e(8) + 0.35, t, 'pop'); show('ok2', s(8) + d(8) * 0.58, e(8) + 0.35, t, 'pop'); show('both', s(8) + d(8) * 0.7, e(8) + 0.35, t, 'up')
+  // end title
+  show('end', e(8) + 0.45, END + 1, t, 'pop')
+  // fade out
+  $('stage').style.opacity = 1 - clamp((t - (END - 0.45)) / 0.45)
+}
+render(0)
+</script></body></html>

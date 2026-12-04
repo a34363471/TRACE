@@ -1,0 +1,41 @@
+{
+  "title": "留下來的理由",
+  "family": "stage",
+  "themes": {
+    "stage": { "bg": "#040a08", "glow": "#1c5a46", "panel": "#0e3328", "accent": "#5fd3a2", "accent2": "#a8dcc6", "brand": "#00754a" },
+    "block": { "panel": "#006241", "accent": "#006241", "brand": "#006241" },
+    "paper": { "bg": "#f4f1ea", "accent": "#006241", "brand": "#006241", "glow": "#7b5a3c" }
+  },
+  "slides": [
+    { "layout": "cover", "title": "留下來的理由", "subtitle": "台灣星巴克 2027 品牌行銷企劃", "note": "課堂練習・非官方，與星巴克公司無關", "glyph": "坐" },
+    { "layout": "bars", "big": { "value": "600", "label": "家門市，全台最多" }, "highlight": { "value": "40", "label": "家的差距" },
+      "items": [ { "label": "星巴克", "value": 600 }, { "label": "路易莎", "value": 560 }, { "label": "85 度 C", "value": 400, "display": "近 400" } ],
+      "conclusion": "但第二名，只差 {40} 家。", "source": "資料：聯合報 2026 年 5 月報導；數字為約略值" },
+    { "layout": "dots", "title": "一點，是一家門市。\n六百與五百六十之間，只有 {四十} 點。",
+      "items": [ { "label": "星巴克", "value": 600 }, { "label": "路易莎", "value": 560 }, { "label": "85 度 C", "value": 400, "display": "近 400" } ],
+      "highlight": { "index": 0, "count": 40 }, "source": "資料：聯合報 2026 年 5 月報導；數字為約略值" },
+    { "layout": "statement", "lines": ["咖啡越來越快，", "可以待著的理由越來越少。"], "chips": ["外帶", "外送", "行動預點"], "conclusion": "店，正在變成{取貨點}。", "note": "提案觀察，尚未以調查驗證" },
+    { "layout": "list", "big": "2024", "title": "Back to Starbucks", "lead": "新執行長 Brian Niccol 上任後，總部的方向是：把星巴克找回成「第三空間」。",
+      "items": [ { "title": "把座位加回來", "desc": "讓人願意坐下、待久一點" }, { "title": "杯子上的手寫字", "desc": "每一杯都有人的溫度" }, { "title": "綠圍裙服務", "desc": "由第一線夥伴設計的服務流程" } ],
+      "source": "資料：Semafor 2025 年 9 月、Restaurant Business 報導" },
+    { "layout": "quote", "lines": ["台灣不缺咖啡，", "缺的是可以待著的地方。"], "note": "提案核心洞察" },
+    { "layout": "twoCol", "title": "這次要留住誰",
+      "cols": [ { "title": "大學生", "sub": "18–24 歲", "bullets": ["需要插座和安靜的位子", "一待就是兩、三個小時", "願意為「好地方」多付一點"] },
+                { "title": "年輕上班族", "sub": "25–35 歲", "bullets": ["下班後想要半小時的自己", "不想被打擾，也不想獨處", "習慣用 App 點餐和集點"] } ],
+      "note": "族群設定為提案假設，尚未調查" },
+    { "layout": "pillars", "title": "留下來的三個理由",
+      "items": [ { "glyph": "讀", "title": "安靜讀書席", "desc": "平日下午設「安靜時段」\n保留插座座位" }, { "glyph": "寫", "title": "手寫杯與留言牆", "desc": "夥伴在杯上寫一句話\n顧客也能留下一句" }, { "glyph": "聚", "title": "週末小講座", "desc": "每週末 30 分鐘\n咖啡、手沖、城市散步" } ],
+      "note": "活動內容為本組提案" },
+    { "layout": "timeline", "title": "2027 年，分四步走",
+      "steps": [ { "tag": "Q1", "title": "試辦", "desc": "挑 30 家門市先做\n收集顧客回饋" }, { "tag": "Q2", "title": "開幕週", "desc": "全台同步活動週\nIG 徵件開跑" }, { "tag": "Q3", "title": "擴大", "desc": "推廣到全台門市\n講座改為固定節目" }, { "tag": "Q4", "title": "回顧", "desc": "檢查成效\n決定明年是否延續" } ],
+      "note": "時程為提案規劃" },
+    { "layout": "twoCol", "title": "讓「留下來」被看見",
+      "cols": [ { "title": "App「待一會兒」", "text": "內用滿 30 分鐘，解鎖一枚徽章；\n集滿 5 枚，換一杯飲料。" }, { "title": "IG #我的杯痕", "text": "拍下你留下來的那張桌子：\n杯痕、筆記、窗外的光。" } ],
+      "note": "機制為本組提案，非星巴克現有服務" },
+    { "layout": "kpis", "title": "怎麼知道有沒有成功", "warning": "以下都是提案目標，不是實際數據", "highlight": { "value": "4", "label": "個成功指標" },
+      "items": [ { "value": "30", "unit": "家", "label": "試辦門市" }, { "value": "+5", "unit": "個百分點", "label": "內用比例" }, { "value": "3,000", "unit": "件", "label": "IG 徵件" }, { "value": "+10", "unit": "%", "label": "會員回訪率" } ],
+      "note": "數字需在試辦期以門市與 App 資料驗證" },
+    { "layout": "closing", "lines": ["留下來的理由，", "就是星巴克的理由。"], "thanks": "謝謝聆聽",
+      "sources": "資料來源：聯合報 2026 年 5 月（門市數）｜Semafor 2025 年 9 月、Restaurant Business（Back to Starbucks）\n本簡報為課堂練習，非星巴克官方資料，未使用星巴克商標" }
+  ]
+}

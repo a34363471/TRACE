@@ -1,0 +1,54 @@
+{
+  "title": "20 秒看懂 TRACE 做簡報",
+  "voice": {
+    "ref": "vo/ref.wav",
+    "refText": "你好，我是台灣人，我不是中國人，繁體中文，1234567890，這個聲音給你拿去用。"
+  },
+  "lines": [
+    {
+      "say": "做簡報最花時間的，不是內容。",
+      "zh": "做簡報最花時間的，不是{內容}",
+      "en": "What takes the longest isn't the content"
+    },
+    {
+      "say": "是排版、配色、對齊。",
+      "zh": "是{排版}、{配色}、{對齊}",
+      "en": "It's layout, color and alignment"
+    },
+    {
+      "say": "現在，我交給 TRACE。",
+      "zh": "現在，我交給 {TRACE}",
+      "en": "Now I hand it to TRACE"
+    },
+    {
+      "say": "只要三步。",
+      "zh": "只要{三步}",
+      "en": "Just three steps"
+    },
+    {
+      "say": "第一，填上主題。",
+      "zh": "第一，{填上主題}",
+      "en": "One: fill in your topic"
+    },
+    {
+      "say": "第二，三個方向挑一個。",
+      "zh": "第二，{三個方向}挑一個",
+      "en": "Two: pick one of three directions"
+    },
+    {
+      "say": "第三，它會一頁一頁檢查。",
+      "zh": "第三，它會{一頁一頁檢查}",
+      "en": "Three: it checks every page"
+    },
+    {
+      "say": "哪一頁有問題，就只修那一頁。",
+      "zh": "哪一頁有問題，就{只修那一頁}",
+      "en": "Only the broken page gets fixed"
+    },
+    {
+      "say": "HTML 跟 PPTX，一次拿到。",
+      "zh": "HTML 跟 PPTX，{一次拿到}",
+      "en": "HTML and PPTX, both at once"
+    }
+  ]
+}

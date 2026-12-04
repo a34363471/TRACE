@@ -1,0 +1,55 @@
+// 動畫片 is one of the cuts in 做影片: the story idea typed in step 1 becomes a screenplay and storyboard (1 AI call)
+// to read first; 畫成動畫 then has Claude draw it with the ClaudeAnimationBase engine. This file holds the storyboard
+// list shown under the composer; writing the storyboard starts from the composer (writeStoryboard).
+import { useEffect, useState } from 'react'
+import { api } from './api'
+
+type Shot = { id: string; seconds: number; camera: string; event: string; feeling: string }
+type Film = { status: 'running' | 'ready' | 'error'; step?: string; file?: string; error?: string; minutes?: number; note?: string; at?: string }
+type Board = { id: string; idea: string; seconds: number; at: string; title: string; logline: string; world: string; motif: string; shots: Shot[]; prompt: string; film?: Film }
+export type AnimInfo = { engine: boolean; drawing: string | null; example: string | null; boards: Board[] }
+
+export const archiveSrc = (rel: string) => `/archive/${rel.split('/').map(encodeURIComponent).join('/')}`
+export const writeStoryboard = (idea: string, seconds: number, provider: string) => api('/animation/storyboard', { body: { idea, seconds, provider } })
+
+export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: number }) {
+  const [data, setData] = useState<AnimInfo | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const load = () => api<AnimInfo>('/animation').then(setData).catch(() => {})
+  useEffect(() => { load() }, [tick])
+  useEffect(() => { if (!data?.drawing) return; const t = setInterval(load, 8000); return () => clearInterval(t) }, [data?.drawing]) // eslint-disable-line react-hooks/exhaustive-deps
+  const draw = async (b: Board) => {
+    if (!confirm(`要請 Claude 把「${b.title}」畫成動畫嗎？\n\n・大約 30～90 分鐘，會用掉不少 Claude 額度（用量會記在帳本）。\n・Claude 只能在這支動畫自己的資料夾裡寫檔案、執行畫圖程式，不能動你其他檔案、不能上網。\n・畫的時候可以繼續用 TRACE 做別的事，隨時可以按「停止」。`)) return
+    const r = await api('/animation/' + encodeURIComponent(b.id) + '/film', { body: {} })
+    if (!r.ok) return setErr(r.error)
+    setErr(null); say('交給 Claude 一個鏡頭一個鏡頭畫囉，好了我會放在這裡～'); load()
+  }
+  const stop = async () => { if (!confirm('要停止畫這支動畫嗎？已經用掉的額度不會退回。')) return; await api('/animation/stop', { body: {} }); load() }
+  const copy = (b: Board) => navigator.clipboard.writeText(b.prompt).then(() => say('製作指令複製好了，貼給 Claude Code 就會開始畫～'), () => setErr('這個視窗不能複製，請手動選取。'))
+  const remove = async (b: Board) => { if (!confirm(`要把「${b.title}」的分鏡丟到資源回收筒嗎？`)) return; await api('/animation/' + encodeURIComponent(b.id), { method: 'DELETE' }); load() }
+  if (!data?.boards.length) return null
+  return (
+    <div className="anim">
+      <h4 className="sec">動畫片的分鏡<small>（{data.boards.length}）</small></h4>
+      {err && <p className="err">{err}</p>}
+      {data.boards.map((b) => (
+        <section key={b.id} className="gcard">
+          <div className="row wrap"><b>{b.title}</b><small className="hint">{b.seconds} 秒・{b.shots.length} 個鏡頭・{b.at.slice(5, 16).replace('T', ' ')}</small></div>
+          <p>{b.logline}</p>
+          <p className="hint">場景：{b.world}　重複元素：{b.motif}</p>
+          <ol className="shots">{b.shots.map((s) => <li key={s.id}><b>鏡頭 {s.id}</b><small>{s.seconds} 秒・{s.camera}・{s.feeling}</small><span>{s.event}</span></li>)}</ol>
+          {b.film?.status === 'running' && <div className="row"><span className="busy"><span className="dots"><i /><i /><i /></span>{b.film.step}</span><button className="link danger" onClick={stop}>停止</button></div>}
+          {b.film?.status === 'error' && <p className="err">沒有畫完：{b.film.error}</p>}
+          {b.film?.status === 'ready' && b.film.file && <>
+            <video controls src={archiveSrc(b.film.file)} style={{ width: '100%', borderRadius: 12 }} />
+            <p className="hint">花了 {b.film.minutes} 分鐘。也放在「我的檔案／4_做好的作品」，成果展示看得到。{b.film.note}</p>
+          </>}
+          {data.engine
+            ? b.film?.status !== 'running' && <div className="row"><button className="btn" onClick={() => draw(b)} disabled={!!data.drawing}>{b.film?.status === 'ready' ? '再畫一次' : '畫成動畫'}</button><span className="hint">{data.drawing ? '另一支動畫還在畫，畫完才能畫下一支' : '這一步固定用 Claude（Codex 還不支援）：照分鏡一個鏡頭一個鏡頭畫，約 30～90 分鐘'}</span></div>
+            : <p className="hint">這台電腦沒有動畫引擎 ClaudeAnimationBase，TRACE 不能自己畫。可以複製製作指令，貼給 Claude Code（它會先問你要不要裝引擎）。</p>}
+          <div className="row"><button className="btn small ghost" onClick={() => copy(b)}>複製給 Claude Code 的製作指令</button><button className="link danger" onClick={() => remove(b)}>丟到回收筒</button></div>
+        </section>
+      ))}
+    </div>
+  )
+}

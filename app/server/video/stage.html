@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><title>TRACE video stage</title>
+<style>
+/* One deterministic renderer for TRACE's four learned video styles. render(t) sets every element from the time t, so each frame is reproducible.
+   skin "stage": horizontal tutorial (studied from 參考/claude in chroom.mp4): dark stage, perspective grid floor, host bottom-left,
+     bilingual captions with one highlighted keyword, one visual action per spoken line, chapter cards.
+   skin "promo": vertical beat-locked short (studied from 參考/SPRITFY.mp4): 120 BPM, one idea per 1–2 bars, per-character headline reveal,
+     white flash / square-wipe transitions, pills, counters, checklist ticks, end card.
+   skin "news": vertical explainer (studied from 參考/瀏覽器.mp4): black stage, a section title that stays over several lines,
+     one panel that builds up in the middle, mascot bottom-right, one caption with a highlighted word.
+   skin "host": vertical presenter cut (studied from 參考/SaveClip.mp4): the host switches between full frame, a grid card under
+     the content, content only, and a starry number card. The real presenter of the reference is TRACE's own character here.
+   Only structure and rhythm are learned from the references; the character, colours and words are TRACE's own. */
+:root{--bg:#0b0d12;--acc:#f4c95d;--acc2:#ffd54a;--sub:#8fd3ff;--ink:#f5f7fb;--soft:#c9d2e3;--red:#ff5a5a;--ok:#5fd38d;--line:#3a4152}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{overflow:hidden;background:var(--bg);font-family:'Microsoft JhengHei','Noto Sans TC','PingFang TC',sans-serif;color:var(--ink)}
+.num{font-family:'Arial Black','Segoe UI Black','Microsoft JhengHei',sans-serif}
+#stage{position:absolute;left:0;top:0;overflow:hidden;background:radial-gradient(ellipse at 50% 18%,color-mix(in srgb,var(--acc) 18%,transparent),transparent 58%),var(--bg)}
+#floor{position:absolute;left:-40%;right:-40%;top:52%;height:120%;transform-origin:50% 0;transform:perspective(700px) rotateX(72deg);
+  background-image:linear-gradient(color-mix(in srgb,var(--acc) 40%,transparent) 2px,transparent 2px),linear-gradient(90deg,color-mix(in srgb,var(--acc) 40%,transparent) 2px,transparent 2px);background-size:140px 140px}
+#fadeF{position:absolute;left:0;right:0;top:46%;height:22%;background:linear-gradient(var(--bg),transparent)}
+#dots{position:absolute;inset:0;background-image:radial-gradient(color-mix(in srgb,var(--acc) 30%,transparent) 2px,transparent 2.5px);background-size:54px 54px;opacity:.35}
+.abs{position:absolute;will-change:transform,opacity}
+#brand{left:40px;top:30px;font-size:22px;color:#8d97ab;letter-spacing:1px;font-weight:700}
+#chip{left:40px;top:66px;padding:6px 18px;border-radius:999px;background:var(--acc);color:#241c06;font-weight:900;font-size:22px}
+#host{background-repeat:no-repeat;background-position:bottom;background-size:contain;transform-origin:50% 100%;filter:drop-shadow(0 18px 24px rgba(0,0,0,.5))}
+#cap{left:0;right:0;text-align:center;padding:0 60px}
+#cap .zh{font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.85)}
+#cap .zh em,.hl em{font-style:normal;color:var(--acc2)}
+#cap .en{color:var(--soft);margin-top:6px;font-weight:700;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.beat{position:absolute;inset:0;pointer-events:none}
+.row{position:absolute;display:flex;justify-content:center;align-items:center;gap:30px;flex-wrap:wrap}
+.col{position:absolute;display:flex;flex-direction:column;align-items:center;gap:26px}
+.pill{padding:12px 34px;border-radius:999px;border:3px solid var(--acc);font-weight:900;font-size:44px;background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:0 0 30px color-mix(in srgb,var(--acc) 35%,transparent);white-space:nowrap}
+.card{width:400px;min-height:250px;border-radius:26px;border:3px solid var(--acc);background:rgba(20,24,33,.82);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 14%,transparent),0 0 60px color-mix(in srgb,var(--acc) 22%,transparent);padding:34px 34px}
+.card b{display:block;font-size:46px;font-weight:900;line-height:1.25}
+.card small{display:block;margin-top:16px;font-size:30px;color:var(--soft);line-height:1.4;font-weight:700}
+.card .ic{width:64px;height:64px;border-radius:18px;background:var(--acc);color:#241c06;font-size:36px;font-weight:900;text-align:center;line-height:64px;margin-bottom:20px}
+.box{width:400px;height:300px;border-radius:26px;border:3px solid var(--line);background:rgba(20,24,33,.75);position:relative}
+.box .no{position:absolute;left:26px;top:24px;width:58px;height:58px;border-radius:50%;background:var(--line);color:#fff;font-size:32px;line-height:58px;text-align:center}
+.box .lb{position:absolute;left:30px;right:30px;top:110px;font-size:42px;font-weight:900;color:#8d97ab;line-height:1.3}
+.box .ck{position:absolute;right:24px;top:18px;font-size:50px;color:var(--ok);font-weight:900;opacity:0}
+.box.on{border-color:var(--acc);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 16%,transparent),0 0 60px color-mix(in srgb,var(--acc) 25%,transparent)}
+.box.on .no{background:var(--acc);color:#241c06}.box.on .lb,.box.done .lb{color:var(--ink)}.box.done .ck{opacity:1}
+.chk{display:flex;align-items:center;gap:26px;font-size:46px;font-weight:900;padding:18px 34px;border-radius:22px;background:rgba(20,24,33,.8);border:3px solid var(--line);min-width:760px}
+.chk i{flex:none;width:62px;height:62px;border-radius:16px;border:4px solid var(--line);font-style:normal;text-align:center;line-height:54px;color:#0b2a17;font-size:44px}
+.chk.on{border-color:var(--ok)}.chk.on i{background:var(--ok);border-color:var(--ok)}
+.big{position:absolute;left:0;right:0;text-align:center;font-weight:900}
+.cmp{width:560px;min-height:300px;border-radius:26px;padding:70px 40px 40px;font-size:44px;font-weight:900;text-align:center;line-height:1.35;background:rgba(20,24,33,.85);position:relative}
+.cmp.bad{border:6px dashed var(--red);color:#e9c4c4}.cmp.good{border:6px solid var(--ok)}
+.cmp .mk{position:absolute;right:-30px;top:-34px;width:88px;height:88px;border-radius:50%;font-size:56px;line-height:88px;text-align:center}
+.cmp.bad .mk{background:var(--red)}.cmp.good .mk{background:var(--ok);color:#0b2a17}
+.inp{width:1000px;height:120px;border-radius:24px;background:#fff;color:#223;font-size:52px;font-weight:900;padding:26px 36px;white-space:nowrap;overflow:hidden;box-shadow:0 0 0 6px var(--acc),0 24px 60px rgba(0,0,0,.5)}
+.lab{font-size:34px;color:var(--soft);font-weight:700}
+#wipe{position:absolute;inset:0;display:grid;pointer-events:none}
+#wipe div{background:var(--acc);transform:scale(0)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.win{width:900px;border-radius:26px;overflow:hidden;background:#151d29;border:2px solid #33435a;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.win .bar{display:flex;align-items:center;gap:12px;padding:18px 26px;background:#212d3f;font-size:32px;font-weight:700;color:#b8c6da}
+.win .bar i{width:18px;height:18px;border-radius:50%;background:#566a88}
+.win .ln{margin:18px 28px;padding:22px 28px;border-radius:14px;background:#1d2838;font-size:44px;font-weight:900;border:3px solid transparent}
+.win .ln.on{border-color:var(--acc2);background:color-mix(in srgb,var(--acc2) 16%,#1d2838)}
+.bars{display:flex;justify-content:center;align-items:flex-end;gap:90px;height:620px}
+.bars .b{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px;height:100%;font-size:42px;font-weight:900}
+.bars .b span{width:170px;border-radius:14px 14px 0 0;background:#4b5875}
+.bars .b.hi span{background:var(--acc2)}
+#head{left:40px;right:40px;top:170px;text-align:center;font-weight:900;font-size:76px;line-height:1.3}
+#head em{font-style:normal;color:var(--acc2)}
+.news{background:#07080b}.news #stage{background:#07080b}
+#hostcard{overflow:hidden}
+#hostcard.card-on{background-color:#a8603f;background-image:linear-gradient(rgba(255,255,255,.22) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.22) 2px,transparent 2px);background-size:60px 60px}
+.host #cap .zh{display:inline-block;padding:10px 30px;border-radius:18px;background:#e8782a;text-shadow:none}
+.host #cap .zh.blue{background:#1f56d6}
+.host #head{top:56px}.host #head span{display:inline-block;padding:10px 34px;border-radius:18px;background:rgba(14,14,18,.88);font-size:52px}
+#stars{position:absolute;inset:0;background:radial-gradient(#fff 2px,transparent 3px) 0 0/190px 230px,radial-gradient(#9fb4e8 1.5px,transparent 2.5px) 90px 120px/130px 170px,#0a0f1f;opacity:0}
+#hl{left:60px;right:60px;text-align:center;font-weight:900;line-height:1.25;text-shadow:0 6px 24px rgba(0,0,0,.7)}
+#hl span{display:inline-block}
+#hsub{left:60px;right:60px;text-align:center;font-weight:700;color:var(--soft)}
+.promo .pill{font-size:62px;padding:16px 46px}.promo .chk{font-size:54px;min-width:900px;padding:24px 38px}.promo .chk i{width:72px;height:72px;line-height:64px}
+.promo .cmp{font-size:54px;padding:80px 40px 50px}.promo .box .lb{font-size:52px}.promo .card b{font-size:56px}.promo .card small{font-size:36px}.promo .inp{height:140px;font-size:56px}.promo .lab{font-size:42px}
+</style></head><body>
+<div id="stage">
+  <div id="floor"></div><div id="fadeF"></div><div id="dots"></div><div id="stars"></div>
+  <div id="hostcard" class="abs"></div>
+  <div id="brand" class="abs"></div><div id="chip" class="abs"></div>
+  <div id="beats"></div>
+  <div id="hl" class="abs hl"></div><div id="hsub" class="abs"></div><div id="head" class="abs"></div>
+  <div id="host" class="abs"></div>
+  <div id="cap" class="abs"><div class="zh"></div><div class="en"></div></div>
+  <div id="wipe"></div><div id="flash"></div>
+</div>
+<script>
+const DATA = /*DATA*/{"skin":"stage","w":1920,"h":1080,"title":"","series":"","duration":3,"accent":"#f4c95d","host":"","beats":[]}/*END*/
+const P = DATA.skin === 'promo', W = DATA.w, H = DATA.h, B = DATA.beats
+const NEWS = DATA.skin === 'news', HOST = DATA.skin === 'host', V = NEWS || HOST, C = P || V // V: vertical narrated; C: column layout
+const $ = (id) => document.getElementById(id)
+const clamp = (x) => Math.max(0, Math.min(1, x))
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3)
+const back = (x) => { const c = 1.70158; x = clamp(x); return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
+const ESC = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const MARK = (t) => ESC(t).replace(/\{([^}]*)\}/g, '<em>$1</em>')
+const PLAIN = (t) => String(t ?? '').replace(/[{}]/g, '')
+const ACC = ['#f4c95d', '#8fd3ff', '#ff8fc8', '#7ee0b5', '#b79cff', '#ff9e5e']
+
+// ---------- layout ----------
+if (C) document.body.classList.add('promo')
+if (V) document.body.classList.add(DATA.skin)
+const st = $('stage'); st.style.width = W + 'px'; st.style.height = H + 'px'
+document.documentElement.style.setProperty('--acc', DATA.accent || '#f4c95d')
+document.documentElement.style.setProperty('--acc2', DATA.accent || '#ffd54a')
+$('floor').style.display = C ? 'none' : ''; $('fadeF').style.display = C ? 'none' : ''; $('dots').style.display = P ? '' : 'none'
+$('brand').textContent = DATA.series || ''; $('brand').style.display = P || HOST ? 'none' : ''; $('chip').style.display = C ? 'none' : ''
+if (NEWS) Object.assign($('brand').style, { left: 'auto', right: '60px', top: '70px', fontSize: '34px' })
+if (!V) $('head').style.display = 'none'
+if (!HOST) { $('hostcard').style.display = 'none'; $('stars').style.display = 'none' }
+const host = $('host'); if (HOST) $('hostcard').appendChild(host); host.style.backgroundImage = DATA.host ? `url("${DATA.host}")` : 'none'
+if (NEWS) { Object.assign(host.style, { right: '30px', bottom: '340px', width: '250px', height: '390px' }) }
+else if (HOST) { host.style.filter = 'drop-shadow(0 0 3px #fff) drop-shadow(0 18px 24px rgba(0,0,0,.5))' }
+else if (P) { Object.assign(host.style, { right: '40px', bottom: '40px', width: '210px', height: '330px' }) }
+else { Object.assign(host.style, { left: '40px', bottom: '-6px', width: '240px', height: '430px' }) }
+const cap = $('cap'); cap.style.bottom = '58px'; cap.firstElementChild.style.fontSize = '52px'; cap.lastElementChild.style.fontSize = '26px'
+if (P) cap.style.display = 'none'
+if (V) { cap.style.bottom = NEWS ? '230px' : 'auto'; cap.firstElementChild.style.fontSize = '58px'; cap.lastElementChild.style.display = 'none' }
+$('hl').style.top = '220px'; $('hl').style.fontSize = '84px'; $('hsub').style.top = '420px'; $('hsub').style.fontSize = '38px'
+if (!P) { $('hl').style.display = 'none'; $('hsub').style.display = 'none' }
+// content area (between top bar / headline and captions; clear of the host)
+const AREA = P ? { x: 70, y: 520, w: W - 140, h: 1000 } : NEWS ? { x: 60, y: 400, w: W - 120, h: 980 } : HOST ? { x: 60, y: 180, w: W - 120, h: 850 } : { x: 300, y: 150, w: W - 600, h: 700 }
+const wipe = $('wipe'); wipe.style.gridTemplateColumns = 'repeat(9,1fr)'; wipe.style.gridTemplateRows = `repeat(${P ? 16 : 5},1fr)`
+for (let k = 0; k < 9 * (P ? 16 : 5); k++) wipe.appendChild(document.createElement('div'))
+
+// ---------- build each beat's elements once ----------
+// every element gets data-at: when it enters, as a fraction of the beat (promo snaps to half beats)
+function el(tag, cls, html, at = 0) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; e.dataset.at = at; return e }
+function place(e, x, y, w, h) { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w ? w + 'px' : '', height: h ? h + 'px' : '' }); return e }
+
+function build(b, i) {
+  const a = b.act || { type: 'big', text: PLAIN(b.zh) }, root = el('div', 'beat'), A = AREA
+  root.id = 'beat' + i
+  const items = (a.items || []).slice(0, a.type === 'checklist' ? 5 : 4), n = items.length
+  const at = (k) => 0.06 + (n <= 1 ? 0 : (k / (n - 1)) * 0.62)
+  if (a.type === 'pills') {
+    const r = place(el('div', C ? 'col' : 'row'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'
+    items.forEach((t, k) => r.appendChild(el('div', 'pill', ESC(t), at(k)))); root.appendChild(r)
+  } else if (a.type === 'cards') {
+    const r = place(el('div', C ? 'col' : 'row'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'
+    items.slice(0, 3).forEach((c, k) => { const t = typeof c === 'string' ? { title: c } : c
+      r.appendChild(el('div', 'card', `<div class="ic num">${k + 1}</div><b>${ESC(t.title)}</b>${t.sub ? `<small>${ESC(t.sub)}</small>` : ''}`, at(k))) })
+    if (C) r.querySelectorAll('.card').forEach((c) => { c.style.width = '860px'; c.style.minHeight = '0' })
+    root.appendChild(r)
+  } else if (a.type === 'steps') {
+    const r = place(el('div', C ? 'col' : 'row'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'
+    items.forEach((t, k) => { const bx = el('div', 'box', `<div class="no num">${k + 1}</div><div class="lb">${ESC(t)}</div><div class="ck">✓</div>`, 0.04 + k * 0.05); bx.dataset.on = at(k); if (C) { bx.style.width = '860px'; bx.style.height = '200px'; bx.querySelector('.lb').style.top = '22px'; bx.querySelector('.lb').style.left = '110px' } r.appendChild(bx) })
+    root.appendChild(r)
+  } else if (a.type === 'checklist') {
+    const r = place(el('div', 'col'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'
+    items.forEach((t, k) => { const c = el('div', 'chk', `<i>✓</i><span>${ESC(t)}</span>`, 0.03); c.dataset.on = at(k); if (C) c.style.minWidth = '860px'; r.appendChild(c) })
+    root.appendChild(r)
+  } else if (a.type === 'counter') {
+    const v = el('div', 'big num', '', 0.04); place(v, 0, A.y + A.h * (C ? 0.22 : 0.18)); const clen = String(a.prefix || '').length + String(a.to).length + String(a.suffix || '').length; v.style.fontSize = Math.round((C ? 220 : 200) * Math.min(1, 7 / Math.max(7, clen))) + 'px'; v.style.whiteSpace = 'nowrap'; v.style.color = 'var(--acc2)'
+    v.dataset.counter = JSON.stringify({ to: Number(a.to) || 0, prefix: a.prefix || '', suffix: a.suffix || '', dec: String(a.to).includes('.') ? String(a.to).split('.')[1].length : 0 })
+    root.appendChild(v)
+    if (a.label) { const l = el('div', 'big', ESC(a.label), 0.3); place(l, 0, A.y + A.h * (C ? 0.22 : 0.18) + (C ? 280 : 250)); l.style.fontSize = '46px'; l.style.color = 'var(--soft)'; root.appendChild(l) }
+    if (a.source) { const s = el('div', 'big lab', '資料來源：' + ESC(a.source), 0.4); place(s, 0, A.y + A.h - 40); s.style.fontSize = '26px'; root.appendChild(s) }
+  } else if (a.type === 'compare') {
+    const r = place(el('div', C ? 'col' : 'row'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'; r.style.gap = C ? '70px' : '90px'
+    const bad = el('div', 'cmp bad', `<div class="mk">✕</div>${ESC(a.bad)}`, 0.05), good = el('div', 'cmp good', `<div class="mk">✓</div>${ESC(a.good)}`, 0.5)
+    if (C) { bad.style.width = good.style.width = '860px'; bad.style.minHeight = good.style.minHeight = '0' }
+    r.appendChild(bad); r.appendChild(good); root.appendChild(r)
+  } else if (a.type === 'typing') {
+    const c = place(el('div', 'col'), A.x, A.y, A.w, A.h); c.style.justifyContent = 'center'
+    if (a.label) c.appendChild(el('div', 'lab', ESC(a.label), 0.02))
+    const f = el('div', 'inp', '', 0.04); f.dataset.type = a.text || ''; if (C) { f.style.width = '900px'; f.style.fontSize = '46px' } c.appendChild(f); root.appendChild(c)
+  } else if (a.type === 'chapter') {
+    const ring = el('div', 'abs', '', 0.0); ring.dataset.ring = 1; const R = C ? 760 : 600
+    place(ring, (W - R) / 2, (C ? H * 0.5 : H * 0.42) - R / 2, R, R); Object.assign(ring.style, { borderRadius: '50%', border: '4px solid var(--acc)', boxShadow: '0 0 60px color-mix(in srgb,var(--acc) 40%,transparent)' })
+    root.appendChild(ring)
+    const k1 = el('div', 'big', ESC(a.text), 0.04); k1.dataset.kind = 'drop'; place(k1, 0, (C ? H * 0.5 : H * 0.42) - (C ? 150 : 130)); k1.style.fontSize = (C ? 88 : 92) + 'px'; root.appendChild(k1)
+    if (a.text2) { const k2 = el('div', 'big', ESC(a.text2), 0.16); k2.dataset.kind = 'drop'; place(k2, 0, (C ? H * 0.5 : H * 0.42) - 10); k2.style.fontSize = Math.round((C ? 130 : 140) * Math.min(1, 3 / Math.max(3, PLAIN(a.text2).length))) + 'px'; k2.style.color = 'var(--acc2)'; root.appendChild(k2) }
+  } else if (a.type === 'window') {
+    const r = place(el('div', 'col'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'
+    const win = el('div', 'win', `<div class="bar"><i></i><i></i><i></i><span>${ESC(a.label)}</span></div>`, 0.02)
+    items.forEach((t, k) => { const ln = el('div', 'ln', ESC(t), 0.08 + at(k) * 0.8); ln.dataset.on = 0.2 + at(k) * 0.8; ln.dataset.kind = 'up'; win.appendChild(ln) })
+    r.appendChild(win); root.appendChild(r)
+  } else if (a.type === 'bars') {
+    const r = place(el('div', 'col'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'
+    const list = (a.items || []).slice(0, 3), max = Math.max(1, ...list.map((x) => x.value))
+    const g = el('div', 'bars', null, 0); r.appendChild(g)
+    list.forEach((x, k) => { const bx = el('div', 'b' + (k === list.length - 1 ? ' hi' : ''), `<i style="font-style:normal">${ESC(x.value)}${ESC(a.unit)}</i><span style="height:${Math.max(24, (x.value / max) * 460)}px"></span>${ESC(x.label)}`, 0.05 + k * 0.3); bx.dataset.kind = 'up'; g.appendChild(bx) })
+    if (a.source) r.appendChild(el('div', 'lab', '資料來源：' + ESC(a.source), 0.4))
+    root.appendChild(r)
+  } else if (a.type === 'end') {
+    const t1 = el('div', 'big', ESC(a.title || DATA.title), 0.05); place(t1, 0, C ? H * 0.36 : H * 0.3); const tl = PLAIN(a.title || DATA.title).length; t1.style.fontSize = Math.round((C ? 110 : 120) * Math.min(1, (C ? 8 : 13) / Math.max(1, tl))) + 'px'; t1.style.color = 'var(--acc2)'; t1.style.padding = '0 60px'; root.appendChild(t1)
+    if (a.sub) { const t2 = el('div', 'big', ESC(a.sub), 0.3); place(t2, 0, (C ? H * 0.36 : H * 0.3) + (C ? 300 : 190)); t2.style.fontSize = '44px'; t2.style.color = 'var(--soft)'; t2.style.padding = '0 60px'; root.appendChild(t2) }
+  } else { // big: the key sentence, alone and large
+    const t1 = el('div', 'big', MARK(a.text || PLAIN(b.zh)).replace(/<em>/g, '<em style="font-style:normal;color:var(--acc2)">'), 0.05); place(t1, 0, A.y + A.h * (C ? 0.25 : 0.22)); t1.style.fontSize = (C ? 104 : 120) + 'px'; t1.style.padding = '0 60px'; t1.style.lineHeight = '1.25'; root.appendChild(t1)
+    if (a.sub) { const t2 = el('div', 'big', ESC(a.sub), 0.35); place(t2, 0, A.y + A.h * (C ? 0.25 : 0.22) + (C ? 300 : 190)); t2.style.fontSize = '42px'; t2.style.color = 'var(--soft)'; t2.style.padding = '0 60px'; root.appendChild(t2) }
+  }
+  return root
+}
+const roots = B.map((b, i) => { const r = build(b, i); $('beats').appendChild(r); return r })
+const allEls = roots.map((r) => [...r.querySelectorAll('[data-at]')].filter((e) => e.dataset.at !== undefined && !e.classList.contains('row') && !e.classList.contains('col')))
+
+// promo headline: one span per character so each can drop in on its own
+const hlCache = B.map((b) => { const out = []; let accent = false; for (const ch of String(b.zh || '')) { if (ch === '{') { accent = true; continue } if (ch === '}') { accent = false; continue } out.push([ch, accent]) } return out })
+
+const snap = (x, d) => (P ? Math.round((x * d) / 0.25) * 0.25 : x * d) // promo: on the 16th-note grid (0.25 s at 120 BPM)
+function show(e, tIn, tOut, t, kind) {
+  const pi = clamp((t - tIn) / (kind === 'pop' ? 0.38 : 0.45)), po = clamp((t - tOut) / 0.24)
+  if (t < tIn || po >= 1) { e.style.opacity = 0; return -1 }
+  let tr = '', op = 1
+  if (kind === 'pop') { tr = `scale(${0.6 + 0.4 * back(pi)})`; op = clamp(pi * 2.2) }
+  else if (kind === 'drop') { tr = `translateY(${(1 - back(pi)) * -60}px)`; op = clamp(pi * 2) }
+  else if (kind === 'up') { tr = `translateY(${(1 - easeOut(pi)) * 50}px)`; op = easeOut(pi) }
+  else op = easeOut(pi)
+  if (po > 0) { op *= 1 - po; tr += ` scale(${1 - 0.08 * po})` }
+  e.style.opacity = op; e.style.transform = tr
+  return pi
+}
+
+// news: the section title stays until a line brings a new one. host: where the presenter is depends on what the line shows.
+const HEADS = B.map((b, i) => { for (let k = i; k >= 0; k--) if (B[k].head) return B[k].head; return '' })
+const layoutOf = (b) => { const k = b?.act?.type; return k === 'big' ? 'full' : k === 'counter' || k === 'end' ? 'info' : b?.full ? 'content' : 'card' }
+const RECT = { full: { x: 0, y: 0, w: W, h: H, r: 0 }, card: { x: 60, y: 1090, w: W - 120, h: H - 1050, r: 56 }, info: { x: 60, y: 1220, w: W - 120, h: H - 1180, r: 56 }, content: { x: 60, y: H + 20, w: W - 120, h: 800, r: 56 } }
+function vertical(t, cur) {
+  const b = B[cur], end = b.act?.type === 'end', head = $('head')
+  head.innerHTML = HOST ? `<span>${MARK(HEADS[cur])}</span>` : MARK(HEADS[cur]); head.style.display = HEADS[cur] && !end ? '' : 'none'
+  head.style.opacity = cur && HEADS[cur] === HEADS[cur - 1] ? 1 : easeOut((t - b.t0) / 0.3)
+  if (NEWS) { Object.assign(host.style, end ? { right: '390px', bottom: '1230px', width: '300px', height: '460px' } : { right: '30px', bottom: '340px', width: '250px', height: '390px' }); return }
+  const now = layoutOf(b), from = RECT[cur ? layoutOf(B[cur - 1]) : now], to = RECT[now], p = easeOut((t - b.t0) / 0.35), mix = (k) => from[k] + (to[k] - from[k]) * p
+  const card = $('hostcard'); card.classList.toggle('card-on', now !== 'full')
+  place(card, mix('x'), mix('y'), mix('w'), mix('h')); card.style.borderRadius = mix('r') + 'px'
+  const hh = Math.min(mix('h') * 0.9, 1200), hw = hh * 0.66
+  Object.assign(host.style, { left: (mix('w') - hw) / 2 + 'px', bottom: now === 'full' ? '0px' : '40px', width: hw + 'px', height: hh + 'px' })
+  $('stars').style.opacity = now === 'info' ? p : 0
+  st.style.background = 'linear-gradient(#3a2018,#1a0f0c)'
+  cap.style.top = now === 'full' ? '1380px' : now === 'content' ? '1600px' : now === 'info' ? '1100px' : '1040px'
+  cap.firstElementChild.classList.toggle('blue', ['steps', 'typing', 'window'].includes(b.act?.type))
+  const dt = t - b.t0; $('flash').style.opacity = cur && now === 'content' && dt >= 0 && dt < 0.3 ? 0.7 * Math.exp(-dt / 0.07) : 0
+}
+window.render = function (t) {
+  const END = DATA.duration
+  if (!C) $('floor').style.backgroundPosition = `0 ${(t * 40) % 140}px`
+  else $('dots').style.backgroundPosition = `0 ${(t * 30) % 54}px`
+  const cur = B.findIndex((b, i) => t >= b.t0 - 0.05 && t < (B[i + 1] ? B[i + 1].t0 - 0.05 : END + 1))
+  // host: breathing; bounce while a line is spoken (stage) or on the beat (promo)
+  const speaking = !P && B.some((b) => b.voice && t >= b.t0 && t <= b.t1)
+  const hop = P ? Math.pow(Math.abs(Math.sin(Math.PI * t * 2)), 6) * 12 : speaking ? Math.abs(Math.sin(t * 9)) * 6 : 0
+  host.style.transform = `translateY(${Math.sin(t * 2.2) * 3 - hop}px)`
+  // chapter chip = the latest chapter started
+  let chap = DATA.title; for (const b of B) if (b.t0 <= t && b.act?.type === 'chapter') chap = PLAIN(b.act.text)
+  $('chip').textContent = chap
+  if (V && cur >= 0) vertical(t, cur)
+  // captions (stage, news, host) / headline (promo)
+  if (!P) {
+    if (cur >= 0 && B[cur].act?.type !== 'end') {
+      cap.firstElementChild.style.visibility = B[cur].act?.type === 'big' && !HOST ? 'hidden' : 'visible' /* the big sentence is already on screen */; cap.firstElementChild.innerHTML = MARK(B[cur].zh); cap.lastElementChild.textContent = B[cur].en || ''; cap.style.opacity = 1 } else cap.style.opacity = 0
+  } else if (cur >= 0) {
+    const b = B[cur], lt = t - b.t0, chars = hlCache[cur]
+    $('hl').innerHTML = chars.map(([c, acc], k) => { const p = clamp((lt - 0.04 * k) / 0.22); return `<span style="opacity:${p};transform:translateY(${(1 - back(p)) * 40}px);${acc ? 'color:var(--acc2)' : ''}">${ESC(c)}</span>` }).join('')
+    const sp = clamp((lt - 0.45) / 0.3); $('hsub').textContent = b.en || ''; $('hsub').style.opacity = sp
+    const hide = ['chapter', 'end', 'big'].includes(b.act?.type); $('hl').style.display = $('hsub').style.display = hide ? 'none' : ''
+  }
+  // beats: each beat's elements enter at their own time and leave when the next beat starts
+  B.forEach((b, i) => {
+    const d = b.t1 - b.t0, tOut = B[i + 1] ? B[i + 1].t0 - 0.12 : END + 1
+    const vis = t >= b.t0 - 0.1 && t < tOut + 0.3
+    roots[i].style.display = vis ? '' : 'none'
+    if (!vis) return
+    for (const e of allEls[i]) {
+      const tIn = b.t0 + snap(Number(e.dataset.at), d)
+      if (e.dataset.ring) { const p = show(e, tIn, tOut, t, 'fade'); if (p >= 0) e.style.transform = `scale(${0.2 + 0.8 * easeOut(clamp((t - tIn) / 0.5))})`; continue }
+      show(e, tIn, tOut, t, e.dataset.kind || (e.classList.contains('chk') || e.classList.contains('lab') || e.classList.contains('win') ? 'up' : e.classList.contains('box') ? 'up' : e.classList.contains('big') && !e.classList.contains('num') ? 'up' : 'pop'))
+      if (e.dataset.on !== undefined) { // steps / checklist: turn on one at a time, on their words
+        const on = t >= b.t0 + snap(Number(e.dataset.on), d)
+        if (e.classList.contains('box')) { const nx = e.nextElementSibling; const nextOn = nx && t >= b.t0 + snap(Number(nx.dataset.on), d); e.classList.toggle('on', on && !nextOn); e.classList.toggle('done', !!nextOn || (on && t >= b.t0 + d * 0.92)) }
+        else if (e.classList.contains('ln')) { const nx = e.nextElementSibling; e.classList.toggle('on', on && !(nx && t >= b.t0 + snap(Number(nx.dataset.on), d))) }
+        else e.classList.toggle('on', on)
+      }
+      if (e.dataset.counter) { const c = JSON.parse(e.dataset.counter), p = easeOut(clamp((t - tIn) / Math.max(0.6, d * 0.6))); e.textContent = c.prefix + (c.to * p).toFixed(c.dec) + c.suffix }
+      if (e.dataset.type !== undefined) { const s = e.dataset.type, n = Math.floor(clamp((t - tIn - 0.1) / Math.max(0.5, d * 0.7)) * [...s].length); e.textContent = [...s].slice(0, n).join('') + (t < b.t1 && Math.floor(t * 3) % 2 ? '｜' : '') }
+    }
+  })
+  // promo transitions on every section start: white flash, or a square wipe on even sections
+  if (P) {
+    let fl = 0, wp = -1
+    B.forEach((b, i) => { if (i === 0) return; const dt = t - b.t0
+      if (i % 2) { if (dt >= 0 && dt < 0.3) fl = Math.max(fl, 0.7 * Math.exp(-dt / 0.07)) }
+      else if (dt >= -0.14 && dt < 0.14) wp = dt < 0 ? (dt + 0.14) / 0.14 : 1 - dt / 0.14 })
+    $('flash').style.opacity = fl
+    const cells = wipe.children, cols = 9
+    for (let k = 0; k < cells.length; k++) { const x = k % cols, y = Math.floor(k / cols), delay = (x + y) / (cols + cells.length / cols) * 0.6; cells[k].style.transform = `scale(${wp < 0 ? 0 : clamp((wp - delay) / 0.4) * 1.02})` }
+  }
+  st.style.opacity = 1 - clamp((t - (END - 0.45)) / 0.45)
+}
+render(0)
+window.__ready = true
+</script></body></html>
