@@ -19,7 +19,7 @@ What to learn from the source is the structure and rhythm. Do **not** copy its h
 
 ## 2. Stage and layout (fixed every frame)
 - Background near-black with a soft glow at top centre; a **perspective grid floor** on the lower half (CSS `rotateX(72deg)` on a gridded plane; drift it slowly so the stage feels alive).
-- Host character bottom-left, ~40 % of the height, gentle breathing; small bounce only while speaking.
+- Host character bottom-left. Since 2026-12-04 it is a small still circle (no breathing or bounce: over 5 minutes that read as camera shake to the user).
 - Top-left: series name + chapter chip (accent pill). Top-right: app/channel icon.
 - Captions bottom-centre: Chinese bold ~50 px with **one keyword in the highlight colour** (mark with `{}` in the script), English ~25 px under it.
 - Content area: the band between the top bar and the captions, centred; keep clear of the host.
@@ -29,6 +29,9 @@ Pills, glowing outline cards, numbered step boxes (inactive grey → active acce
 Motion vocabulary: `pop` (scale 0.6→1 with overshoot, ~0.38 s), `up` (rise 50 px + fade), `drop` (from above with overshoot, for chapter text), `fade`; exits fade + shrink 8 % in ~0.28 s. Ease out, never linear.
 
 ## 4. Pipeline (all local, nothing uploaded)
+**Step 0, always: show the user a technique table first.** One HTML page: what was fixed since last time, a moving demo of the key technique, a technique legend, a chapter × technique matrix (at least 3 techniques per chapter, including the real-element cut-out zoom), and 3 storyboard frames per chapter built from real screenshots. Template: `我的檔案/5_製作筆記/TRACE_五分鐘介紹片_v2/分鏡預覽.html`. Check it with Playwright + Edge screenshots, then wait for a clear yes before recording or rendering. The user asked for this before every video (2026-12-04).
+Keep motion steady: no constant host bobbing, no ffmpeg `zoompan` (it rounds to whole pixels and jitters); move and zoom with CSS transforms in the stage. Captions are centred on the full frame, with no trailing 。.
+
 Copy `template/` to a new working folder, then:
 1. **Script** `script.json`: `lines[]` with `say` (what the voice reads), `zh` (caption, keyword in `{}`), `en`. Keep each line ≤ ~14 Chinese characters. The voice reference (`voice.ref`, `voice.refText`) must be a recording the user gave and agreed to use.
 2. **Voice** `scripts/tts.py <dir> 3 [line indexes]` with `C:/AI/tools/qwen-tts/venv/Scripts/python.exe` (Qwen3-TTS 1.7B voice clone on the GPU). Then `python scripts/pick.py <dir>`: picks the take speech recognition hears closest to the script, trims silence, writes `vo/voice.wav` and `timing.json` (start/end of each line). **Do not speed the voice up** — time-stretching made words unclear (配色 heard as 黑石, 頁 as 躍).
