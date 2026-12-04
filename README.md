@@ -17,6 +17,44 @@
 
 需要：Windows、Node.js 22.5 以上、Microsoft Edge；要用 AI 功能時，還需要已安裝並登入 Claude Code 或 Codex CLI。
 
+## 資源包（像遊戲一樣，要用哪個功能再裝哪一包）
+
+「安裝 TRACE」只裝基本包。其他功能在 App 裡的 **帳號與設定 → 資源包與搬家** 一包一包裝，裝好那個功能就會打開。
+小工具（配音、配樂、生圖、聽寫）一次只跑一個，做完一個才能開始下一個，不會同時開好幾個模型把電腦拖慢。
+
+| 資源包 | 大小 | 裝了可以做 | 用到的程式／模型 |
+|---|---|---|---|
+| ⭐ 基本包（必裝） | 約 0.3 GB | 打開 TRACE、成果展示、Skill 圖鑑、使用說明、整理檔案 | Node.js、TRACE 本身 |
+| 🧠 AI 大腦：Claude | 約 0.3 GB | 做簡報、寫報告、分析參考影片、評估作品、影片腳本、動畫分鏡、畫動畫短片 | [Claude Code](https://www.npmjs.com/package/@anthropic-ai/claude-code)（要 Claude 帳號） |
+| 🧠 AI 大腦：Codex | 約 0.5 GB | 同上（動畫短片除外） | [Codex CLI](https://www.npmjs.com/package/@openai/codex)（要 ChatGPT Plus 以上或 OpenAI API Key） |
+| 🎬 剪片工具 | 約 0.7 GB | 做影片、剪片、照腳本做片、自動卡點 | [FFmpeg](https://ffmpeg.org/) |
+| 🌐 瀏覽器 | Windows 內建 | 簡報逐頁自動檢查、主題影片的畫面 | Microsoft Edge（或 Chrome） |
+| 🔍 分析包 | 約 0.5–0.9 GB | 學影片風格、音樂節拍分析 | Python 3.12、librosa、numpy、Pillow |
+| 👂 聽寫包 | 約 0.5 GB | 語音變文字、自動字幕、挑最清楚的配音（要先裝分析包，不需要顯示卡） | [faster-whisper](https://github.com/SYSTRAN/faster-whisper)（small 模型） |
+| 📄 PDF 包 | 約 0.7 GB | 報告存成 PDF（保留學校樣板）、App 裡預覽 Word／PPT | [LibreOffice](https://www.libreoffice.org/) |
+| 💬 本機聊天包 | 約 6.4 GB | 跟 TRACE 聊天（不花 Claude／Codex 額度，文字不送到雲端） | [Ollama](https://ollama.com/) ＋ qwen3.5:4b |
+| 🎙️ 配音包 | 約 9.4 GB（顯示卡 6 GB） | 用存好的聲音唸稿、影片旁白 | [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) |
+| 🎵 作曲包 | 約 16 GB（顯示卡 4 GB） | AI 配樂（選曲風和長度） | [ACE-Step 1.5](https://github.com/ACE-Step/ACE-Step-1.5) |
+| 🖼️ 生圖包 | 約 34 GB（顯示卡 16 GB） | 一句話生圖、給一張圖叫它改 | [ComfyUI](https://docs.comfy.org/installation/comfyui_portable_windows) ＋ Qwen-Image-Edit |
+
+- 大小是在作者電腦上量的，你的電腦可能不一樣。全部裝完約 70 GB。
+- Claude 和 Codex 裝一個就能用，兩個都裝可以互相備援；在設定切換，之後的工作就換那個 AI 做。
+- 配音、作曲、生圖三包目前要照連結裡的官方說明安裝，App 會告訴你放在哪個資料夾。
+- 聲音樣本、帳號這些私人東西不在任何資源包裡，換電腦時用「搬家」帶過去。
+
+### 附帶的 Skill（給 Claude Code／Codex 用）
+
+`.agents/skills/` 是給 AI 助手讀的做事方法，App 本身不用另外裝。
+
+| 用途 | Skill |
+|---|---|
+| 簡報、網頁設計 | `huashu-design`、`theme-factory`、`impeccable` |
+| 影片、動畫 | `stage-tutorial-style`（介紹片）、`tutorial-editing-style`（直式短片）、`huashu-motion`、`huashu-art-motion`、`animation-screenwriter`、`claude-animation-base-native`、`video-research-and-skill-library` |
+| 角色 | `spritfy-character`（小屋裡的像素角色） |
+| 文件 | `docx`、`pptx`、`xlsx`、`pdf` |
+| 3D | `threejs-*`（6 個） |
+| 其他 | `prompt-master`（寫提示詞）、`find-skills`（找新的 Skill）、`skill-creator`（做 Skill） |
+
 ## 功能（都是真的功能，不是展示）
 
 | 房間裡的東西 | 功能 |
@@ -61,7 +99,7 @@
 
 ## 還沒做的
 
-- 參考庫畫面（匯入圖片／PDF／PPTX 讓 AI 分析）：已從畫面拿掉，伺服器功能還在
+- （參考庫畫面已決定不放回；參考檔在「做簡報」「做影片」裡附上）
 - 語意搜尋
 - 給別人安裝用的安裝檔
 - 正式的使用者測試
