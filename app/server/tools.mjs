@@ -91,7 +91,7 @@ export function makeToolJobs({ toolsDir, voiceProfile, pronFile = '', ttsDir = (
       names.push(r.name)
     }
     // count = how many pictures this job makes, one after another (each with its own random seed); the model stays loaded between them
-    const n = Math.min(4, Math.max(1, Math.floor(Number(b.count)) || 1))
+    const n = Math.max(1, Math.floor(Number(b.count)) || 1)
     const made = [], raws = []
     for (let k = 1; k <= n; k++) {
       const label = n > 1 ? `第 ${k}／${n} 張：` : ''

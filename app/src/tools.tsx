@@ -203,7 +203,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
             <button type="button" className="link danger" aria-label="移除這句" onClick={() => saveFavs(favs.filter((x) => x !== p))}>×</button></span>)}
             <button type="button" className="btn small ghost" disabled={!img.prompt.trim()} onClick={addFav}>把這句存成常用</button></div>
           <div className="row"><label className="field">尺寸<select value={img.size} onChange={(e) => setImg({ ...img, size: e.target.value })}><option value="square">方形 1:1</option><option value="wide">橫的 16:9</option><option value="tall">直的 9:16</option></select></label>
-            <label className="field">一次畫幾張<select value={img.count} onChange={(e) => setImg({ ...img, count: Number(e.target.value) })}>{[1, 2, 3, 4].map((c) => <option key={c} value={c}>{c} 張</option>)}</select></label>
+            <label className="field">一次畫幾張（你自己填，一張一張慢慢生）<input type="number" min={1} step={1} value={img.count} onChange={(e) => { const v = Math.floor(Number(e.target.value)); setImg({ ...img, count: Number.isFinite(v) && v >= 1 ? v : 1 }) }} /></label>
             <button className="btn" disabled={running || !can('image')?.ok || !img.prompt.trim()} onClick={() => start('image', { ...img, upload: imgFiles.length ? imgUp : null }, () => { setImgFiles([]); setImgUp(newUpload()) })}>開始畫</button></div>
           <p className="hint">TRACE 會自己開 ComfyUI（多一個黑色視窗，做完可以關）。第一張要載入模型，大約 1～2 分鐘；之後每張幾十秒。一次可以畫 1～4 張，一張接一張畫（模型只載入一次）；每張都不一樣。不滿意就再按一次。</p>
         </div>
