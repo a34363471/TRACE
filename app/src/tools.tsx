@@ -68,7 +68,7 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
           <div className="row wrap"><b>{j.brief.prompt || j.brief.text || j.brief.file || '結果'}</b><small className="hint">{j.at.slice(5, 16).replace('T', ' ')}{j.seconds ? `・花了 ${j.seconds} 秒` : ''}</small></div>
           {j.status === 'running' && <div className="row"><span className="busy"><span className="dots"><i /><i /><i /></span>{j.progress || '做中…'}</span><button className="link danger" onClick={stop}>停止</button></div>}
           {j.status === 'error' && <p className="err">{j.error}</p>}
-          {(j.status === 'ready' || (kind === 'image' && (j.files?.length ?? 0) > 0)) && (kind === 'image' ? <div className="row wrap">{(j.files?.length ? j.files : [j.file]).map((f) => f && <a key={f} href={url(j, false, f)} target="_blank" rel="noreferrer"><img className="toolimg" src={url(j, false, f)} alt="生成的圖片" /></a>)}</div>
+          {(j.status === 'ready' || (kind === 'image' && (j.files?.length ?? 0) > 0)) && (kind === 'image' ? <div className="row wrap">{(j.files?.length ? j.files : [j.file]).map((f) => f && <a key={f} href={url(j, false, f)} target="_blank" rel="noreferrer"><img className="toolimg" style={{ background: 'repeating-conic-gradient(#d8d8d8 0 25%, #f4f4f4 0 50%) 50% / 16px 16px' }} src={url(j, false, f)} alt="生成的圖片（背景已變透明）" /></a>)}</div>
             : kind === 'transcribe' ? <TextResult j={j} copy={copy} /> : <audio controls src={url(j)} />)}
           {j.status === 'running' && kind === 'image' && (j.files?.length ?? 0) > 0 && <small className="hint">已經畫好 {j.files!.length} 張</small>}
           {j.status === 'ready' && kind === 'speak' && j.heard && <small className="hint">語音辨識聽到：「{j.heard}」{j.match != null ? `（和原句吻合 ${Math.round(j.match * 100)}%）` : ''}</small>}
@@ -155,7 +155,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
   return (
     <div className="tools">
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      <p className="hint">這四個都在這台電腦上做，不會上傳，也不用 AI 額度。一次做一個。</p>
+      <p className="hint">錄音、配樂、生圖、語音轉文字都在這台電腦上做，不會上傳，也不用 AI 額度。問答・找梗會用你選的 AI（會用額度）。一次做一個。</p>
       {err && <p className="err">{err}</p>}
       {tab === 'voice' && <>
         <VoiceSetup info={voice} onChange={() => { loadVoice(); load() }} />

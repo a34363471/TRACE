@@ -92,7 +92,7 @@ export function makeToolJobs({ toolsDir, voiceProfile, pronFile = '', ttsDir = (
     }
     // count = how many pictures this job makes, one after another (each with its own random seed); the model stays loaded between them
     const n = Math.min(4, Math.max(1, Math.floor(Number(b.count)) || 1))
-    const made = []
+    const made = [], raws = []
     for (let k = 1; k <= n; k++) {
       const label = n > 1 ? `第 ${k}／${n} 張：` : ''
       save(id, { progress: label + '送出圖片' })
@@ -101,10 +101,14 @@ export function makeToolJobs({ toolsDir, voiceProfile, pronFile = '', ttsDir = (
       save(id, { progress: label + '畫圖中（第一次要載入模型，比較久）' })
       const name = k === 1 ? 'image.png' : `image-${k}.png`
       await fetchImage(q.prompt_id, path.join(dir, name))
-      made.push(name)
-      save(id, { file: made[0], files: [...made] })
+      raws.push(name)
+      // the picture the user sees: background made transparent (kept next to the original); if that fails, the original stays
+      const cut = name.replace(/\.png$/, '-cut.png')
+      const c = await proc('python', [path.join(HERE, 'cutout.py'), path.join(dir, name), path.join(dir, cut)]).catch(() => ({ ok: false }))
+      made.push(c.ok && fs.existsSync(path.join(dir, cut)) ? cut : name)
+      save(id, { file: made[0], files: [...made], raw: [...raws] })
     }
-    return { file: made[0], files: made }
+    return { file: made[0], files: made, raw: raws }
   }
 
   /** wait for one ComfyUI run to finish and save its picture to target */

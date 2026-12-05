@@ -5,13 +5,13 @@ import { getSettings, } from './db.mjs'
 import { runAI, PROVIDERS } from './providers.mjs'
 
 // the character's fixed opening from 角色提示詞 (same text every time, so the character stays the same)
-export const CHARACTER_OPENING = '請畫附圖裡的同一個角色，不要改設計：淺天藍色鮑伯短髮、大大的藍色眼睛、臉頰紅紅的；白色連帽開襟外套，胸前一個天藍色大蝴蝶結，黑色高領；淺藍色百褶裙；白色短襪、深色小短靴。Q 版約 2 頭身（頭和身體差不多大）、短短的手腳。畫風：柔和可愛的像素插畫，方形像素清楚、深色細外框、淡淡的陰影，和附圖一樣。全身、置中、單一角色、純淺薄荷綠背景（#cdeed9）、地上不要影子、畫面不要有文字、頭上不要有任何符號。這次的動作和表情是：'
+export const CHARACTER_OPENING = '請畫附圖裡的同一個角色，不要改設計：淺天藍色鮑伯短髮、大大的藍色眼睛、臉頰紅紅的；白色連帽開襟外套，胸前一個天藍色大蝴蝶結，黑色高領；淺藍色百褶裙；白色短襪、深色小短靴。Q 版約 2 頭身（頭和身體差不多大）、短短的手腳。畫風：和附圖同一套柔和像素光影（SPRITFY 128 像素風，有柔和的立體光影），不要平塗色塊、不要黑色粗描邊。全身、置中、單一角色、純淺薄荷綠背景（#cdeed9）、地上不要影子、畫面不要有文字、頭上不要有任何符號。這次的動作和表情是：'
 
 const SYSTEM = `你是 TRACE 的問答助手，使用者會輸入一句話。先判斷它是哪一種：
 - "answer"：知識型問題（問事實、怎麼做、會怎樣、為什麼）。answer 要用純文字、簡短、直接回答。
 - "image"：要做圖（貼圖、海報、插圖，例如「做一張…」「畫…」）。action 要寫成一句中文，描述角色的動作與表情，不要寫文字、不要寫背景。
 
-先上網查 2026 年的最新資料（能查的話）。sources 只放你實際查到的網址；查不到就留空，並在 answer 說明「這次沒有上網查」。
+回答知識問題前，請先用 WebSearch 搜尋（需要時用 WebFetch 讀頁面），盡量找 2026 年以內的資料。sources 只放你實際搜到或讀過的網址。只有在真的沒有搜尋工具可用時，才在 answer 說明「這次沒有上網查」。
 facts 放查到的事實，guesses 放你的推測。兩者要分開。
 
 只輸出一個 JSON 物件，不要加任何說明文字或程式碼框：
@@ -50,14 +50,15 @@ export async function askOnce(question) {
   const q = String(question || '').trim().slice(0, 600)
   if (q.length < 2) return { ok: false, error: '請先寫一句話。' }
   const provider = getSettings().provider || 'claude'
-  const webSearch = provider === 'claude' // Codex and Ollama here answer from their own knowledge only
+  // 問答・找梗 is only for the two online AIs; the local model is for chat and is not used to search
+  if (!['claude', 'codex'].includes(provider)) return { ok: false, error: '問答・找梗要用 Claude 或 Codex。請到「帳號與設定」改選其中一個。' }
   const r = await runAI({
     task: 'ask', provider, system: SYSTEM, prompt: `使用者的話：${q}`,
-    tools: webSearch ? ['WebSearch', 'WebFetch', 'Read'] : ['Read'],
+    tools: ['WebSearch', 'WebFetch', 'Read'], // Claude: these tools; Codex: --search
     timeout: 240000,
   })
   if (!r.ok) return { ok: false, error: r.error }
   const j = parseAskJson(r.text)
   if (!j) return { ok: false, error: 'AI 這次沒有照格式回答，請再問一次。' }
-  return { ok: true, result: { ...cleanAsk(j, q), provider: PROVIDERS[provider]?.label || provider, webSearched: webSearch } }
+  return { ok: true, result: { ...cleanAsk(j, q), provider: PROVIDERS[provider]?.label || provider, webSearched: true } }
 }

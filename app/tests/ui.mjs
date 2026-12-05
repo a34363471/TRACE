@@ -86,7 +86,7 @@ await p.keyboard.press('Escape'); await w(300)
 
 // 小工具: recording takes can be deleted and cut on the waveform (a generated file stands in for the microphone)
 await click('.spot[aria-label^="陽台花台"]'); await w(800)
-ok('tools page has the four tools', (await p.evaluate(() => [...document.querySelectorAll('.tools .tab')].map((t) => t.textContent).join('|'))).split('|').length === 4)
+ok('tools page has the five tools (問答・找梗 added)', (await p.evaluate(() => [...document.querySelectorAll('.tools .tab')].map((t) => t.textContent).join('|'))).split('|').length === 5)
 await p.evaluate(async () => {
   const wav = (sec) => { const sr = 16000, n = sr * sec, b = new ArrayBuffer(44 + n * 2), v = new DataView(b); const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i / sr * 1382) * 9000, true); return new File([b], 'take.wav', { type: 'audio/wav' }) }
   const inp = document.querySelector('.voicebox input[type=file]')

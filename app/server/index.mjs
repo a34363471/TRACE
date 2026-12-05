@@ -971,7 +971,7 @@ route('POST', '/api/ask', async (req) => askOnce((await json(req)).question))
 async function toolZip(id) {
   const m = toolJobs.list().find((x) => x.id === id)
   if (!m || m.kind !== 'image' || m.status !== 'ready') return null
-  const names = (m.files?.length ? m.files : [m.file]).filter(Boolean)
+  const names = [...new Set([...(m.files?.length ? m.files : [m.file]), ...(m.raw || [])])].filter(Boolean)
   const zip = new JSZip(), added = []
   for (const n of names) { const f = toolJobs.inside(id, n); if (f && fs.existsSync(f)) { zip.file(n, fs.readFileSync(f)); added.push(n) } }
   if (!added.length) return null
