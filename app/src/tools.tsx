@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Tabs, useTab } from './tabs'
 import { VoicePick, VoiceSetup, type VoiceInfo } from './voice'
+import { Reveal } from './gallery'
 
 type Ready = Record<string, { ok: boolean; why?: string; note?: string }>
-type Job = { id: string; kind: string; status: 'running' | 'ready' | 'error'; progress?: string | null; error?: string; file?: string; text?: string; seconds?: number; at: string; match?: number | null; heard?: string | null
-  brief: { prompt?: string; seconds?: number; text?: string; file?: string; inputs?: string[] } }
+type Job = { id: string; kind: string; status: 'running' | 'ready' | 'error'; progress?: string | null; error?: string; file?: string; files?: string[]; text?: string; seconds?: number; at: string; match?: number | null; heard?: string | null
+  brief: { prompt?: string; seconds?: number; text?: string; file?: string; inputs?: string[]; count?: number } }
 const MUSIC = [
   ['輕快教學', 'light upbeat background music, soft claps, ukulele, friendly, positive, simple'],
   ['溫暖鋼琴', 'warm gentle piano, soft strings, calm and hopeful, cinematic background'],
@@ -30,7 +31,7 @@ const EDITS = [
   ['拿珍珠奶茶', '讓她一手拿著一杯珍珠奶茶，畫風、臉和衣服不要變'],
 ]
 const newUpload = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36)
-const url = (j: Job, dl = false) => `/tools/${encodeURIComponent(j.id)}/${encodeURIComponent(j.file || '')}${dl ? '?download' : ''}`
+const url = (j: Job, dl = false, file = j.file) => `/tools/${encodeURIComponent(j.id)}/${encodeURIComponent(file || '')}${dl ? '?download' : ''}`
 
 function Files({ accept, max, files, setFiles, upload, label }: { accept: string; max: number; files: string[]; setFiles: (f: string[]) => void; upload: string; label: string }) {
   const [over, setOver] = useState(false)
@@ -67,10 +68,11 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
           <div className="row wrap"><b>{j.brief.prompt || j.brief.text || j.brief.file || '結果'}</b><small className="hint">{j.at.slice(5, 16).replace('T', ' ')}{j.seconds ? `・花了 ${j.seconds} 秒` : ''}</small></div>
           {j.status === 'running' && <div className="row"><span className="busy"><span className="dots"><i /><i /><i /></span>{j.progress || '做中…'}</span><button className="link danger" onClick={stop}>停止</button></div>}
           {j.status === 'error' && <p className="err">{j.error}</p>}
-          {j.status === 'ready' && (kind === 'image' ? <a href={url(j)} target="_blank" rel="noreferrer"><img className="toolimg" src={url(j)} alt="生成的圖片" /></a>
+          {j.status === 'ready' && (kind === 'image' ? <div className="row wrap">{(j.files?.length ? j.files : [j.file]).map((f) => f && <a key={f} href={url(j, false, f)} target="_blank" rel="noreferrer"><img className="toolimg" src={url(j, false, f)} alt="生成的圖片" /></a>)}</div>
             : kind === 'transcribe' ? <TextResult j={j} copy={copy} /> : <audio controls src={url(j)} />)}
+          {j.status === 'running' && kind === 'image' && (j.files?.length ?? 0) > 0 && <small className="hint">已經畫好 {j.files!.length} 張</small>}
           {j.status === 'ready' && kind === 'speak' && j.heard && <small className="hint">語音辨識聽到：「{j.heard}」{j.match != null ? `（和原句吻合 ${Math.round(j.match * 100)}%）` : ''}</small>}
-          <div className="row">{j.status === 'ready' && <a className="btn small ghost" href={url(j, true)}>下載</a>}{j.status !== 'running' && <button className="link danger" onClick={() => del(j)}>丟到回收筒</button>}</div>
+          <div className="row">{j.status === 'ready' && <a className="btn small ghost" href={url(j, true)}>下載{(j.files?.length ?? 0) > 1 ? '第一張' : ''}</a>}{j.status === 'ready' && kind === 'image' && j.file && <Reveal kind="tool" id={j.id} say={say} />}{j.status !== 'running' && <button className="link danger" onClick={() => del(j)}>丟到回收筒</button>}</div>
         </div>
       ))}
     </div>
@@ -89,7 +91,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
   const [err, setErr] = useState<string | null>(null)
   const [music, setMusic] = useState({ prompt: MUSIC[0][1], seconds: 30 })
   const [freeMusic, setFreeMusic] = useState(false) // 「換你試試」: an empty box for the user's own idea
-  const [img, setImg] = useState({ prompt: '', size: 'square' })
+  const [img, setImg] = useState({ prompt: '', size: 'square', count: 1 })
   const [imgUp, setImgUp] = useState(newUpload), [imgFiles, setImgFiles] = useState<string[]>([])
   const [txtUp, setTxtUp] = useState(newUpload), [txtFiles, setTxtFiles] = useState<string[]>([])
   const [line, setLine] = useState('今天的報告由我來介紹，請大家多多指教。')
@@ -155,8 +157,9 @@ export function Tools({ say }: { say: (t: string) => void }) {
           <div className="chips">{(imgFiles.length ? EDITS : DRAW).map(([l, t]) => <button key={l} type="button" className={'chip pickable' + (img.prompt === t ? ' on' : '')} onClick={() => setImg({ ...img, prompt: t })}>{l}</button>)}</div>
           <label className="field">{imgFiles.length ? '要怎麼改' : '要畫什麼'}（點上面的例子，或自己寫一句）<textarea rows={3} value={img.prompt} onChange={(e) => setImg({ ...img, prompt: e.target.value })} placeholder={imgFiles.length ? "例如：讓她圍一條紅色圍巾，畫風不要變" : "例如：夜晚的夜市，霓虹燈招牌，人潮，日系插畫"} /></label>
           <div className="row"><label className="field">尺寸<select value={img.size} onChange={(e) => setImg({ ...img, size: e.target.value })}><option value="square">方形 1:1</option><option value="wide">橫的 16:9</option><option value="tall">直的 9:16</option></select></label>
+            <label className="field">一次畫幾張<select value={img.count} onChange={(e) => setImg({ ...img, count: Number(e.target.value) })}>{[1, 2, 3, 4].map((c) => <option key={c} value={c}>{c} 張</option>)}</select></label>
             <button className="btn" disabled={running || !can('image')?.ok || !img.prompt.trim()} onClick={() => start('image', { ...img, upload: imgFiles.length ? imgUp : null }, () => { setImgFiles([]); setImgUp(newUpload()) })}>開始畫</button></div>
-          <p className="hint">TRACE 會自己開 ComfyUI（多一個黑色視窗，做完可以關）。第一張要載入模型，大約 1～2 分鐘；之後每張幾十秒。每次只生一張，不滿意就再按一次（每次結果都不一樣）。</p>
+          <p className="hint">TRACE 會自己開 ComfyUI（多一個黑色視窗，做完可以關）。第一張要載入模型，大約 1～2 分鐘；之後每張幾十秒。一次可以畫 1～4 張，一張接一張畫（模型只載入一次）；每張都不一樣。不滿意就再按一次。</p>
         </div>
         {data && <Results jobs={data.jobs} kind="image" reload={load} say={say} />}
       </>}

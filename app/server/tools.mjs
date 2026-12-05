@@ -90,20 +90,36 @@ export function makeToolJobs({ toolsDir, voiceProfile, pronFile = '', ttsDir = (
       const r = await fetch(COMFY + '/upload/image', { method: 'POST', body: form }).then((x) => x.json())
       names.push(r.name)
     }
-    const q = await fetch(COMFY + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: imageGraph(prompt, names, Math.floor(Math.random() * 2 ** 31), w, h) }) }).then((x) => x.json())
-    if (!q.prompt_id) throw new Error('ComfyUI 不接受這個工作：' + JSON.stringify(q.error || q).slice(0, 300))
-    save(id, { progress: '畫圖中（第一次要載入模型，比較久）' })
+    // count = how many pictures this job makes, one after another (each with its own random seed); the model stays loaded between them
+    const n = Math.min(4, Math.max(1, Math.floor(Number(b.count)) || 1))
+    const made = []
+    for (let k = 1; k <= n; k++) {
+      const label = n > 1 ? `第 ${k}／${n} 張：` : ''
+      save(id, { progress: label + '送出圖片' })
+      const q = await fetch(COMFY + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: imageGraph(prompt, names, Math.floor(Math.random() * 2 ** 31), w, h) }) }).then((x) => x.json())
+      if (!q.prompt_id) throw new Error('ComfyUI 不接受這個工作：' + JSON.stringify(q.error || q).slice(0, 300))
+      save(id, { progress: label + '畫圖中（第一次要載入模型，比較久）' })
+      const name = k === 1 ? 'image.png' : `image-${k}.png`
+      await fetchImage(q.prompt_id, path.join(dir, name))
+      made.push(name)
+      save(id, { file: made[0], files: [...made] })
+    }
+    return { file: made[0], files: made }
+  }
+
+  /** wait for one ComfyUI run to finish and save its picture to target */
+  async function fetchImage(promptId, target) {
     for (let i = 0; i < 900; i++) {
       if (stopped) throw new Error('已停止。')
-      const hist = await fetch(`${COMFY}/history/${q.prompt_id}`).then((x) => x.json()).catch(() => ({}))
-      const job = hist[q.prompt_id]
+      const hist = await fetch(`${COMFY}/history/${promptId}`).then((x) => x.json()).catch(() => ({}))
+      const job = hist[promptId]
       if (job) {
         if (job.status?.status_str === 'error') throw new Error('ComfyUI 出錯：' + JSON.stringify(job.status.messages).slice(0, 300))
         const im = job.outputs?.save?.images?.[0]
         if (!im) throw new Error('ComfyUI 沒有產出圖片。')
         const buf = Buffer.from(await fetch(`${COMFY}/view?` + new URLSearchParams({ filename: im.filename, subfolder: im.subfolder, type: im.type })).then((x) => x.arrayBuffer()))
-        fs.writeFileSync(path.join(dir, 'image.png'), buf)
-        return { file: 'image.png' }
+        fs.writeFileSync(target, buf)
+        return
       }
       await sleep(1000)
     }
