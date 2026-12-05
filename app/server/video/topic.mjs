@@ -235,7 +235,8 @@ export function makeTopicJobs({ videosDir, runAI, usageFor, voiceProfile, voiceT
       const note = [promo ? '直式・跟著 120 BPM 節拍剪' : b.style === 'news' ? '直式資訊解說' : b.style === 'host' ? '直式・主持人卡片' : '橫式教學片',
         promo ? '背景音樂是 TRACE 用程式合成的' : v.use ? `旁白用「${v.name || '我的聲音'}」的聲音（在這台電腦合成）` : `沒有旁白（${v.why || '只有字幕'}），背景音樂是 TRACE 用程式合成的`,
         'AI 只寫了逐句稿，畫面是 TRACE 用程式畫的'].join('・')
-      save(id, { ...info, size: fs.statSync(path.join(dir, 'video.mp4')).size, note, job: { status: 'ready', step: null, progress: null, finishedAt: new Date().toISOString() } })
+      // keep the settings (brief, voice) so 成果展示 can make the same video again; older videos have none and cannot be repeated
+      save(id, { ...info, size: fs.statSync(path.join(dir, 'video.mp4')).size, note, job: { status: 'ready', step: null, progress: null, finishedAt: new Date().toISOString(), brief: b, voice: v } })
       for (const f of ['music.wav', 'script.json']) fs.rmSync(path.join(dir, f), { force: true })
     } catch (e) {
       fs.rmSync(path.join(dir, 'video.part.mp4'), { force: true })

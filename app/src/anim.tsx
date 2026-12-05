@@ -10,7 +10,7 @@ type Board = { id: string; idea: string; seconds: number; at: string; title: str
 export type AnimInfo = { engine: boolean; drawing: string | null; example: string | null; boards: Board[] }
 
 export const archiveSrc = (rel: string) => `/archive/${rel.split('/').map(encodeURIComponent).join('/')}`
-export const writeStoryboard = (idea: string, seconds: number, provider: string) => api('/animation/storyboard', { body: { idea, seconds, provider } })
+export const writeStoryboard = (idea: string, seconds: number, provider?: string) => api('/animation/storyboard', { body: { idea, seconds, provider } })
 
 export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: number }) {
   const [data, setData] = useState<AnimInfo | null>(null)
@@ -26,6 +26,14 @@ export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: numb
   }
   const stop = async () => { if (!confirm('要停止畫這支動畫嗎？已經用掉的額度不會退回。')) return; await api('/animation/stop', { body: {} }); load() }
   const copy = (b: Board) => navigator.clipboard.writeText(b.prompt).then(() => say('製作指令複製好了，貼給 Claude Code 就會開始畫～'), () => setErr('這個視窗不能複製，請手動選取。'))
+  // 「先寫劇本」 again: the same idea and length go back to Claude/Codex for a new script and storyboard (the old one stays)
+  const rewrite = async (b: Board) => {
+    if (!b.idea) return setErr('這份分鏡沒有記下原本的點子，沒辦法照原來的點子重寫。')
+    if (!confirm(`要照「${b.title}」的點子（${b.seconds} 秒）重新寫一次劇本和分鏡嗎？\n\n・會用掉 1 次 AI 額度（用量記在帳本）。\n・新的是另一份，這份會保留。`)) return
+    const r = await writeStoryboard(b.idea, b.seconds)
+    if (!r.ok) return setErr(r.error)
+    setErr(null); say('新的劇本和分鏡寫好了，放在下面～'); load()
+  }
   const remove = async (b: Board) => { if (!confirm(`要把「${b.title}」的分鏡丟到資源回收筒嗎？`)) return; await api('/animation/' + encodeURIComponent(b.id), { method: 'DELETE' }); load() }
   if (!data?.boards.length) return null
   return (
@@ -47,7 +55,7 @@ export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: numb
           {data.engine
             ? b.film?.status !== 'running' && <div className="row"><button className="btn" onClick={() => draw(b)} disabled={!!data.drawing}>{b.film?.status === 'ready' ? '再畫一次' : '畫成動畫'}</button><span className="hint">{data.drawing ? '另一支動畫還在畫，畫完才能畫下一支' : '這一步固定用 Claude（Codex 還不支援）：照分鏡一個鏡頭一個鏡頭畫，約 30～90 分鐘'}</span></div>
             : <p className="hint">這台電腦沒有動畫引擎 ClaudeAnimationBase，TRACE 不能自己畫。可以複製製作指令，貼給 Claude Code（它會先問你要不要裝引擎）。</p>}
-          <div className="row"><button className="btn small ghost" onClick={() => copy(b)}>複製給 Claude Code 的製作指令</button><button className="link danger" onClick={() => remove(b)}>丟到回收筒</button></div>
+          <div className="row"><button className="btn small ghost" onClick={() => rewrite(b)}>照原來的點子重寫劇本和分鏡</button><button className="btn small ghost" onClick={() => copy(b)}>複製給 Claude Code 的製作指令</button><button className="link danger" onClick={() => remove(b)}>丟到回收筒</button></div>
         </section>
       ))}
     </div>

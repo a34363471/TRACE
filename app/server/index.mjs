@@ -114,7 +114,7 @@ function videoList() {
     let m = {}; try { m = JSON.parse(fs.readFileSync(path.join(VIDEOS_DIR, e.name, 'meta.json'), 'utf8')) } catch {}
     const has = (f) => fs.existsSync(path.join(VIDEOS_DIR, e.name, f))
     return has('video.mp4') && (!m.job || m.job.status === 'ready') ? { id: e.name, title: m.title || e.name, style: m.style || '', duration: m.duration ?? null, width: m.width ?? null, height: m.height ?? null,
-      size: m.size ?? null, source: m.source || 'imported', note: m.note || '', addedAt: m.addedAt || null, poster: has('poster.jpg') } : null
+      size: m.size ?? null, source: m.source || 'imported', note: m.note || '', addedAt: m.addedAt || null, poster: has('poster.jpg'), redo: !!m.job?.brief } : null
   }).filter(Boolean).sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')))
 }
 // probe length/size and grab a poster frame with the local ffmpeg (if it is installed)
@@ -1091,6 +1091,13 @@ route('POST', '/api/videos/make', async (req) => {
 })
 route('POST', '/api/videos/jobs/:id/retry', async (req, p) => { const b = await json(req); return topicJobs.retry(decodeURIComponent(p.id), ['claude', 'codex'].includes(b.provider) ? b.provider : undefined) })
 route('POST', '/api/videos/jobs/stop', async () => ({ ok: topicJobs.stop() }))
+// 成果展示「照原來的設定再做一次」: same brief and voice as the first time, as a new video (the old one stays).
+// Only videos made after the settings were kept can do this; older ones say so instead of guessing.
+route('POST', '/api/videos/:id/redo', async (req, p) => {
+  const m = readJ(path.join(VIDEOS_DIR, path.basename(decodeURIComponent(p.id)), 'meta.json'), null)
+  if (!m?.job?.brief) return { ok: false, error: '這支影片是舊版做的，沒有記下當時的設定，沒辦法照原來的設定再做一次。' }
+  return topicJobs.start(m.job.brief, m.job.voice || {})
+})
 // ---------- 「照腳本做片」: footage + a written script -> promo / how-to video, no AI call ----------
 const footageJobs = makeFootageJobs({ videosDir: VIDEOS_DIR, voiceProfile, voiceTools, hostPng: path.join(ROOT, '..', 'public', 'art', 'trace.png'), probe: probeVideo })
 setTimeout(() => footageJobs.recover(), 0)

@@ -8,7 +8,7 @@ import { archiveSrc } from './anim'
 import type { Archive } from './archive'
 import './scenes.css'
 
-export type ToolWork = { id: string; kind: 'music' | 'image' | 'speak' | 'transcribe'; status: string; file?: string; text?: string; at: string; heard?: string | null; brief: { prompt?: string; seconds?: number; text?: string; file?: string; voiceName?: string } }
+export type ToolWork = { id: string; kind: 'music' | 'image' | 'speak' | 'transcribe'; status: string; file?: string; text?: string; at: string; heard?: string | null; brief: { prompt?: string; seconds?: number; text?: string; file?: string; voiceName?: string; size?: string; count?: number; seed?: number; inputs?: string[] } }
 
 export function Reveal({ kind, id, say }: { kind: 'tool' | 'video' | 'deck' | 'output'; id: string | number; say?: (t: string) => void }) {
   const open = async () => {
@@ -31,6 +31,32 @@ export function Trash({ name, path, done }: { name: string; path: string; done: 
     done()
   }
   return <button type="button" className="link danger" onClick={go}>丟回收筒</button>
+}
+
+/** 「再做一次」: asks first, then runs the same job again with the settings kept in its brief; the old one stays. */
+export function Redo({ text, path, sure, say, done }: { text: string; path: string; sure: string; say?: (t: string) => void; done?: () => void }) {
+  const go = async () => {
+    if (!confirm(sure)) return
+    const r = await api(path, { body: {} })
+    if (!r.ok) return alert(r.error)
+    say?.('又開始做了，做好會出現在這裡～'); done?.()
+  }
+  return <button type="button" className="btn small ghost" onClick={go}>{text}</button>
+}
+
+/** Music, pictures and spoken lines keep their brief, so they can be made again. Picture edits (with an uploaded picture)
+ *  and voice-to-text cannot be repeated from the gallery: their input files are not kept. */
+function RedoTool({ j, say, reload }: { j: ToolWork; say: (t: string) => void; reload: () => void }) {
+  const b = j.brief
+  if (j.kind === 'transcribe' || (j.kind === 'image' && b.inputs?.length)) return null
+  const body = j.kind === 'music' ? { prompt: b.prompt, seconds: b.seconds } : j.kind === 'image' ? { prompt: b.prompt, size: b.size, count: b.count, seed: b.seed } : { text: b.text }
+  const run = async () => {
+    if (!confirm(`要照「${nameOf(j).slice(0, 30)}」的設定再做一次嗎？${j.kind === 'speak' ? '（用目前的聲音，不是當時的聲音）' : ''}\n\n做好的是新的一份，這份會保留。`)) return
+    const r = await api('/tools/' + j.kind, { body })
+    if (!r.ok) return alert(r.error)
+    say('又開始做了，做好會出現在這裡～'); reload()
+  }
+  return <button type="button" className="btn small ghost" onClick={run}>{j.kind === 'speak' ? '再唸一次（目前的聲音）' : '照原來的設定再做一次'}</button>
 }
 
 const file = (j: ToolWork, dl = false) => `/tools/${encodeURIComponent(j.id)}/${j.file}${dl ? '?download' : ''}`
@@ -89,7 +115,7 @@ function DJ({ list, say, reload }: { list: ToolWork[]; say: (t: string) => void;
     </div>
     <div className="nowcard">
       <b>{nameOf(now)}</b><small className="hint">{when(now.at)}{now.brief.seconds ? `・${now.brief.seconds} 秒` : ''}</small>
-      <div className="row"><a className="btn small ghost" href={file(now, true)}>下載</a><Reveal kind="tool" id={now.id} say={say} /><Trash name={nameOf(now)} path={`/tools/${encodeURIComponent(now.id)}`} done={reload} /></div>
+      <div className="row"><a className="btn small ghost" href={file(now, true)}>下載</a><Reveal kind="tool" id={now.id} say={say} /><RedoTool j={now} say={say} reload={reload} /><Trash name={nameOf(now)} path={`/tools/${encodeURIComponent(now.id)}`} done={reload} /></div>
     </div>
     <div className="shelf" role="list">{list.map((j) => <button type="button" role="listitem" key={j.id} className={'sleeve' + (j.id === now.id ? ' on' : '')} aria-pressed={j.id === now.id} onClick={() => pick(j)}>
       <i aria-hidden="true" /><span>{nameOf(j)}</span></button>)}</div>
@@ -113,7 +139,7 @@ function Booth({ list, say, reload }: { list: ToolWork[]; say: (t: string) => vo
       </div>
       <div className="nowcard">
         <small className="hint">{when(now.at)}{now.brief.voiceName ? `・用「${now.brief.voiceName}」的聲音` : ''}</small>
-        <div className="row"><a className="btn small ghost" href={file(now, true)}>下載</a><Reveal kind="tool" id={now.id} say={say} /><Trash name={nameOf(now)} path={`/tools/${encodeURIComponent(now.id)}`} done={reload} /></div>
+        <div className="row"><a className="btn small ghost" href={file(now, true)}>下載</a><Reveal kind="tool" id={now.id} say={say} /><RedoTool j={now} say={say} reload={reload} /><Trash name={nameOf(now)} path={`/tools/${encodeURIComponent(now.id)}`} done={reload} /></div>
       </div>
       <div className="cassettes" role="list">{voices.map((j) => <button type="button" role="listitem" key={j.id} className={'cassette' + (j.id === now.id ? ' on' : '')} aria-pressed={j.id === now.id} onClick={() => pick(j)}>
         <i aria-hidden="true" /><span>{nameOf(j)}</span></button>)}</div>
@@ -129,7 +155,7 @@ export function ToolGallery({ jobs, kinds, empty, onMake, say, reload }: { jobs:
   if (!jobs) return <p className="hint">讀取中…</p>
   const list = jobs.filter((j) => kinds.includes(j.kind) && j.status === 'ready' && j.file)
   if (!list.length) return <p className="hint">{empty} <button className="link" onClick={onMake}>去小工具做 →</button></p>
-  if (kinds[0] === 'image') return <Cinema key={list.length} list={list.map((j) => ({ key: j.id, title: nameOf(j), src: file(j), poster: file(j), image: true, info: when(j.at), actions: <><a className="btn small ghost" href={file(j, true)}>下載</a><Reveal kind="tool" id={j.id} say={say} /><Trash name={nameOf(j)} path={`/tools/${encodeURIComponent(j.id)}`} done={reload} /></> }))} />
+  if (kinds[0] === 'image') return <Cinema key={list.length} list={list.map((j) => ({ key: j.id, title: nameOf(j), src: file(j), poster: file(j), image: true, info: when(j.at), actions: <><a className="btn small ghost" href={file(j, true)}>下載</a><Reveal kind="tool" id={j.id} say={say} /><RedoTool j={j} say={say} reload={reload} /><Trash name={nameOf(j)} path={`/tools/${encodeURIComponent(j.id)}`} done={reload} /></> }))} />
   const Scene = kinds[0] === 'music' ? DJ : Booth
   return <Scene key={list.length} list={list} say={say} reload={reload} />
 }

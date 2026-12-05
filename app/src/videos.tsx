@@ -8,7 +8,7 @@ import { MyFilms } from './gallery'
 import { Tabs, useTab } from './tabs'
 import { FootageJobs } from './footage'
 
-export type Video = { id: string; title: string; style: string; duration: number | null; width: number | null; height: number | null; size: number | null; source: string; note: string; addedAt: string | null; poster: boolean }
+export type Video = { id: string; title: string; style: string; duration: number | null; width: number | null; height: number | null; size: number | null; source: string; note: string; addedAt: string | null; poster: boolean; redo?: boolean }
 type Facts = { duration: number; width: number; height: number; fps: number; orientation: string; hasAudio: boolean; cuts: number; avgShot: number | null; palette?: string[]; tempoGuess?: number; loudnessSpread?: number; lines?: number; avgLine?: number; speechRatio?: number; charsPerSec?: number }
 type StyleCard = { id: string; title: string; status: 'running' | 'ready' | 'error'; step: string | null; error: string | null; facts: Facts | null; transcript: { t: number; text: string }[]; rhythm: string[]; unknown: string[]; sheet: boolean
   method?: string | null; kind?: 'stage' | 'promo' | 'news' | 'host' | null; demo?: string | null; demoVideo?: string | null; fromVideo?: string | null; aiState?: string | null; aiError?: string | null
