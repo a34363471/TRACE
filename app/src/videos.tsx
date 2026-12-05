@@ -105,7 +105,7 @@ function StyleView({ s, onChange, say, provider, onStart }: { s: StyleCard; onCh
         {s.ai ? <div className="aistyle">
           <p className="bwhat">「{s.ai.oneLine}」</p>
           {s.ai.pro && s.ai.pro.length > 0 && <><h4>全方面專業分析</h4><div className="prolist">{s.ai.pro.map((x) => <div key={x.aspect}><b>{x.aspect}</b><p><em>看到的</em>{x.seen}</p><p><em>推測</em>{x.guess}</p><p><em>可改進</em>{x.improve}</p></div>)}</div></>}
-          {s.ai.makePrompt && <><h4>做同款影片的提示詞</h4><p className="makeprompt" data-noi18n>{s.ai.makePrompt}</p><button className="btn small ghost" onClick={() => navigator.clipboard.writeText(s.ai!.makePrompt!).then(() => say('提示詞複製好了～'), () => setErr('複製失敗，請手動選取。'))}>複製提示詞</button></>}
+          {s.ai.makePrompt && <><h4>做同款影片的提示詞</h4><p className="makeprompt" data-noi18n>{s.ai.makePrompt}</p></>}
           <h4>照著做的規則</h4><ul className="buse">{s.ai.rules.map((r, i) => <li key={i}>{r}</li>)}</ul>
           {s.ai.components?.length > 0 && <><h4>常用的畫面元件</h4><div className="chips">{s.ai.components.map((c) => <span key={c} className="chip">{c}</span>)}</div></>}
           <details className="hint"><summary>看得到的事實／AI 的推測</summary><b>事實：</b>{s.ai.observed.join('；')}<br /><b>推測：</b>{s.ai.inferred.join('；')}</details>

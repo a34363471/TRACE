@@ -95,7 +95,6 @@ export function SkillBook({ say }: { say: (t: string) => void }) {
     setBusy('AI 正在讀新 skill 的說明書…'); const r = await api('/skills/intro', { body: {} }); setBusy(null)
     if (!r.ok) return say(r.error || '沒有成功'); say(`寫好 ${r.done.length} 個中文介紹了～`); load()
   }
-  const copyTry = async () => { if (!s?.try) return; try { await navigator.clipboard.writeText(s.try); say('複製好了，貼給 AI 就可以試試看～') } catch { say('這個視窗不能複製，請手動選取文字') } }
   const counts = list ? { used: list.filter((x) => x.status === 'used').length, unused: list.filter((x) => x.status === 'unused').length, archived: list.filter((x) => x.archived).length } : null
 
   return (
@@ -128,7 +127,7 @@ export function SkillBook({ say }: { say: (t: string) => void }) {
                 <p className="bwhat">{s.what || s.description}</p>
                 <p className="hint">成品範例：這個 skill 還沒有放範例。有範例的在「看成品」。</p>
                 {s.use.length > 0 && <><h4>可以拿來</h4><ul className="buse">{s.use.map((u, i) => <li key={i}>{u}</li>)}</ul></>}
-                {s.try && <><h4>試試這樣跟 AI 說</h4><div className="btry"><span>「{s.try}」</span>{!s.archived && <button className="btn small" onClick={copyTry}>複製</button>}</div></>}
+                {s.try && <><h4>試試這樣跟 AI 說</h4><div className="btry"><span>「{s.try}」</span></div></>}
                 <h4>在這些案子的紀錄裡出現過</h4>
                 <p className="hint">{s.used.length ? s.used.join('、') : '還沒有。下次可以試試看！'}</p>
                 {s.what && s.description && <details className="hint"><summary>原文說明（英文）</summary><p>{s.description}</p></details>}

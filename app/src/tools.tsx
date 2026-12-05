@@ -81,8 +81,7 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
 }
 type AskResult = { question: string; mode: 'answer' | 'image'; answer: string; facts: string[]; guesses: string[]; sources: { title: string; url: string; date: string }[]; imagePrompt: string; provider: string; webSearched: boolean }
 // 問答・找梗 answer: plain text for a question, or a ready image prompt for a picture request
-function AskResultView({ r, useImage, say }: { r: AskResult; useImage: (p: string) => void; say: (t: string) => void }) {
-  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => say('複製好了～'), () => say('這個視窗不能複製，請手動選取'))
+function AskResultView({ r, useImage }: { r: AskResult; useImage: (p: string) => void }) {
   return (
     <div className="askres">
       <div className="row wrap"><b>{r.mode === 'image' ? '整理成生圖提示詞' : '知識問答'}</b><small className="hint">{r.provider}{r.webSearched ? '・有上網查' : '・這次沒有上網查，只用它原本的知識'}</small></div>
@@ -94,7 +93,7 @@ function AskResultView({ r, useImage, say }: { r: AskResult; useImage: (p: strin
       </>}
       {r.mode === 'image' && (r.imagePrompt
         ? <><textarea className="doc" rows={5} readOnly value={r.imagePrompt} />
-            <div className="row"><button className="btn small ghost" onClick={() => copy(r.imagePrompt)}>複製提示詞</button><button className="btn small" onClick={() => useImage(r.imagePrompt)}>帶到生圖・改圖</button></div></>
+            <div className="row"><button className="btn small" onClick={() => useImage(r.imagePrompt)}>帶到生圖・改圖</button></div></>
         : <p className="askans">這次沒有整理出動作，請換個說法再問一次。</p>)}
     </div>
   )
@@ -190,7 +189,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
           <div className="row"><button className="btn" disabled={asking || ask.trim().length < 2} onClick={runAsk}>{asking ? '查詢中…' : '送出'}</button></div>
           <p className="hint">問知識就回文字（會附來源，並分開標出查到的事實和推測）；要做圖就整理成生圖提示詞。每送出一次，會用一次 AI。</p>
         </div>
-        {askRes && <AskResultView r={askRes} say={say} useImage={(p) => { setImg({ ...img, prompt: p }); setTab('image') }} />}
+        {askRes && <AskResultView r={askRes} useImage={(p) => { setImg({ ...img, prompt: p }); setTab('image') }} />}
       </>}
       {tab === 'image' && <>
         <div className="toolform">
