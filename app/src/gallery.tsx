@@ -2,7 +2,6 @@
 // for videos and animation films, a gallery wall for pictures, a recording booth for voice. Drawn with CSS/SVG on this
 // PC; every control does something real and every item can be shown in File Explorer.
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { api } from './api'
 import { archiveSrc } from './anim'
 import type { Archive } from './archive'
