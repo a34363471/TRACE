@@ -624,3 +624,7 @@ html.reduce-motion .gpage,html.reduce-motion .gicon{animation:none}
 .packicon{font-size:20px}
 .unlocks{margin:2px 0;padding-left:2px;list-style:none;font-size:13px;line-height:1.6}
 .pack .row{margin-top:auto;padding-top:4px}
+
+/* gentle float for the logo and the chat avatar (the peek already floats); off when the system asks for less motion */
+@keyframes bob{50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion: no-preference) { .logo .mark img, .who img { animation: bob 3.2s ease-in-out infinite } }

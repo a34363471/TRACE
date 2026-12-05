@@ -141,7 +141,7 @@ export default function App() {
         <aside className="left">
           <section className="card paper in"><span className="tape" />
             <h3 className="t">現在</h3>
-            <div className="now"><div className="face"><img src="/art/trace.png" alt="" /></div><div><b>{status[0]}</b><span>{status[1]}</span></div><img className="tea" src={`/art/icons/${working ? 'slides' : 'tea'}.png`} alt="" /></div>
+            <div className="now"><div className="face"><img src={working ? "/art/mood/thinking.png" : "/art/trace.png"} alt="" /></div><div><b>{status[0]}</b><span>{status[1]}</span></div><img className="tea" src={`/art/icons/${working ? 'slides' : 'tea'}.png`} alt="" /></div>
             <div className="meter">今天的 AI 用量
               <div className="honest">{t?.calls ? `${fmt(t.total)} tokens·${t.calls} 次呼叫（CLI 回報）` : '今天還沒有呼叫 AI'}</div>
             </div>
@@ -188,7 +188,7 @@ export default function App() {
           <div className="panel r"><div className="cloth" /><div className="tie" /></div>
           <div className="valance" /><div className="light" />
           <div className="plate">
-            <img className="peek" src="/art/trace.png" alt="" />
+            <img className="peek" src="/art/mood/wave.png" alt="" />
             <h1>TRACE</h1>
             <div className="rib">～ 你的創作小屋 ～</div>
             <div className="start">點一下·開始</div>
