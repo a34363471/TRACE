@@ -96,22 +96,6 @@ function DJ({ list, say, reload }: { list: ToolWork[]; say: (t: string) => void;
   </div>
 }
 
-function Wall({ list, say, reload }: { list: ToolWork[]; say: (t: string) => void; reload: () => void }) {
-  const [big, setBig] = useState<ToolWork | null>(null)
-  useEffect(() => {
-    if (!big) return
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setBig(null) } }
-    addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true)
-  }, [big])
-  return <div className="wall">{list.map((j) => <figure key={j.id}>
-    <button type="button" className="frame" onClick={() => setBig(j)} aria-label="放大看"><img src={file(j)} alt={nameOf(j)} loading="lazy" /></button>
-    <figcaption><b>{nameOf(j)}</b><small>{when(j.at)}</small>
-      <div className="row"><a className="btn small ghost" href={file(j, true)}>下載</a><Reveal kind="tool" id={j.id} say={say} /><Trash name={nameOf(j)} path={`/tools/${encodeURIComponent(j.id)}`} done={reload} /></div></figcaption>
-  </figure>)}
-    {big && createPortal(<div className="lightbox" role="dialog" aria-label="放大看" onClick={() => setBig(null)}><img src={file(big)} alt={nameOf(big)} /><button type="button" className="btn small">關閉</button></div>, document.body)}
-  </div>
-}
-
 function Booth({ list, say, reload }: { list: ToolWork[]; say: (t: string) => void; reload: () => void }) {
   const voices = list.filter((j) => j.kind === 'speak'), notes = list.filter((j) => j.kind === 'transcribe')
   const [id, setId] = useState(voices[0]?.id)
@@ -145,11 +129,12 @@ export function ToolGallery({ jobs, kinds, empty, onMake, say, reload }: { jobs:
   if (!jobs) return <p className="hint">讀取中…</p>
   const list = jobs.filter((j) => kinds.includes(j.kind) && j.status === 'ready' && j.file)
   if (!list.length) return <p className="hint">{empty} <button className="link" onClick={onMake}>去小工具做 →</button></p>
-  const Scene = kinds[0] === 'music' ? DJ : kinds[0] === 'image' ? Wall : Booth
+  if (kinds[0] === 'image') return <Cinema key={list.length} list={list.map((j) => ({ key: j.id, title: nameOf(j), src: file(j), poster: file(j), image: true, info: when(j.at), actions: <><a className="btn small ghost" href={file(j, true)}>下載</a><Reveal kind="tool" id={j.id} say={say} /><Trash name={nameOf(j)} path={`/tools/${encodeURIComponent(j.id)}`} done={reload} /></> }))} />
+  const Scene = kinds[0] === 'music' ? DJ : Booth
   return <Scene key={list.length} list={list} say={say} reload={reload} />
 }
 
-export type Reel = { key: string; title: string; src: string; poster?: string; actions: React.ReactNode; info?: string; note?: string }
+export type Reel = { key: string; title: string; src: string; poster?: string; actions: React.ReactNode; info?: string; note?: string; image?: boolean }
 
 /** A screen between the house's own curtains; the strip underneath chooses what is on. */
 export function Cinema({ list }: { list: Reel[] }) {
@@ -161,7 +146,7 @@ export function Cinema({ list }: { list: Reel[] }) {
   const pick = (r: Reel) => { wanted.current = true; setKey(r.key) }
   return <div className="scene-wrap">
     <div className="cinema">
-      <div className="bigscreen"><video key={now.key} ref={video} controls preload="metadata" poster={now.poster} src={now.src} /></div>
+      <div className="bigscreen">{now.image ? <img key={now.key} src={now.src} alt={now.title} /> : <video key={now.key} ref={video} controls preload="metadata" poster={now.poster} src={now.src} />}</div>
       <i className="drape l" aria-hidden="true" /><i className="drape r" aria-hidden="true" />
       <i className="seats" aria-hidden="true" />
     </div>
@@ -170,7 +155,7 @@ export function Cinema({ list }: { list: Reel[] }) {
       <div className="row">{now.actions}</div>
     </div>
     {list.length > 1 && <div className="posters" role="list">{list.map((r) => <button type="button" role="listitem" key={r.key} className={'poster' + (r.key === now.key ? ' on' : '')} aria-pressed={r.key === now.key} onClick={() => pick(r)}>
-      {r.poster ? <img src={r.poster} alt="" loading="lazy" /> : <video src={r.src + '#t=1'} preload="metadata" muted tabIndex={-1} />}<span>{r.title}</span></button>)}</div>}
+      {r.image ? <img src={r.src} alt="" loading="lazy" /> : r.poster ? <img src={r.poster} alt="" loading="lazy" /> : <video src={r.src + '#t=1'} preload="metadata" muted tabIndex={-1} />}<span>{r.title}</span></button>)}</div>}
   </div>
 }
 

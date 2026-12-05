@@ -1,6 +1,7 @@
 // 貼圖工作台: the 40-sticker set lives inside TRACE. It keeps the recipe (fixed opening, reference picture,
-// size, cut-out), each sticker's full prompt, its seed and its picture, so the set can be made again from the app.
-// Pictures are made one at a time through the same image job as 生圖・改圖 (one job at a time on this PC).
+// size, cut-out), each sticker's direction (meaning, mood, action, expression), the prompt that was really used,
+// and the seed, so the set can be made again from the app. Pictures are made one at a time through the same
+// image job as 生圖・改圖 (one job at a time on this PC).
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
@@ -8,55 +9,66 @@ import crypto from 'node:crypto'
 export const REFERENCE_NAME = '2_Q版原圖.png'
 export const REFERENCE_DIR = ['4_做好的作品', 'TRACE角色素材'] // inside 我的檔案
 export const NOSCENE = '背景只有純淺薄荷綠，不要畫門、牆、水盆、海灘、水或任何場景道具。'
-export const RECIPE = { version: 'sticker-v1', size: 'square', pixels: 1024, steps: 4, cutout: { tol: 40, shadowTol: 70 } }
+export const RECIPE = { version: 'sticker-v2', size: 'square', pixels: 1024, steps: 4, cutout: { tol: 40, shadowTol: 70 } }
 
-// the 40 stickers: the meme (2025 台灣), where it comes from, and the expression and action for the character
-export const ITEMS = [
- ['01', '來都來了', '2025 中期榜第一（TVBS）', '手拿行李箱，聳聳肩，表情無奈又認命。'],
- ['02', '從從容容游刃有餘', '王世堅質詢（TVBS）', '坐著，手拿一杯茶，表情很從容。'],
- ['03', '大展鴻圖', '攬佬神曲（TVBS）', '雙手高舉，跟著節奏左右搖擺，閉眼享受。'],
- ['04', '真冰涼', '吃播台詞（TVBS）', '捧著一碗冰，嘴巴鼓鼓的，露出爽快的表情。'],
- ['05', '露比醬嗨', '2025 冠軍（TVBS）', '雙手舉起，對著前方笑著大喊。'],
- ['06', '信我是秦始皇', 'TVBS', '雙手叉腰，挺起胸膛，一臉很自信的樣子。'],
- ['07', 'Look in my eyes', 'TVBS', '雙手抓著頭，眼睛睜大，表情激動地大吼。'],
- ['08', '義大利山海經', 'TVBS', '抱著一隻奇怪的小怪獸，歪著頭，表情困惑。'],
- ['09', '建議手臂加強', 'TVBS', '舉起手臂做出肌肉的動作，表情得意。'],
- ['10', '上車舞', 'TVBS', '原地扭動身體跳舞，手舞足蹈，笑得很開心。'],
- ['11', '肯恰拿', 'NOWnews', '比出 OK 手勢，笑著揮揮手，表示沒關係。'],
- ['12', '你後面有車', 'NOWnews', '驚慌地回頭指著後面，嘴巴張大大喊。'],
- ['13', '沒出息', 'TVBS', '垂著頭，一手放在後腦，表情有點不好意思。'],
- ['14', '誰敢想', 'UDN', '雙手捂著嘴，眼睛睜大，表情很驚訝。'],
- ['15', '竟然／居然', 'NOWnews', '一手指著自己，一手指著旁邊，歪著頭，表情疑惑。'],
- ['16', '破大房', 'NOWnews', '情緒崩潰，雙手抱頭，眼淚掉下來。'],
- ['17', 'LKK', '死語復興（TVBS，意思待確認）', '舉手打招呼，表情懷念又有點吐槽。'],
- ['18', 'Orz', '死語復興（TVBS）', '雙膝跪地、雙手撐地，整個人趴下去，表情無力。'],
- ['19', '阿娘喂', '死語復興（TVBS）', '雙手捧臉，眼睛睜大，表情誇張地驚嚇。'],
- ['20', '藍瘦香菇', '死語復興（TVBS）', '低頭垂肩，表情很難過，像要哭出來。'],
- ['21', '江西小太陽', '死語復興（TVBS）', '雙手捧著一顆小太陽，笑得很暖。'],
- ['22', '羅漢腳', '死語復興（TVBS）', '單身一個人站著，雙手插口袋，表情有點寂寞。'],
- ['23', '架恐怖', '死語復興（TVBS）', '雙手抓著頭髮，表情誇張地裝可怕。'],
- ['24', '脆', 'Threads 暱稱（BNext／UDN）', '捧著手機，眼睛發亮，很期待地往下滑。'],
- ['25', '有事就問脆', '聯合新聞網', '一手舉著手機，一手比出提問的手勢，表情認真。'],
- ['26', '鏟子超人', '花蓮 2025 志工（聯合新聞網）', '扛著一把大鏟子，流著汗，表情很努力。'],
- ['27', '海巡', '2025 網路行為（聯合新聞網）', '站著，手扶額頭，表情緊張，往遠方看。'],
- ['28', '買菜脆友', 'Yahoo 新聞', '抱著一大袋蔬菜，笑得很開心，像在逛市場。'],
- ['29', '跩個二五八萬', '死語（SETN 2026 專題，意思待確認）', '一手叉腰，下巴抬高，表情很得意很跩。'],
- ['30', '瞎趴', 'SETN 2026 專題（意思待確認）', '雙手一攤，表情無所謂，笑得很隨意。'],
- ['31', '哇哩咧', 'SETN 2026 專題（意思待確認）', '雙手抱頭，張大嘴，表情很驚訝。'],
- ['32', '詐', '2025 代表字（聯合報，不是迷因）', '雙手擋在胸前，身體往後縮，表情警覺。'],
- ['33', '淹', '2025 代表字（聯合報，不是迷因）', '站著，雙手高舉，表情慌張。'],
- ['34', '挺', '2025 代表字（聯合報，不是迷因）', '豎起大拇指比讚，表情有力地支持。'],
- ['35', '災', '2025 代表字（聯合報，不是迷因）', '抱著頭蹲下，表情很沮喪。'],
- ['36', '鏟', '2025 代表字（聯合報，不是迷因）', '雙手握著鏟子，用力鏟東西，表情專注。'],
- ['37', '亂', '2025 代表字（聯合報，不是迷因）', '頭髮亂翹，手舞足蹈，表情慌亂。'],
- ['38', '裂', '2025 代表字（聯合報，不是迷因）', '一手扶著臉頰，表情崩開，像快裂開。'],
- ['39', '稅', '2025 代表字（聯合報，不是迷因）', '手拿一張帳單，皺著眉頭，表情無奈。'],
- ['40', '韌', '2025 代表字（聯合報，不是迷因）', '雙手撐著，身體微彎但站得很穩，表情堅持。'],
+// The 40 stickers. Each row: id, name, where the meme comes from, meaning (null = 未確認, not written as fact),
+// mood, action and expression. The character's fixed opening (CHARACTER_OPENING) is put in front of every prompt
+// unchanged; only this part is different for each sticker.
+const ROWS = [
+ ['01', '來都來了', '2025 中期榜第一（TVBS）', '既然都來了，只好硬著頭皮做下去', '認命、無奈', '手拿行李箱，聳聳肩', '表情無奈又認命'],
+ ['02', '從從容容游刃有餘', '王世堅質詢（TVBS）', '遇到難事也很從容、應付得來', '從容、自在', '坐著，手拿一杯茶', '表情很從容'],
+ ['03', '大展鴻圖', '攬佬神曲（TVBS）', null, '亢奮、享受節奏', '雙手高舉，跟著節奏左右搖擺', '閉眼享受'],
+ ['04', '真冰涼', '吃播台詞（TVBS）', null, '爽快、滿足', '捧著一碗冰，嘴巴鼓鼓的', '露出爽快的表情'],
+ ['05', '露比醬嗨', '2025 冠軍（TVBS）', '來自 AiScReam 歌曲的互動喊話「露比醬，嗨！」，很嗨地打招呼', '熱情、有精神', '雙手舉起', '對著前方笑著大喊'],
+ ['06', '信我是秦始皇', 'TVBS', '對離譜的說法表示「我才不信」，語氣調侃（源自秦始皇詐騙簡訊梗）', '調侃、自信', '雙手叉腰，挺起胸膛', '一臉很自信的樣子'],
+ ['07', 'Look in my eyes', 'TVBS', null, '激動', '雙手抓著頭', '眼睛睜大，激動地大吼'],
+ ['08', '義大利山海經', 'TVBS', '抱著一隻 AI 生成的怪獸（義大利腦腐迷因，內容荒誕、沒有實際意義）', '困惑', '抱著一隻奇怪的小怪獸', '歪著頭，表情困惑'],
+ ['09', '建議手臂加強', 'TVBS', null, '得意', '舉起手臂做出肌肉的動作', '表情得意'],
+ ['10', '上車舞', 'TVBS', '被點名跳「上車舞」：用手勢邀請上車，最後說「拜拜，下車嘍」（抖音團播梗）', '歡樂、起勁', '原地扭動身體跳舞，手舞足蹈', '笑得很開心'],
+ ['11', '肯恰拿', 'NOWnews', null, '輕鬆、不在意', '比出 OK 手勢，揮揮手', '笑著，表示沒關係'],
+ ['12', '你後面有車', 'NOWnews', null, '驚慌', '驚慌地回頭指著後面', '嘴巴張大大喊'],
+ ['13', '沒出息', 'TVBS', null, '不好意思', '垂著頭，一手放在後腦', '表情有點不好意思'],
+ ['14', '誰敢想', 'UDN', null, '驚訝', '雙手捂著嘴', '眼睛睜大，很驚訝'],
+ ['15', '竟然／居然', 'NOWnews', null, '疑惑', '一手指著自己，一手指著旁邊', '歪著頭，表情疑惑'],
+ ['16', '破大房', 'NOWnews', null, '崩潰', '雙手抱頭', '眼淚掉下來'],
+ ['17', 'LKK', '死語復興（TVBS）', null, '懷念、吐槽', '舉手打招呼', '表情懷念又有點吐槽'],
+ ['18', 'Orz', '死語復興（TVBS）', '雙膝跪地、雙手撐地，表示服了、無力', '無力、服了', '雙膝跪地、雙手撐地，整個人趴下去', '表情無力'],
+ ['19', '阿娘喂', '死語復興（TVBS）', '驚嚇時的感嘆', '驚嚇', '雙手捧臉', '眼睛睜大，表情誇張'],
+ ['20', '藍瘦香菇', '死語復興（TVBS）', '「難受想哭」的諧音梗', '難過', '低頭垂肩', '表情很難過，像要哭出來'],
+ ['21', '江西小太陽', '死語復興（TVBS）', null, '溫暖', '雙手捧著一顆小太陽', '笑得很暖'],
+ ['22', '羅漢腳', '死語復興（TVBS）', '單身、身邊沒有伴的人（台語詞）', '寂寞', '單身一個人站著，雙手插口袋', '表情有點寂寞'],
+ ['23', '架恐怖', '死語復興（TVBS）', null, '誇張', '雙手抓著頭髮', '表情誇張地裝可怕'],
+ ['24', '脆', 'Threads 暱稱（BNext／UDN）', 'Threads 在台灣的暱稱「脆」', '期待', '捧著手機', '眼睛發亮，很期待地往下滑'],
+ ['25', '有事就問脆', '聯合新聞網', null, '認真', '一手舉著手機，一手比出提問的手勢', '表情認真'],
+ ['26', '鏟子超人', '花蓮 2025 志工（聯合新聞網）', '2025 年花蓮的志工拿鏟子清淤，被稱為「鏟子超人」', '努力', '扛著一把大鏟子', '流著汗，表情很努力'],
+ ['27', '海巡', '2025 網路行為（聯合新聞網）', null, '緊張', '站著，手扶額頭，往遠方看', '表情緊張'],
+ ['28', '買菜脆友', 'Yahoo 新聞', '在 Threads 上買菜、分享買菜經驗的用戶', '開心', '抱著一大袋蔬菜', '笑得很開心，像在逛市場'],
+ ['29', '跩個二五八萬', '死語（SETN 2026 專題）', null, '得意、很跩', '一手叉腰，下巴抬高', '表情很得意很跩'],
+ ['30', '瞎趴', 'SETN 2026 專題', null, '無所謂', '雙手一攤', '表情無所謂，笑得很隨意'],
+ ['31', '哇哩咧', 'SETN 2026 專題', null, '驚訝', '雙手抱頭，張大嘴', '表情很驚訝'],
+ ['32', '詐', '2025 代表字（聯合報，不是迷因）', '詐騙、欺騙', '警覺', '雙手擋在胸前，身體往後縮', '表情警覺'],
+ ['33', '淹', '2025 代表字（聯合報，不是迷因）', '淹水、淹沒', '慌張', '站著，雙手高舉', '表情慌張'],
+ ['34', '挺', '2025 代表字（聯合報，不是迷因）', '支持、撐住', '有力', '豎起大拇指比讚', '表情有力地支持'],
+ ['35', '災', '2025 代表字（聯合報，不是迷因）', '災害', '沮喪', '抱著頭蹲下', '表情很沮喪'],
+ ['36', '鏟', '2025 代表字（聯合報，不是迷因）', '用鏟子用力鏟', '專注', '雙手握著鏟子，用力鏟東西', '表情專注'],
+ ['37', '亂', '2025 代表字（聯合報，不是迷因）', '混亂、亂成一團', '慌亂', '頭髮亂翹，手舞足蹈', '表情慌亂'],
+ ['38', '裂', '2025 代表字（聯合報，不是迷因）', '裂開、快撐不住', '快崩潰', '一手扶著臉頰', '表情崩開，像快裂開'],
+ ['39', '稅', '2025 代表字（聯合報，不是迷因）', '稅、要繳的錢', '無奈', '手拿一張帳單，皺著眉頭', '表情無奈'],
+ ['40', '韌', '2025 代表字（聯合報，不是迷因）', '有韌性，撐得住', '堅持', '雙手撐著，身體微彎但站得很穩', '表情堅持'],
 ]
+// the expression is written after 「表情：」 in the prompt, so a leading 表情 is dropped here
+export const ITEMS = ROWS.map(([id, name, source, meaning, mood, action, expression]) => ({ id, name, source, meaning, mood, action, expression: expression.replace(/^表情/, '') }))
+export const DIRECTION_FIELDS = ['meaning', 'mood', 'action', 'expression']
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 12)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return d } }
+
+/** The text added after the fixed opening. The meaning sentence is left out when it is 未確認 (never written as fact). */
+export function directionText(d) {
+  const meaning = d.meaning ? `梗的意思：${d.meaning}。` : ''
+  return `（以下是這張的方向，不要把文字畫進圖裡）${meaning}情緒：${d.mood}。動作：${d.action}。表情：${d.expression}。`
+}
 
 export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
   const root = path.join(dataDir, 'stickers'), pics = path.join(root, 'pics'), setFile = path.join(root, 'set.json')
@@ -65,16 +77,34 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
   fs.mkdirSync(pics, { recursive: true })
   let run = { running: false, mode: '', total: 0, done: 0, current: '', stop: false, error: '' }
 
-  const promptFor = (action) => opening + action + NOSCENE
+  // the direction a sticker is drawn with: the default from ITEMS, unless the user changed it (saved in set.json)
+  const directionOf = (item, over) => {
+    const d = { ...item }
+    if (over) for (const k of DIRECTION_FIELDS) if (k in over) d[k] = over[k] === '' ? null : over[k]
+    return d
+  }
+  const promptOf = (d) => opening + directionText(d) + NOSCENE
   const recipeInfo = () => ({ ...RECIPE, opening, openingHash: sha(opening), noScene: NOSCENE, reference: REFERENCE_NAME, referenceOk: fs.existsSync(refPath) })
 
   function load() {
     const saved = readJSON(setFile, null)
     const byId = saved?.items || {}
-    const items = ITEMS.map(([n, name, source, action]) => {
-      const prompt = promptFor(action)
-      const old = byId[n] || { status: 'todo', seed: null }
-      return { id: n, name, source, action, prompt, status: old.status, seed: old.seed ?? null, madeWith: old.madeWith || '', error: old.error || '', at: old.at || '', stale: !!old.madeWith && old.madeWith !== sha(prompt), ...(old.legacy ? { legacy: true } : {}) }
+    const items = ITEMS.map((base) => {
+      const old = byId[base.id] || { status: 'todo', seed: null }
+      const d = directionOf(base, old.dir)
+      const prompt = promptOf(d)
+      const made = old.madePrompt || ''
+      return {
+        id: base.id, name: base.name, source: base.source,
+        meaning: d.meaning, mood: d.mood, action: d.action, expression: d.expression,
+        meaningOk: !!d.meaning, edited: !!old.dir,
+        prompt, status: old.status, seed: old.seed ?? null, madeWith: old.madeWith || '', madePrompt: made,
+        error: old.error || '', at: old.at || '',
+        // the picture was made with a prompt that is not the current one: make it again to change it
+        stale: !!old.madeWith && old.madeWith !== sha(prompt),
+        // a picture from before the app kept the set: its seed and prompt were not written down
+        legacy: !!old.legacy,
+      }
     })
     // a picture that is missing after a restart is not ready; an unfinished run is not running any more
     for (const it of items) {
@@ -93,7 +123,11 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     return items
   }
   function save(items) {
-    const byId = Object.fromEntries(items.map((it) => [it.id, { status: it.status, seed: it.seed, madeWith: it.madeWith, error: it.error, at: it.at, legacy: it.legacy || false }]))
+    const prev = readJSON(setFile, null)?.items || {}
+    const byId = Object.fromEntries(items.map((it) => [it.id, {
+      status: it.status, seed: it.seed, madeWith: it.madeWith, madePrompt: it.madePrompt, error: it.error, at: it.at,
+      legacy: it.legacy || false, ...(prev[it.id]?.dir ? { dir: prev[it.id].dir } : {}),
+    }]))
     fs.writeFileSync(setFile, JSON.stringify({ recipe: RECIPE, openingHash: sha(opening), items: byId }, null, 2))
   }
   const patch = (id, p) => { const items = load(); const it = items.find((x) => x.id === id); if (!it) return null; Object.assign(it, p); save(items); return it }
@@ -103,8 +137,11 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     if (!it) throw new Error('沒有這一張。')
     if (!fs.existsSync(refPath)) throw new Error('找不到參考照片：' + path.join(...REFERENCE_DIR, REFERENCE_NAME))
     const ref = fs.readFileSync(refPath)
-    const brief = { prompt: it.prompt, size: RECIPE.size, count: 1 }
-    if (mode === 'reproduce' && it.seed !== null) brief.seed = it.seed
+    // 'reproduce' uses the prompt and seed this sticker was made with; with no saved seed a new one is drawn
+    const reproduce = mode === 'reproduce' && it.seed !== null
+    const prompt = reproduce && it.madePrompt ? it.madePrompt : it.prompt
+    const brief = { prompt, size: RECIPE.size, count: 1 }
+    if (reproduce) brief.seed = it.seed
     // one job at a time on this PC: wait while another tool is working
     let r = null
     for (let i = 0; i < 600 && !run.stop; i++) {
@@ -123,15 +160,62 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       const f = toolJobs.inside(j.id, j.files[0])
       fs.copyFileSync(f, path.join(pics, id + '.png'))
       const seed = (j.seeds || [])[0] ?? null
-      return patch(id, { status: 'ready', seed, madeWith: sha(it.prompt), error: '', legacy: false, at: new Date().toISOString() })
+      return patch(id, { status: 'ready', seed, madePrompt: prompt, madeWith: sha(prompt), error: '', legacy: false, at: new Date().toISOString() })
     }
+  }
+
+  /** The recipe as one Markdown file: enough to make the set again by hand or with TRACE. */
+  function markdown(items) {
+    const q = (s) => String(s ?? '').replace(/\|/g, '｜').replace(/\n/g, ' ')
+    const lines = [
+      '# TRACE 貼圖配方（2025 台灣社群迷因 40 張）', '',
+      `配方版本：${RECIPE.version}　尺寸：${RECIPE.size}　步數：${RECIPE.steps}　參考照片：${REFERENCE_NAME}`, '',
+      '## 固定開頭（每張都一樣，保持角色不變）', '', '```', opening, '```', '',
+      '## 固定結尾（每張都一樣）', '', '```', NOSCENE, '```', '',
+      '## 每張的方向與提示詞', '',
+      '「梗的意思」寫「未確認」的，提示詞裡不寫梗的意思，只照情緒、動作、表情畫。', '',
+      '| 編號 | 梗 | 來源 | 梗的意思 | 情緒 | 動作 | 表情 | seed | 狀態 |',
+      '|---|---|---|---|---|---|---|---|---|',
+      ...items.map((it) => `| ${it.id} | ${q(it.name)} | ${q(it.source)} | ${it.meaningOk ? q(it.meaning) : '未確認'} | ${q(it.mood)} | ${q(it.action)} | ${q(it.expression)} | ${it.seed ?? '沒有記錄'} | ${it.status === 'ready' ? (it.legacy ? '舊圖' : '已做') : '還沒做'}${it.stale ? '（方向改過，建議重做）' : ''} |`),
+      '', '## 每張的完整提示詞', '',
+      ...items.flatMap((it) => [`### ${it.id} ${it.name}`, '', '```', it.prompt, '```', '']),
+      '## 怎麼照做', '',
+      '1. 把參考照片放進 我的檔案／4_做好的作品／TRACE角色素材。',
+      '2. 在 TRACE 的「貼圖工作台」按「把還沒做的做完」。每張用上面記錄的 seed（沒有記錄的會用新 seed）。',
+      '3. 想換某一張的梗方向：在那張卡片的「改這張的梗方向」改掉，按「重做這張」。其他張不會跟著變。',
+      '4. 同一批要完全照原樣重現，需要每張的提示詞和 seed 都記著（set.json 裡 madePrompt 與 seed）。舊圖沒有記錄，無法照原樣重現。', '',
+    ]
+    return lines.join('\n')
   }
 
   return {
     recipe: recipeInfo,
     list() { return { recipe: recipeInfo(), items: load(), run: { ...run, stop: undefined } } },
     picPath(file) { const id = String(file || '').replace(/\.png$/i, ''); return /^\d\d$/.test(id) ? path.join(pics, id + '.png') : null },
-    /** make one sticker: mode 'reproduce' uses its saved seed, 'new' draws a new seed */
+    /** save a change to one sticker's direction; '' clears a field, meaning '' means 未確認. reset restores the default. */
+    direction(id, body) {
+      if (!ITEMS.some((x) => x.id === id)) return { ok: false, error: '沒有這一張。' }
+      const file = readJSON(setFile, null) || { recipe: RECIPE, openingHash: sha(opening), items: {} }
+      file.items = file.items || {}
+      const entry = { ...(file.items[id] || { status: 'todo', seed: null }) }
+      if (body?.reset) delete entry.dir
+      else {
+        const over = { ...(entry.dir || {}) }
+        for (const k of DIRECTION_FIELDS) {
+          if (!(k in (body || {}))) continue
+          const v = String(body[k] ?? '').trim().slice(0, 160)
+          if (k !== 'meaning' && !v) return { ok: false, error: '情緒、動作、表情不能空白（梗的意思可以留空，代表未確認）。' }
+          over[k] = v
+        }
+        entry.dir = over
+      }
+      file.items[id] = entry
+      fs.mkdirSync(root, { recursive: true })
+      fs.writeFileSync(setFile, JSON.stringify(file, null, 2))
+      return { ok: true, item: load().find((x) => x.id === id) }
+    },
+    markdown() { return markdown(load()) },
+    /** make one sticker: 'reproduce' uses its saved prompt and seed, 'new' draws a new seed */
     async one(id, mode = 'reproduce') {
       if (run.running) return { ok: false, error: '貼圖正在一張一張做，請等它完成或按停止。' }
       run = { running: true, mode, total: 1, done: 0, current: id, stop: false, error: '' }
@@ -139,7 +223,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       catch (e) { run.error = String(e.message || e); patch(id, { status: 'error', error: run.error }); return { ok: false, error: run.error } }
       finally { run.running = false; run.current = '' }
     },
-    /** make all stickers in order; mode 'reproduce' keeps every saved seed, 'new' draws new ones; only 'todo'/'error' skips ready ones unless all */
+    /** make all stickers in order; 'reproduce' keeps every saved seed, 'new' draws new ones; 'unfinished' skips ready ones */
     async all(mode = 'reproduce', which = 'unfinished') {
       if (run.running) return { ok: false, error: '貼圖正在做，請等它完成。' }
       const ids = load().filter((x) => which === 'all' || x.status !== 'ready').map((x) => x.id)

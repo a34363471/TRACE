@@ -35,6 +35,7 @@
 /* ===== videos and animation: cinema with the house's curtains ===== */
 .cinema{position:relative;padding:20px 12% 40px;border-radius:22px;background:#1b2036;overflow:hidden}
 .bigscreen{position:relative;z-index:1;border-radius:6px;background:#000;box-shadow:0 0 0 4px #4a5478,0 0 44px rgba(190,215,255,.35)}
+.bigscreen img{display:block;width:100%;max-height:46vh;object-fit:contain;border-radius:6px;background:#fff}
 .bigscreen video{display:block;width:100%;aspect-ratio:16/9;max-height:46vh;border-radius:6px}
 .drape{position:absolute;top:0;bottom:0;width:11%;background:url(/art/curtain_cloth.png) left top/auto 100% repeat-x;box-shadow:inset 0 0 24px rgba(20,30,60,.4);filter:brightness(.82)}
 .drape.l{left:0;border-radius:0 0 45% 0}.drape.r{right:0;border-radius:0 0 0 45%}
