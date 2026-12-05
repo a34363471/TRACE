@@ -963,6 +963,17 @@ route('POST', '/api/tools/file', async (req) => { // a picture to change, or a r
   return { ok: true, name: file }
 })
 route('POST', '/api/tools/stop', async () => ({ ok: toolJobs.stop() }))
+// 「全部下載」: every picture of one picture job, packed into one zip file (only files kept inside the job's own folder).
+// Served under /tools/ (a plain link cannot send the x-trace header that /api/ needs).
+async function toolZip(id) {
+  const m = toolJobs.list().find((x) => x.id === id)
+  if (!m || m.kind !== 'image' || m.status !== 'ready') return null
+  const names = (m.files?.length ? m.files : [m.file]).filter(Boolean)
+  const zip = new JSZip(), added = []
+  for (const n of names) { const f = toolJobs.inside(id, n); if (f && fs.existsSync(f)) { zip.file(n, fs.readFileSync(f)); added.push(n) } }
+  if (!added.length) return null
+  return zip.generateAsync({ type: 'nodebuffer' })
+}
 route('POST', '/api/tools/:kind', async (req, p) => {
   const b = await json(req), kind = p.kind
   const brief = kind === 'music' ? { prompt: String(b.prompt || '').trim().slice(0, 400), seconds: Math.min(180, Math.max(10, Number(b.seconds) || 30)) }
@@ -1251,6 +1262,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/tools/')) { // results of 小工具 (music, pictures, voice, text); ?download saves it
       const [id, file] = url.pathname.split('/').slice(2).map((x) => decodeURIComponent(x))
+      if (file === 'zip' && req.method === 'GET') { // 全部下載 of one picture job
+        const buf = await toolZip(id)
+        if (!buf) return send(res, 404, 'not found', 'text/plain')
+        res.writeHead(200, { 'Content-Type': 'application/zip', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`TRACE-${id}.zip`)}` })
+        return res.end(buf)
+      }
       const f = id && file ? toolJobs.inside(id, file) : null
       if (!f || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'not found', 'text/plain')
       const ext = path.extname(f).toLowerCase()

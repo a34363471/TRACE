@@ -68,11 +68,11 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
           <div className="row wrap"><b>{j.brief.prompt || j.brief.text || j.brief.file || '結果'}</b><small className="hint">{j.at.slice(5, 16).replace('T', ' ')}{j.seconds ? `・花了 ${j.seconds} 秒` : ''}</small></div>
           {j.status === 'running' && <div className="row"><span className="busy"><span className="dots"><i /><i /><i /></span>{j.progress || '做中…'}</span><button className="link danger" onClick={stop}>停止</button></div>}
           {j.status === 'error' && <p className="err">{j.error}</p>}
-          {j.status === 'ready' && (kind === 'image' ? <div className="row wrap">{(j.files?.length ? j.files : [j.file]).map((f) => f && <a key={f} href={url(j, false, f)} target="_blank" rel="noreferrer"><img className="toolimg" src={url(j, false, f)} alt="生成的圖片" /></a>)}</div>
+          {(j.status === 'ready' || (kind === 'image' && (j.files?.length ?? 0) > 0)) && (kind === 'image' ? <div className="row wrap">{(j.files?.length ? j.files : [j.file]).map((f) => f && <a key={f} href={url(j, false, f)} target="_blank" rel="noreferrer"><img className="toolimg" src={url(j, false, f)} alt="生成的圖片" /></a>)}</div>
             : kind === 'transcribe' ? <TextResult j={j} copy={copy} /> : <audio controls src={url(j)} />)}
           {j.status === 'running' && kind === 'image' && (j.files?.length ?? 0) > 0 && <small className="hint">已經畫好 {j.files!.length} 張</small>}
           {j.status === 'ready' && kind === 'speak' && j.heard && <small className="hint">語音辨識聽到：「{j.heard}」{j.match != null ? `（和原句吻合 ${Math.round(j.match * 100)}%）` : ''}</small>}
-          <div className="row">{j.status === 'ready' && <a className="btn small ghost" href={url(j, true)}>下載{(j.files?.length ?? 0) > 1 ? '第一張' : ''}</a>}{j.status === 'ready' && kind === 'image' && j.file && <Reveal kind="tool" id={j.id} say={say} />}{j.status !== 'running' && <button className="link danger" onClick={() => del(j)}>丟到回收筒</button>}</div>
+          <div className="row">{j.status === 'ready' && <a className="btn small ghost" href={url(j, true)}>下載{(j.files?.length ?? 0) > 1 ? '第一張' : ''}</a>}{j.status === 'ready' && (j.files?.length ?? 0) > 1 && <a className="btn small ghost" href={`/tools/${encodeURIComponent(j.id)}/zip`}>全部下載（zip，{j.files!.length} 張）</a>}{j.status === 'ready' && kind === 'image' && j.file && <Reveal kind="tool" id={j.id} say={say} />}{j.status !== 'running' && <button className="link danger" onClick={() => del(j)}>丟到回收筒</button>}</div>
         </div>
       ))}
     </div>
@@ -92,6 +92,10 @@ export function Tools({ say }: { say: (t: string) => void }) {
   const [music, setMusic] = useState({ prompt: MUSIC[0][1], seconds: 30 })
   const [freeMusic, setFreeMusic] = useState(false) // 「換你試試」: an empty box for the user's own idea
   const [img, setImg] = useState({ prompt: '', size: 'square', count: 1 })
+  // 常用提示詞: kept in this browser (localStorage), so they come back next time the app opens
+  const [favs, setFavs] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem('trace:favPrompts') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [] } catch { return [] } })
+  const saveFavs = (next: string[]) => { setFavs(next); try { localStorage.setItem('trace:favPrompts', JSON.stringify(next)) } catch { /* private window: keep it for this visit only */ } }
+  const addFav = () => { const p = img.prompt.trim(); if (!p) return; if (favs.includes(p)) return say('這句已經在常用裡了'); saveFavs([p, ...favs].slice(0, 30)); say('存進常用了～') }
   const [imgUp, setImgUp] = useState(newUpload), [imgFiles, setImgFiles] = useState<string[]>([])
   const [txtUp, setTxtUp] = useState(newUpload), [txtFiles, setTxtFiles] = useState<string[]>([])
   const [line, setLine] = useState('今天的報告由我來介紹，請大家多多指教。')
@@ -156,6 +160,10 @@ export function Tools({ say }: { say: (t: string) => void }) {
             <Files accept="image/*" max={3} files={imgFiles} setFiles={setImgFiles} upload={imgUp} label="把圖片拖進來，或點這裡選" /></div>
           <div className="chips">{(imgFiles.length ? EDITS : DRAW).map(([l, t]) => <button key={l} type="button" className={'chip pickable' + (img.prompt === t ? ' on' : '')} onClick={() => setImg({ ...img, prompt: t })}>{l}</button>)}</div>
           <label className="field">{imgFiles.length ? '要怎麼改' : '要畫什麼'}（點上面的例子，或自己寫一句）<textarea rows={3} value={img.prompt} onChange={(e) => setImg({ ...img, prompt: e.target.value })} placeholder={imgFiles.length ? "例如：讓她圍一條紅色圍巾，畫風不要變" : "例如：夜晚的夜市，霓虹燈招牌，人潮，日系插畫"} /></label>
+          <div className="row wrap"><span className="hint">常用：</span>{favs.map((p) => <span key={p} className="chip pickable">
+            <button type="button" className="link" onClick={() => setImg({ ...img, prompt: p })}>{p.length > 24 ? p.slice(0, 24) + '…' : p}</button>
+            <button type="button" className="link danger" aria-label="移除這句" onClick={() => saveFavs(favs.filter((x) => x !== p))}>×</button></span>)}
+            <button type="button" className="btn small ghost" disabled={!img.prompt.trim()} onClick={addFav}>把這句存成常用</button></div>
           <div className="row"><label className="field">尺寸<select value={img.size} onChange={(e) => setImg({ ...img, size: e.target.value })}><option value="square">方形 1:1</option><option value="wide">橫的 16:9</option><option value="tall">直的 9:16</option></select></label>
             <label className="field">一次畫幾張<select value={img.count} onChange={(e) => setImg({ ...img, count: Number(e.target.value) })}>{[1, 2, 3, 4].map((c) => <option key={c} value={c}>{c} 張</option>)}</select></label>
             <button className="btn" disabled={running || !can('image')?.ok || !img.prompt.trim()} onClick={() => start('image', { ...img, upload: imgFiles.length ? imgUp : null }, () => { setImgFiles([]); setImgUp(newUpload()) })}>開始畫</button></div>
