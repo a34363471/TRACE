@@ -6,11 +6,29 @@ import { api } from './api'
 
 type Shot = { id: string; seconds: number; camera: string; event: string; feeling: string }
 type Film = { status: 'running' | 'ready' | 'error'; step?: string; file?: string; error?: string; minutes?: number; note?: string; at?: string }
-type Board = { id: string; idea: string; seconds: number; at: string; title: string; logline: string; world: string; motif: string; shots: Shot[]; prompt: string; film?: Film }
+export type Board = { id: string; idea: string; seconds: number | null; at: string; title: string; logline: string; world: string; motif: string; shots: Shot[]; prompt: string; film?: Film; manual?: boolean }
 export type AnimInfo = { engine: boolean; drawing: string | null; example: string | null; boards: Board[] }
 
 export const archiveSrc = (rel: string) => `/archive/${rel.split('/').map(encodeURIComponent).join('/')}`
 export const writeStoryboard = (idea: string, seconds: number, provider?: string) => api('/animation/storyboard', { body: { idea, seconds, provider } })
+
+/** Everything needed to make the same film again, as one Markdown file: the original idea, the storyboard and the production prompt. */
+export function recipeMarkdown(b: Board): string {
+  const shots = b.shots.map((s) => `| ${s.id} | ${s.seconds} | ${s.camera} | ${String(s.event).replace(/\|/g, '｜')} | ${s.feeling} |`)
+  return [
+    `# ${b.title}：製作提示詞`, '',
+    `做出時間：${b.at.slice(0, 16).replace('T', ' ')}　長度：${b.seconds ? `${b.seconds} 秒` : '未記錄'}　鏡頭數：${b.shots.length || '未記錄'}`, '',
+    '## 原來的點子', '', b.idea || '（這份分鏡沒有記下原本的點子）', '',
+    '## 故事', '', b.logline, '', `場景：${b.world}`, `重複元素：${b.motif}`, '',
+    '## 鏡頭', '', '| 鏡頭 | 秒數 | 鏡頭運動 | 內容 | 感覺 |', '|---|---|---|---|---|', ...shots, '',
+    '## 製作指令（貼給 Claude Code，照它做）', '', '```', b.prompt, '```', '',
+  ].join('\n')
+}
+export function downloadText(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }))
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click()
+  URL.revokeObjectURL(url)
+}
 
 export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: number }) {
   const [data, setData] = useState<AnimInfo | null>(null)
@@ -30,7 +48,7 @@ export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: numb
   const rewrite = async (b: Board) => {
     if (!b.idea) return setErr('這份分鏡沒有記下原本的點子，沒辦法照原來的點子重寫。')
     if (!confirm(`要照「${b.title}」的點子（${b.seconds} 秒）重新寫一次劇本和分鏡嗎？\n\n・會用掉 1 次 AI 額度（用量記在帳本）。\n・新的是另一份，這份會保留。`)) return
-    const r = await writeStoryboard(b.idea, b.seconds)
+    const r = await writeStoryboard(b.idea, b.seconds ?? 45)
     if (!r.ok) return setErr(r.error)
     setErr(null); say('新的劇本和分鏡寫好了，放在下面～'); load()
   }
@@ -42,7 +60,7 @@ export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: numb
       {err && <p className="err">{err}</p>}
       {data.boards.map((b) => (
         <section key={b.id} className="gcard">
-          <div className="row wrap"><b>{b.title}</b><small className="hint">{b.seconds} 秒・{b.shots.length} 個鏡頭・{b.at.slice(5, 16).replace('T', ' ')}</small></div>
+          <div className="row wrap"><b>{b.title}</b><small className="hint">{b.manual ? '你貼上來的提示詞（沒有分鏡表）' : `${b.seconds} 秒・${b.shots.length} 個鏡頭`}・{b.at.slice(5, 16).replace('T', ' ')}</small></div>
           <p>{b.logline}</p>
           <p className="hint">場景：{b.world}　重複元素：{b.motif}</p>
           <ol className="shots">{b.shots.map((s) => <li key={s.id}><b>鏡頭 {s.id}</b><small>{s.seconds} 秒・{s.camera}・{s.feeling}</small><span>{s.event}</span></li>)}</ol>
@@ -51,10 +69,10 @@ export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: numb
           {b.film?.status === 'ready' && b.film.file && <>
             <p className="hint">花了 {b.film.minutes} 分鐘。也放在「我的檔案／4_做好的作品」，成果展示看得到。{b.film.note}</p>
           </>}
-          {data.engine
+          {b.manual ? null : data.engine
             ? b.film?.status !== 'running' && <div className="row"><button className="btn" onClick={() => draw(b)} disabled={!!data.drawing}>{b.film?.status === 'ready' ? '再畫一次' : '畫成動畫'}</button><span className="hint">{data.drawing ? '另一支動畫還在畫，畫完才能畫下一支' : '這一步固定用 Claude（Codex 還不支援）：照分鏡一個鏡頭一個鏡頭畫，約 30～90 分鐘'}</span></div>
             : <p className="hint">這台電腦沒有動畫引擎 ClaudeAnimationBase，TRACE 不能自己畫。可以複製製作指令，貼給 Claude Code（它會先問你要不要裝引擎）。</p>}
-          <div className="row"><button className="btn small ghost" onClick={() => rewrite(b)}>照原來的點子重寫劇本和分鏡</button>{!data.engine && <button className="btn small ghost" onClick={() => copy(b)}>複製給 Claude Code 的製作指令</button>}<button className="link danger" onClick={() => remove(b)}>丟到回收筒</button></div>
+          <div className="row wrap"><button className="btn small ghost" onClick={() => downloadText(`${b.title}_製作提示詞.md`, recipeMarkdown(b))}>下載製作提示詞</button><button className="btn small ghost" onClick={() => copy(b)}>複製製作指令</button>{!b.manual && <button className="btn small ghost" onClick={() => rewrite(b)}>照原來的點子重寫劇本和分鏡</button>}<button className="link danger" onClick={() => remove(b)}>丟到回收筒</button></div>
         </section>
       ))}
     </div>

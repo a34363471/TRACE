@@ -38,7 +38,6 @@ const MADE_AS: Partial<Record<Cut, string>> = { news: '直式資訊解說', host
 
 // the chat's 「我想做動畫片」 opens 做影片 with this cut picked
 const goCut = (): Cut => { try { return sessionStorage.getItem('trace-go-cut') === 'anim' ? 'anim' : 'stage' } catch { return 'stage' } }
-const ANIM_SECONDS = [30, 45, 60, 75]
 
 export function Composer({ provider, voice, styles, videos, onStart, onScriptStart, onLearn, onStoryboard }: {
   provider: string; voice: Voice; styles: Style[]; videos: { id: string; style: string }[]; onStart: (r: any) => void; onScriptStart: () => void; onLearn: () => void; onStoryboard: () => void
@@ -160,8 +159,8 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
           : <p className="hint demo-none">這個剪法在這台電腦還沒有做過影片，做第一支之後預覽會出現在這裡。</p>}
         <details><summary className="hint">更多設定（不改也可以）</summary>
           <div className="grid2">
-            {anim && <label className="field">大約多長<select value={animSeconds} onChange={(e) => setAnimSeconds(Number(e.target.value))}>{ANIM_SECONDS.map((n) => <option key={n} value={n}>{n} 秒</option>)}</select></label>}
-            {!anim && (way === 'topic' || (cut === 'talk' && o.aiPick)) && <label className="field">大約多長<select value={o.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })}>{[30, 60, 90, 120].map((n) => <option key={n} value={n}>{n} 秒</option>)}</select></label>}
+            {anim && <label className="field">大約多長（秒，10～300，想要多長自己打）<input type="number" min={10} max={300} step={5} value={animSeconds} onChange={(e) => setAnimSeconds(Number(e.target.value))} /></label>}
+            {!anim && (way === 'topic' || (cut === 'talk' && o.aiPick)) && <label className="field">大約多長（秒，10～300，想要多長自己打）<input type="number" min={10} max={300} step={5} value={o.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} /></label>}
             {!anim && way !== 'topic' && <label className="field">畫面方向<select value={o.shape} onChange={(e) => set({ shape: e.target.value })}><option value="auto">自動</option><option value="h">橫式 16:9</option><option value="v">直式 9:16</option></select></label>}
             {way === 'edit' && <label className="field">音樂<select value={music} onChange={(e) => set({ music: e.target.value })}>
               {ms?.ai && <option value="ai">AI 配樂（在這台電腦作曲）</option>}<option value="synth">合成節奏</option><option value="own">用我的音樂</option><option value="none">不加音樂</option></select></label>}

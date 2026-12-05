@@ -13,7 +13,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 
 function filesIn(dir, rel = [], depth = 0) {
   let entries = []; try { entries = fs.readdirSync(path.join(dir, ...rel), { withFileTypes: true }) } catch { return [] }
   return entries.flatMap((e) => {
-    if (e.name.startsWith('.') || e.name.startsWith('~$')) return []
+    if (e.name.startsWith('.') || e.name.startsWith('~$') || e.name === '製作提示詞.md') return [] // a film's recipe is downloaded from its film, not listed as a file
     if (e.isDirectory()) return depth < 2 && !SKIP_DIRS.has(e.name) ? filesIn(dir, [...rel, e.name], depth + 1) : []
     const kind = LISTED[path.extname(e.name).toLowerCase()]
     if (!kind) return []

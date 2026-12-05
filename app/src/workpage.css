@@ -1,0 +1,34 @@
+/* 作品頁: the look of the storyboard preview (navy cards, a number or frame per step, technique tags). Every rule is under .wp. */
+.wp{--wp-bg:#0d1220;--wp-card:#161d30;--wp-line:#2a3452;--wp-tx:#e8ecf6;--wp-mut:#9aa6c4;--wp-acc:#7cc7ff;--wp-key:#ffd36b;
+  background:var(--wp-bg);color:var(--wp-tx);border-radius:16px;padding:22px 22px 26px;margin:14px 0;text-align:left;line-height:1.6;font-size:15px}
+.wp h3{font-size:24px;margin:0 0 6px;color:var(--wp-tx)}
+.wp h4{font-size:18px;margin:28px 0 12px;border-left:5px solid var(--wp-acc);padding-left:10px;color:var(--wp-tx)}
+.wp h4 small{color:var(--wp-mut);font-size:13px;margin-left:8px;font-weight:400}
+.wp-chips{display:flex;flex-wrap:wrap;gap:6px}
+.wp-chips span{background:#243056;color:#dfe8ff;border-radius:999px;padding:2px 11px;font-size:13px;font-weight:700}
+.wp-media video{width:100%;max-height:520px;border-radius:12px;background:#000;display:block;margin-top:14px}
+.wp-note{color:var(--wp-key);font-size:14px;margin:12px 0 0}
+.wp-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.wp-step{display:flex;gap:12px;background:var(--wp-card);border:1px solid var(--wp-line);border-radius:14px;padding:14px}
+.wp-num{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--wp-acc);color:#0d1220;font-weight:800;font-size:15px}
+.wp-body{min-width:0;flex:1}
+.wp-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.wp-top b{font-size:16px}
+.wp-top small{color:var(--wp-mut);font-size:13px}
+.wp-tags{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.wp-tags span{background:#243056;color:#dfe8ff;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700}
+.wp-step p{margin:4px 0 0;color:#c9d2ea;font-size:14.5px;overflow-wrap:anywhere}
+.wp-step p.wp-sub{color:var(--wp-mut);font-size:13.5px}
+.wp-stills{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.wp-stills img{width:100%;border-radius:10px;border:1px solid var(--wp-line);display:block;background:#000}
+.wp-prompt{background:var(--wp-card);border:1px solid var(--wp-line);border-radius:14px;padding:14px;margin-bottom:12px}
+.wp-prompt b{display:block;color:var(--wp-key);font-size:15px}
+.wp-prompt small{display:block;color:var(--wp-mut);font-size:13px;margin:2px 0 8px}
+.wp-prompt pre{white-space:pre-wrap;word-break:break-word;margin:0;background:#0a0f1c;border-radius:10px;padding:12px 14px;font-family:inherit;font-size:14px;line-height:1.7;color:#e3e9f7;user-select:text;max-height:520px;overflow:auto}
+.wp-facts{display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;margin:0;background:var(--wp-card);border:1px solid var(--wp-line);border-radius:14px;padding:14px 16px}
+.wp-facts dt{color:var(--wp-mut);font-size:14px}
+.wp-facts dd{margin:0;color:var(--wp-tx);font-size:14.5px;overflow-wrap:anywhere;white-space:pre-wrap}
+.wp-actions{margin-top:10px}
+.wp-media img{display:block;max-width:100%;max-height:560px;margin:14px auto 0;border-radius:12px;border:1px solid var(--wp-line);background:#000}
+.wp-media audio{width:100%;margin-top:14px;display:block}
+.wp-thumb{flex:none;width:96px;height:auto;border-radius:10px;border:1px solid var(--wp-line);background:#000;object-fit:contain;align-self:flex-start}

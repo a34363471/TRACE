@@ -73,6 +73,21 @@ function copyEngine(to) {
 }
 
 /** One film at a time. Status lives in the board's JSON so the page can show it after a restart. */
+export const FILM_RECIPE = '製作提示詞.md' // saved next to each finished film; archive.mjs leaves it out of the lists
+
+/** The same Markdown the app downloads from a storyboard (anim.tsx recipeMarkdown): idea, story, shots and the production prompt. */
+export function filmRecipeMarkdown(b) {
+  const shots = b.shots.map((s) => `| ${s.id} | ${s.seconds} | ${s.camera} | ${String(s.event).replace(/\|/g, '｜')} | ${s.feeling} |`)
+  return [
+    `# ${b.title}：製作提示詞`, '',
+    `做出時間：${String(b.at || '').slice(0, 16).replace('T', ' ')}　長度：${b.seconds} 秒　鏡頭數：${b.shots.length}`, '',
+    '## 原來的點子', '', b.idea || '（這份分鏡沒有記下原本的點子）', '',
+    '## 故事', '', b.logline, '', `場景：${b.world}`, `重複元素：${b.motif}`, '',
+    '## 鏡頭', '', '| 鏡頭 | 秒數 | 鏡頭運動 | 內容 | 感覺 |', '|---|---|---|---|---|', ...shots, '',
+    '## 製作指令（貼給 Claude Code，照它做）', '', '```', b.prompt, '```', '',
+  ].join('\n')
+}
+
 export function makeFilmJobs({ animDir, outDir }) {
   let active = null, child = null
   const file = (id) => path.join(animDir, id + '.json')
@@ -81,14 +96,18 @@ export function makeFilmJobs({ animDir, outDir }) {
   async function run(id) {
     const b = read(id), work = path.join(animDir, id), t0 = Date.now()
     active = id
+    // the finished film's folder, with its 製作提示詞.md written before the drawing starts, so the prompt stays even if the storyboard record is lost later
+    let dest = null
     try {
+      dest = path.join(outDir, `動畫_${b.title}`.replace(/[\\/:*?"<>|]/g, ''))
+      fs.mkdirSync(dest, { recursive: true })
+      fs.writeFileSync(path.join(dest, FILM_RECIPE), filmRecipeMarkdown(b))
       copyEngine(work)
       save(id, { film: { status: 'running', step: 'Claude 正在一個鏡頭一個鏡頭畫（大約 30～90 分鐘，可以先做別的事）', at: new Date().toISOString() } })
       const r = await runAgent({ task: `動畫：畫「${b.title}」`, prompt: FILM_PROMPT(b), cwd: work, allowBash: ['node render.mjs:*'], onSpawn: (c) => (child = c) })
       const video = path.join(work, 'out', 'video.mp4')
       if (!fs.existsSync(video)) throw new Error(r.ok ? 'Claude 結束了，但沒有產生 out/video.mp4。它的說明：' + String(r.text || '').slice(0, 300) : r.error)
-      const dest = path.join(outDir, `動畫_${b.title}`.replace(/[\\/:*?"<>|]/g, '')); fs.mkdirSync(dest, { recursive: true })
-      const final = path.join(dest, `${b.title.replace(/[\\/:*?"<>|]/g, '')}.mp4`)
+      const final = path.join(dest,`${b.title.replace(/[\\/:*?"<>|]/g, '')}.mp4`)
       fs.copyFileSync(video, final)
       save(id, { film: { status: 'ready', file: path.relative(outDir, final).split(path.sep).join('/'), minutes: Math.round((Date.now() - t0) / 60000), note: String(r.text || '').slice(0, 400), callId: r.callId } })
     } catch (e) {

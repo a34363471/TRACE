@@ -49,11 +49,12 @@ export function VideoCard({ v, onDelete, onLearn, learned }: { v: Video; onDelet
 
 function StyleView({ s, onChange, say, provider, onStart }: { s: StyleCard; onChange: () => void; say: (t: string) => void; provider: string; onStart: (r: any) => void }) {
   const [topic, setTopic] = useState('')
+  const [secs, setSecs] = useState(30)
   const [busy, setBusy] = useState(false)
   const make = async () => {
     if (!confirm(`要用這個剪法做一支「${topic.trim()}」嗎？\n主題會交給 ${provider === 'codex' ? 'Codex（OpenAI）' : 'Claude（Anthropic）'} 寫逐句稿（呼叫 1 次），畫面和聲音在這台電腦做。`)) return
     setBusy(true)
-    const r = await api('/videos/make', { body: { topic: topic.trim(), style: s.kind, seconds: 30, audience: '', facts: '', provider } })
+    const r = await api('/videos/make', { body: { topic: topic.trim(), style: s.kind, seconds: secs, audience: '', facts: '', provider } })
     setBusy(false)
     if (!r.ok) return say(r.error)
     setTopic(''); onStart(r)
@@ -80,7 +81,7 @@ function StyleView({ s, onChange, say, provider, onStart }: { s: StyleCard; onCh
       {s.status === 'error' && <div className="row"><p className="err">{s.error}</p><button className="btn small" onClick={retry}>重試</button></div>}
       {s.status === 'ready' && s.kind && <>
         {s.demoVideo && <video controls preload="metadata" style={{ maxWidth: "100%", maxHeight: 360 }} poster={`/videos/${encodeURIComponent(s.demoVideo)}/poster.jpg`} src={`/videos/${encodeURIComponent(s.demoVideo)}/video.mp4`} />}
-        <div className="row"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="打一句主題，例如：社團招新" style={{ flex: 1 }} /><button className="btn small" onClick={make} disabled={busy || !topic.trim()}>{busy ? '開始中…' : '用這個剪法做一支'}</button></div>
+        <div className="row"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="打一句主題，例如：社團招新" style={{ flex: 1 }} /><label className="field" style={{ minWidth: 0 }}>大約多長（秒）<input type="number" min={10} max={300} step={5} value={secs} onChange={(e) => setSecs(Number(e.target.value))} style={{ width: 90 }} /></label><button className="btn small" onClick={make} disabled={busy || !topic.trim()}>{busy ? '開始中…' : '用這個剪法做一支'}</button></div>
       </>}
       {/* a cut learned from a dropped-in video has only this PC's numbers until the user asks the AI to turn them into rules */}
       {s.status === 'ready' && f && !s.ai && s.aiState !== 'running' && <div className="row wrap">

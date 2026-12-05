@@ -183,7 +183,9 @@ export function makeToolJobs({ toolsDir, voiceProfile, pronFile = '', ttsDir = (
     ready,
     list() {
       return fs.readdirSync(toolsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => ({ id: e.name, ...readJSON(metaFile(e.name), {}) }))
-        .filter((x) => x.kind).sort((a, b) => String(b.at).localeCompare(String(a.at)))
+        .filter((x) => x.kind).map((x) => ({ ...x, // a finished result whose file was deleted outside TRACE: only then may it be made again
+          missing: x.status === 'ready' && !!x.file && !fs.existsSync(path.join(toolsDir, x.id, x.file)) }))
+        .sort((a, b) => String(b.at).localeCompare(String(a.at)))
     },
     /** brief: music { prompt, seconds } / image { prompt, size } / speak { text } / transcribe {}; files: [{ name, buf }] for image and transcribe */
     start(kind, brief, files = []) {

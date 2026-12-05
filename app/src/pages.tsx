@@ -6,8 +6,9 @@ import { DeckViewer, Decks, Slide, type DeckSet } from './decks'
 import { OutlineEditor, guessSkeleton, outlineReady, type Outline } from './story'
 import { Tabs, useTab } from './tabs'
 import { PackShelf } from './packs'
-import { Cinema, FilmGallery, films, Redo, Reveal, ToolGallery, Trash, type ToolWork } from './gallery'
-import { AnimBoards } from './anim'
+import { Cinema, FilmGallery, films, Reveal, ToolGallery, Trash, type ToolWork } from './gallery'
+import { VideoWork } from './workpage'
+import { AnimBoards, downloadText } from './anim'
 import { SkillBook } from './skillbook'
 import { Guide } from './guide'
 import { Videos, type Video } from './videos'
@@ -302,7 +303,9 @@ function Outputs({ ctx }: { ctx: Ctx }) {
       {tab === 'decks' && n(slidesArc) > 0 && <ArchiveList data={slidesArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'videos' && (!videos ? <p className="hint">讀取中…</p> : !videos.length ? <Empty icon="video">還沒有影片。<button className="link" onClick={() => ctx.open('videos')}>去做影片 →</button></Empty> : <Cinema list={videos.map((v) => ({ key: v.id, title: v.title, src: `/videos/${encodeURIComponent(v.id)}/video.mp4`, poster: v.poster ? `/videos/${encodeURIComponent(v.id)}/poster.jpg` : undefined,
         info: `${v.duration ? `${Math.round(v.duration)} 秒` : ''}${v.source === 'generated' ? '・TRACE 產生' : '・放進來的影片'}`, note: v.note,
-        actions: <><a className="btn small ghost" href={`/videos/${encodeURIComponent(v.id)}/video.mp4?download`}>下載 MP4</a><Reveal kind="video" id={v.id} say={ctx.say} />{v.redo && <Redo text="照原來的設定再做一次" path={`/videos/${encodeURIComponent(v.id)}/redo`} sure={`要照「${v.title}」當時的設定再做一支嗎？\n\n・會再用 AI 寫一次逐句稿（會用掉 AI 額度，用量記在帳本）。\n・做好的是新的一支，這支會保留。`} say={ctx.say} done={loadVideos} />}<Trash name={v.title} path={`/videos/${encodeURIComponent(v.id)}`} done={loadVideos} /></> }))} />)}
+        // the settings it was made with are read here, in the app; nothing is made again unless the file is gone
+        see: { label: '打開作品頁（設計與提示詞）', body: <VideoWork id={v.id} src={`/videos/${encodeURIComponent(v.id)}/video.mp4`} fallbackTitle={v.title} /> },
+        actions: <><a className="btn small ghost" href={`/videos/${encodeURIComponent(v.id)}/video.mp4?download`}>下載 MP4</a>{v.redo && <button className="btn small ghost" onClick={() => api<{ ok: boolean; markdown?: string; error?: string }>(`/videos/${encodeURIComponent(v.id)}/recipe`).then((r) => r.ok && r.markdown ? downloadText(`${v.title}_製作設定.md`, r.markdown) : setErr(r.error || '沒有下載到。'))}>下載製作設定</button>}<Reveal kind="video" id={v.id} say={ctx.say} /><Trash name={v.title} path={`/videos/${encodeURIComponent(v.id)}`} done={loadVideos} /></> }))} />)}
       {tab === 'videos' && n(vidArc) > 0 && <ArchiveList data={vidArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'films' && <FilmGallery data={archive} reload={() => api<Archive>('/archive').then(setArchive)} empty="還沒有動畫片。到「做影片」選「動畫片」，先寫分鏡再畫。" />}
       {/* the storyboards behind the films: 先寫劇本/分鏡 again, 畫成動畫 again, copy the production prompt */}

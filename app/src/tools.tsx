@@ -178,7 +178,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
           <label className="field">{freeMusic ? '換你試試：寫下你想要的音樂（樂器、心情、速度、用在哪裡都可以寫）' : '曲風描述（英文效果最穩，也可以自己改）'}
             <textarea id="music-free" rows={3} value={music.prompt} onChange={(e) => setMusic({ ...music, prompt: e.target.value })}
               placeholder={'例如：下雨天的咖啡廳，慢慢的爵士鋼琴和輕刷的鼓\n或：epic orchestral trailer, big drums, rising strings'} /></label>
-          <div className="row"><label className="field">長度<select value={music.seconds} onChange={(e) => setMusic({ ...music, seconds: Number(e.target.value) })}>{[15, 30, 60, 90, 120].map((n) => <option key={n} value={n}>{n} 秒</option>)}</select></label>
+          <div className="row"><label className="field">長度（秒，5～240，想要多長自己打）<input type="number" min={5} max={240} step={1} value={music.seconds} onChange={(e) => setMusic({ ...music, seconds: Number(e.target.value) })} /></label>
             <button className="btn" disabled={running || !can('music')?.ok || !music.prompt.trim()} onClick={() => start('music', music)}>做配樂</button></div>
           <p className="hint">純音樂、沒有歌詞。30 秒大約要 1 分鐘（第一次要載入模型）。做出來的可以下載，拿去影片或簡報用。</p>
         </div>

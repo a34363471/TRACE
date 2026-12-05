@@ -961,6 +961,7 @@ route('POST', '/api/stickers/all', async (req) => { const b = await json(req); r
 route('POST', '/api/stickers/stop', async () => ({ ok: stickers.stop() }))
 route('POST', '/api/stickers/item', async (req) => { const b = await json(req); return stickers.direction(String(b.id || ''), b) })
 route('GET', '/api/stickers/export', async () => ({ ok: true, markdown: stickers.markdown() }))
+route('POST', '/api/stickers/pack', async (req) => { const b = await json(req); return stickers.exportPack(Array.isArray(b.ids) ? b.ids.map(String) : []) })
 setTimeout(() => toolJobs.recover(), 0)
 const TOOL_UPLOADS = path.join(DATA_DIR, 'tool-uploads')
 route('GET', '/api/tools', async () => ({ ready: toolJobs.ready(), running: toolJobs.active, jobs: toolJobs.list() }))
@@ -987,7 +988,7 @@ async function toolZip(id) {
 }
 route('POST', '/api/tools/:kind', async (req, p) => {
   const b = await json(req), kind = p.kind
-  const brief = kind === 'music' ? { prompt: String(b.prompt || '').trim().slice(0, 400), seconds: Math.min(180, Math.max(10, Number(b.seconds) || 30)) }
+  const brief = kind === 'music' ? { prompt: String(b.prompt || '').trim().slice(0, 400), seconds: Math.min(240, Math.max(5, Math.round(Number(b.seconds)) || 30)) }
     : kind === 'image' ? { prompt: String(b.prompt || '').trim().slice(0, 600), size: ['square', 'wide', 'tall'].includes(b.size) ? b.size : 'square', count: Math.max(1, Math.floor(Number(b.count)) || 1), ...(Number.isFinite(Number(b.seed)) && b.seed !== null && b.seed !== '' ? { seed: Math.floor(Number(b.seed)) } : {}) }
     : kind === 'speak' ? { text: String(b.text || '').trim().slice(0, 200), voiceId: voices.read(b.voiceId)?.id || voiceProfile()?.id, voiceName: (voiceProfile(voices.read(b.voiceId)?.id))?.name } : {}
   if ((kind === 'music' || kind === 'image') && !brief.prompt) return { ok: false, error: '請先寫一句描述。' }
@@ -1015,7 +1016,8 @@ route('GET', '/api/animation', async () => ({
   boards: fs.readdirSync(ANIM_DIR).filter((f) => f.endsWith('.json')).map((f) => readJ(path.join(ANIM_DIR, f), null)).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at))),
 }))
 route('POST', '/api/animation/storyboard', async (req) => {
-  const b = await json(req), idea = String(b.idea || '').trim().slice(0, 600), seconds = [30, 45, 60, 75].includes(Number(b.seconds)) ? Number(b.seconds) : 45
+  // any length the user types (10 s to 5 min); the default is 45 s when nothing sensible is typed
+  const b = await json(req), idea = String(b.idea || '').trim().slice(0, 600), seconds = Math.min(300, Math.max(10, Math.round(Number(b.seconds)) || 45))
   if (idea.length < 4) return { ok: false, error: '請寫一句故事點子。' }
   const r = await runAI({ task: '動畫：寫劇本和分鏡', prompt: ANIM_STORYBOARD({ idea, seconds }), provider: b.provider, step: 'anim_storyboard' })
   if (!r.ok) return r
@@ -1029,6 +1031,18 @@ route('POST', '/api/animation/storyboard', async (req) => {
 const films = makeFilmJobs({ animDir: ANIM_DIR, outDir: ARCHIVE_DIR }); setTimeout(() => films.recover(), 0)
 route('POST', '/api/animation/:id/film', async (req, p) => films.start(path.basename(decodeURIComponent(p.id))))
 route('POST', '/api/animation/stop', async () => ({ ok: films.stop() }))
+// a finished film made before the app kept its storyboard: the user pastes the production prompt they still have,
+// and it is kept as a record linked to that film (marked manual, so it shows no shots that were never written down)
+route('POST', '/api/animation/attach', async (req) => {
+  const b = await json(req), f = insideArchive(b.film)
+  if (!f || !/\.mp4$/i.test(f)) return { ok: false, error: '找不到這支動畫片。' }
+  const prompt = String(b.prompt || '').trim().slice(0, 20000)
+  if (prompt.length < 20) return { ok: false, error: '請貼上製作提示詞（至少一段完整的文字）。' }
+  const id = 'anim-manual-' + Date.now().toString(36)
+  const out = { id, idea: '', seconds: null, at: new Date().toISOString(), title: path.basename(f).replace(/\.mp4$/i, ''), logline: '', world: '', motif: '', shots: [], prompt, manual: true, film: { status: 'ready', file: String(b.film) } }
+  fs.writeFileSync(path.join(ANIM_DIR, id + '.json'), JSON.stringify(out, null, 2))
+  return { ok: true, id }
+})
 route('DELETE', '/api/animation/:id', async (req, p) => { const f = path.join(ANIM_DIR, path.basename(decodeURIComponent(p.id)) + '.json'); if (fs.existsSync(f)) await recycle(f); return { ok: true } })
 route('GET', '/api/voice', async () => {
   const v = voiceProfile()
@@ -1084,7 +1098,7 @@ route('POST', '/api/videos/make', async (req) => {
   const topic = String(b.topic || '').trim().slice(0, 120)
   if (!topic) return { ok: false, error: '請先寫影片的主題。' }
   const style = ['promo', 'news', 'host'].includes(b.style) ? b.style : 'stage'
-  const seconds = [30, 60, 120].includes(Number(b.seconds)) ? Number(b.seconds) : 30
+  const seconds = Math.min(300, Math.max(10, Math.round(Number(b.seconds)) || 30)) // any length the user types
   const provider = ['claude', 'codex'].includes(b.provider) ? b.provider : getSettings().provider || 'claude'
   const voice = style !== 'promo' ? await voiceFor(b.voiceId) : { use: false, why: '宣傳短片不用旁白' }
   return topicJobs.start({ topic, audience: String(b.audience || '').trim().slice(0, 80), facts: String(b.facts || '').trim().slice(0, 1500), seconds, style, provider }, voice)
@@ -1097,6 +1111,35 @@ route('POST', '/api/videos/:id/redo', async (req, p) => {
   const m = readJ(path.join(VIDEOS_DIR, path.basename(decodeURIComponent(p.id)), 'meta.json'), null)
   if (!m?.job?.brief) return { ok: false, error: '這支影片是舊版做的，沒有記下當時的設定，沒辦法照原來的設定再做一次。' }
   return topicJobs.start(m.job.brief, m.job.voice || {})
+})
+// 製作設定 of a made video, as Markdown: the settings TRACE recorded when it was made (what 「照原來的設定再做一次」 uses)
+route('GET', '/api/videos/:id/recipe', async (req, p) => {
+  const dir = path.join(VIDEOS_DIR, path.basename(decodeURIComponent(p.id)))
+  const m = readJ(path.join(dir, 'meta.json'), null)
+  if (!m) return { ok: false, error: '找不到這支影片的記錄。' }
+  if (!m.job?.brief) return { ok: false, error: '這支影片是舊版做的或是放進來的，沒有記下當時的製作設定。' }
+  const lines = [
+    `# ${m.title || p.id}：製作設定`, '',
+    `風格：${m.style || '（沒有記錄）'}　來源：${m.source || 'imported'}　做好的時間：${String(m.addedAt || '').slice(0, 16).replace('T', ' ') || '（沒有記錄）'}`, '',
+    '## 當時的設定（TRACE 記下的原始資料）', '', '```json', JSON.stringify(m.job.brief, null, 2), '```', '',
+    '## 聲音設定', '', '```json', JSON.stringify(m.job.voice || {}, null, 2), '```', '',
+    '重新做：在 TRACE 的「成果展示 → 影片」按「照原來的設定再做一次」（會再用 AI 寫一次逐句稿，用量記在帳本）。', '',
+  ]
+  return { ok: true, markdown: lines.join('\n') }
+})
+// 作品頁 data for a made video: the settings it was made with, its line-by-line script and the check stills (read only)
+route('GET', '/api/videos/:id/work', async (req, p) => {
+  const id = path.basename(decodeURIComponent(p.id)), dir = path.join(VIDEOS_DIR, id)
+  const m = readJ(path.join(dir, 'meta.json'), null)
+  if (!m) return { ok: false, error: '找不到這支影片的記錄。' }
+  const script = readJ(path.join(dir, 'video-script.json'), null)
+  const stillDir = path.join(dir, 'stills')
+  const stills = fs.existsSync(stillDir) ? fs.readdirSync(stillDir).filter((x) => x.endsWith('.jpg')).sort() : []
+  return { ok: true, id, title: m.title || id, style: m.style || '', source: m.source || 'imported', addedAt: m.addedAt || '', duration: m.duration ?? null,
+    brief: m.job?.brief || null, voice: m.job?.voice || null, script: script || null,
+    stills: stills.map((f) => `/videos/${encodeURIComponent(id)}/stills/${encodeURIComponent(f)}`),
+    // a 剪片 result: the choices it was cut with and the clips it came from (what was recorded in its job)
+    edit: m.job?.kind === 'edit' ? { opts: m.job.opts || {}, clips: (m.job.clips || []).map((c) => c.name), kills: Array.isArray(m.job.kills) ? m.job.kills.length : null, calls: (m.job.calls || []).length } : null }
 })
 // ---------- 「照腳本做片」: footage + a written script -> promo / how-to video, no AI call ----------
 const footageJobs = makeFootageJobs({ videosDir: VIDEOS_DIR, voiceProfile, voiceTools, hostPng: path.join(ROOT, '..', 'public', 'art', 'trace.png'), probe: probeVideo })

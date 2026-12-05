@@ -5,6 +5,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+// the caption (meme name, pixel look A) is drawn by sticker_caption.py, never by the AI
+const CAPTION_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sticker_caption.py')
+export const PACK_DIR = ['4_做好的作品', 'TRACE貼圖第一彈'] // inside 我的檔案; the finished, captioned pictures
 
 export const REFERENCE_NAME = '2_Q版原圖.png'
 export const REFERENCE_DIR = ['4_做好的作品', 'TRACE角色素材'] // inside 我的檔案
@@ -56,8 +62,17 @@ const ROWS = [
  ['39', '稅', '2025 代表字（聯合報，不是迷因）', '稅、要繳的錢', '無奈', '手拿一張帳單，皺著眉頭', '表情無奈'],
  ['40', '韌', '2025 代表字（聯合報，不是迷因）', '有韌性，撐得住', '堅持', '雙手撐著，身體微彎但站得很穩', '表情堅持'],
 ]
+// The category comes from the source written in each row (a fact, not a guess): the 2025 keyword list, the 死語 lists,
+// chart or song or famous-line memes, and everything else that news outlets reported as a trend.
+export const GROUP_ORDER = ['2025 代表字', '死語復興', '榜單・台詞・神曲', '新聞與網路流行']
+export function groupOf(source) {
+  if (/代表字/.test(source)) return '2025 代表字'
+  if (/死語/.test(source)) return '死語復興'
+  if (/榜|神曲|台詞|質詢|冠軍/.test(source)) return '榜單・台詞・神曲'
+  return '新聞與網路流行'
+}
 // the expression is written after 「表情：」 in the prompt, so a leading 表情 is dropped here
-export const ITEMS = ROWS.map(([id, name, source, meaning, mood, action, expression]) => ({ id, name, source, meaning, mood, action, expression: expression.replace(/^表情/, '') }))
+export const ITEMS = ROWS.map(([id, name, source, meaning, mood, action, expression]) => ({ id, name, source, group: groupOf(source), meaning, mood, action, expression: expression.replace(/^表情/, '') }))
 export const DIRECTION_FIELDS = ['meaning', 'mood', 'action', 'expression']
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 12)
@@ -95,7 +110,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       const prompt = promptOf(d)
       const made = old.madePrompt || ''
       return {
-        id: base.id, name: base.name, source: base.source,
+        id: base.id, name: base.name, source: base.source, group: base.group,
         meaning: d.meaning, mood: d.mood, action: d.action, expression: d.expression,
         meaningOk: !!d.meaning, edited: !!old.dir,
         prompt, status: old.status, seed: old.seed ?? null, madeWith: old.madeWith || '', madePrompt: made,
@@ -239,6 +254,42 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
         } finally { run.running = false; run.current = ''; run.stop = false }
       })()
       return { ok: true, total: ids.length }
+    },
+    /** export the chosen ready stickers as captioned pictures into the pack folder; never overwrites (adds -2, -3…) */
+    exportPack(ids) {
+      const items = load()
+      const chosen = items.filter((x) => ids.includes(x.id))
+      const ready = chosen.filter((x) => x.status === 'ready' && fs.existsSync(path.join(pics, x.id + '.png')))
+      const skipped = chosen.filter((x) => !ready.includes(x)).map((x) => x.id)
+      if (!ready.length) return { ok: false, error: '選取的貼圖還沒有做好的，先做好再輸出。' }
+      const dir = path.join(myDir, ...PACK_DIR)
+      fs.mkdirSync(dir, { recursive: true })
+      const made = [], failed = []
+      for (const it of ready) {
+        const base = `${it.id}_${it.name.replace(/[\\/:*?"<>|]/g, '．')}`
+        let file = path.join(dir, base + '.png'), n = 2
+        while (fs.existsSync(file)) file = path.join(dir, `${base}-${n++}.png`)
+        try {
+          execFileSync('python', [CAPTION_SCRIPT, path.join(pics, it.id + '.png'), file, it.name], { stdio: 'pipe' })
+          made.push(path.basename(file))
+        } catch (e) { failed.push(it.id) }
+      }
+      // a note next to the pictures: which group each one is in, its meme meaning, and the prompt and seed it was made with
+      // (a picture from before the app kept the set says so; its current prompt is only the current recipe)
+      const manifest = `製作說明_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.md`
+      const rows = ready.filter((x) => made.some((m) => m.startsWith(x.id + '_')))
+      const q = (s) => String(s ?? '').replace(/\|/g, '｜').replace(/\n/g, ' ')
+      const lines = [
+        '# TRACE 貼圖：這一批的製作說明', '',
+        `輸出時間：${new Date().toLocaleString('zh-TW')}　張數：${made.length}`, '',
+        '| 編號 | 梗名 | 分類 | 梗的意思 | 提示詞來源 | seed |', '|---|---|---|---|---|---|',
+        ...rows.map((x) => `| ${x.id} | ${q(x.name)} | ${q(x.group)} | ${x.meaningOk ? q(x.meaning) : '未確認'} | ${x.madePrompt ? '有記錄' : '舊圖，沒有記錄'} | ${x.seed ?? '沒有記錄'} |`), '',
+        '## 每張的提示詞', '',
+        ...rows.flatMap((x) => [`### ${x.id} ${x.name}（${x.group}）`, '', '```', x.madePrompt || x.prompt, '```', x.madePrompt ? '' : '（舊圖沒有記下當初的提示詞，上面是現在的設定，不一定是當初做的）', '']),
+      ]
+      let manifestOk = true
+      try { fs.writeFileSync(path.join(dir, manifest), lines.join('\n'), { flag: 'wx' }) } catch { manifestOk = false }
+      return { ok: true, dir, made, skipped, failed, manifest: manifestOk ? manifest : null }
     },
     stop() { if (!run.running) return false; run.stop = true; if (toolJobs.active) toolJobs.stop(); return true },
   }
