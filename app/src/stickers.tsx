@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import type { Archive } from './archive'
 import { HowButton } from './worknotes'
+import { Popup } from './popup'
 import './workpage.css'
 
 type Item = { id: string; name: string; at: string; seed: number | null; status: 'todo' | 'running' | 'ready' | 'error'; error: string }
@@ -24,6 +25,9 @@ export function StickerWorkshop() {
   const [picked, setPicked] = useState<string[]>([])
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [one, setOne] = useState('') // the sticker of the open set that is being looked at
+  const [name, setName] = useState('')
+  const [oneMsg, setOneMsg] = useState('')
   const load = () => api<Data>('/stickers').then(setData).catch(() => {})
   const loadSets = () => api<Archive>('/archive').then(setArchive).catch(() => {})
   useEffect(() => { load(); loadSets() }, [])
@@ -34,9 +38,27 @@ export function StickerWorkshop() {
   const { recipe, items, run } = data
   const missing = items.filter((x) => x.status !== 'ready').length
   const sets = (archive?.groups || []).filter((g) => SET.test(g.name))
-    .map((g) => ({ name: g.name, title: `第${SET.exec(g.name)![1]}彈`, pics: g.files.filter((f) => f.kind === 'image').sort((a, b) => a.name.localeCompare(b.name)) }))
+    .map((g) => ({ name: g.name, title: `第${SET.exec(g.name)![1]}彈`, cover: g.cover, pics: g.files.filter((f) => f.kind === 'image').sort((a, b) => a.name.localeCompare(b.name)) }))
     .filter((x) => x.pics.length).sort((a, b) => a.pics[0].path.localeCompare(b.pics[0].path, 'zh-Hant'))
   const open = sets.find((x) => x.name === view)
+
+  const shown = open?.pics.find((f) => f.path === one)
+  const look = (p: string) => { setOne(p); setName(nameOf(p.split('/').pop()!)); setOneMsg('') }
+  const edit = async (action: 'cover' | 'rename', anyway = false): Promise<void> => {
+    setOneMsg(action === 'rename' ? '換字中…' : '')
+    const r = await api<{ ok: boolean; error?: string; path?: string; redrawn?: boolean }>('/stickers/set', { body: { path: one, action, name, anyway } })
+    if (r.redrawn && confirm(`${r.error}\n要照改嗎？`)) return edit(action, true)
+    if (!r.ok) return setOneMsg(r.error || '沒有改成。')
+    await loadSets()
+    setOne(r.path!); setOneMsg(action === 'cover' ? '設成封面了。' : '名字改好了。')
+  }
+  const remove = async () => {
+    if (!confirm(`要把「${name}」丟到資源回收筒嗎？（清空回收筒前都找得回來）`)) return
+    const r = await api('/archive/recycle', { body: { path: one } })
+    if (!r.ok) return setOneMsg(r.error)
+    if (open!.pics.length === 1) setView('')
+    setOne(''); await loadSets()
+  }
 
   const act = async (path: string, body: object) => { const r = await api(path, { body }); setMsg(r.ok ? '' : r.error); load() }
   const toggle = (id: string) => setPicked((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id])
@@ -73,12 +95,24 @@ export function StickerWorkshop() {
 
     {!view && <div className="covers">
       {sets.map((x) => <button type="button" key={x.name} className="cover" onClick={() => { setView(x.name); setMsg('') }}>
-        <img src={archiveUrl(x.pics[0].path)} alt="" /><b>{x.title}</b><small>{x.pics.length} 張</small></button>)}
+        <img src={archiveUrl(x.cover || x.pics[0].path)} alt="" /><b>{x.title}</b><small>{x.pics.length} 張</small></button>)}
       <button type="button" className="cover add" onClick={() => { setView('new'); setPicked([]); setMsg('') }}><b>＋ 做新的一彈</b><small>勾幾張，就整理成一組</small></button>
     </div>}
 
-    {open && <div className="covers">{open.pics.map((f) => <a key={f.path} className="cover" href={archiveUrl(f.path) + '?download'} title="按一下下載">
-      <img src={archiveUrl(f.path)} alt={nameOf(f.name)} loading="lazy" /><small>{nameOf(f.name)}</small></a>)}</div>}
+    {open && <>
+      <p className="hint">點一張貼圖，可以改名字、設成封面或刪除。</p>
+      <div className="covers">{open.pics.map((f) => <button type="button" key={f.path} className="cover" onClick={() => look(f.path)}>
+        <img src={archiveUrl(f.path)} alt={nameOf(f.name)} loading="lazy" />{f.path === (open.cover || open.pics[0].path) && <span className="badge">封面</span>}<small>{nameOf(f.name)}</small></button>)}</div>
+    </>}
+    {shown && <Popup title={nameOf(shown.name)} onClose={() => setOne('')}>
+      <img className="pop-pic" src={archiveUrl(shown.path)} alt={nameOf(shown.name)} />
+      <div className="row"><input type="text" aria-label="貼圖名字" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        <button type="button" className="btn small" disabled={!name.trim() || name.trim() === nameOf(shown.name)} onClick={() => edit('rename')}>改名字</button></div>
+      <div className="row"><button type="button" className="btn small" disabled={shown.path === (open!.cover || open!.pics[0].path)} onClick={() => edit('cover')}>{shown.path === (open!.cover || open!.pics[0].path) ? '現在的封面' : '設成封面'}</button>
+        <a className="btn small ghost" href={archiveUrl(shown.path) + '?download'}>下載</a>
+        <button type="button" className="link danger" onClick={remove}>丟到回收筒</button></div>
+      {oneMsg && <p className="hint">{oneMsg}</p>}
+    </Popup>}
 
     {view === 'new' && <>
       {!recipe.referenceOk && <p className="err">找不到參考照片，先把 {recipe.reference} 放進 我的檔案／4_做好的作品／TRACE角色素材。</p>}

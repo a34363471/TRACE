@@ -30,7 +30,13 @@ export function archiveList(dir) {
     groups.get(group).push(f)
   }
   const newest = (files) => files.reduce((a, f) => (f.changed > a ? f.changed : a), '')
-  return { found: fs.existsSync(dir), dir, groups: [...groups].map(([name, files]) => ({ name, files })).sort((a, b) => newest(b.files).localeCompare(newest(a.files))) }
+  // the cover the user picked for a set (kept in <folder>/assets/, which is not listed)
+  const coverOf = (name, files) => {
+    let pick = ''
+    try { pick = fs.readFileSync(path.join(dir, ...name.split(' / '), 'assets', '封面.txt'), 'utf8').trim() } catch { return '' }
+    return files.find((f) => f.name === pick)?.path || ''
+  }
+  return { found: fs.existsSync(dir), dir, groups: [...groups].map(([name, files]) => ({ name, files, cover: coverOf(name, files) })).sort((a, b) => newest(b.files).localeCompare(newest(a.files))) }
 }
 
 // GET /archive/<path inside 成果>

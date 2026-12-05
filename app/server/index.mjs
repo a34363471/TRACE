@@ -967,6 +967,8 @@ route('POST', '/api/stickers/all', async (req) => { const b = await json(req); r
 route('POST', '/api/stickers/stop', async () => ({ ok: stickers.stop() }))
 route('POST', '/api/stickers/item', async (req) => { const b = await json(req); return stickers.direction(String(b.id || ''), b) })
 route('GET', '/api/stickers/export', async () => ({ ok: true, markdown: stickers.markdown() }))
+// rename or cover a picture of a set; a renamed picture's old file goes to the Recycle Bin
+route('POST', '/api/stickers/set', async (req) => { const { old, ...r } = stickers.setEdit(await json(req)); if (old) await recycle(old); return r })
 route('POST', '/api/stickers/pack', async (req) => { const b = await json(req); return stickers.exportPack(Array.isArray(b.ids) ? b.ids.map(String) : []) })
 setTimeout(() => toolJobs.recover(), 0)
 const TOOL_UPLOADS = path.join(DATA_DIR, 'tool-uploads')

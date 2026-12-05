@@ -6,6 +6,7 @@ import { Tabs, useTab } from './tabs'
 import { VoicePick, VoiceSetup, type VoiceInfo } from './voice'
 import { Reveal, type ToolWork } from './gallery'
 import { HowButton } from './worknotes'
+import { Popup } from './popup'
 import { ImageWork, MusicWork, SpeakWork } from './workpage'
 import { StickerWorkshop } from './stickers'
 
@@ -57,6 +58,27 @@ function Files({ accept, max, files, setFiles, upload, label }: { accept: string
   )
 }
 
+// finished pictures stay folded away: one small cover per time, opened only when picked
+function PictureShelf({ list, say, del }: { list: Job[]; say: (t: string) => void; del: (j: Job) => void }) {
+  const [openId, setOpenId] = useState('')
+  const done = list.filter((j) => j.status === 'ready' && j.file)
+  const open = done.find((j) => j.id === openId)
+  if (!done.length) return null
+  const pics = (j: Job) => ((j.files?.length ? j.files : [j.file]).filter(Boolean) as string[])
+  const title = (j: Job) => j.brief.prompt || '圖片'
+  return <>
+    <h4>做好的圖片<small className="hint">（{done.length} 次，新的在前面。點一張打開）</small></h4>
+    <div className="covers">{done.map((j) => <button type="button" key={j.id} className="cover" title={title(j)} onClick={() => setOpenId(j.id)}>
+      <img src={url(j, false, pics(j)[0])} alt={title(j)} loading="lazy" />{pics(j).length > 1 && <span className="badge">{pics(j).length} 張</span>}<small>{j.at.slice(5, 10).replace('-', '/')}</small></button>)}</div>
+    {open && <Popup title="做好的圖片" onClose={() => setOpenId('')}>
+      <div className={pics(open).length > 1 ? 'pop-pics' : ''}>{pics(open).map((p) => <a key={p} href={url(open, false, p)} target="_blank" rel="noreferrer"><img className={pics(open).length > 1 ? '' : 'pop-pic'} src={url(open, false, p)} alt={title(open)} /></a>)}</div>
+      <div className="row"><HowButton k={'tool:' + open.id} title={title(open)}><ImageWork j={open as unknown as ToolWork} /></HowButton>
+        {pics(open).length > 1 ? <a className="btn small ghost" href={`/tools/${encodeURIComponent(open.id)}/zip`}>全部下載（zip）</a> : <a className="btn small ghost" href={url(open, true)}>下載</a>}
+        <Reveal kind="tool" id={open.id} say={say} /><button className="link danger" onClick={() => del(open)}>丟到回收筒</button></div>
+    </Popup>}
+  </>
+}
+
 function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reload: () => void; say: (t: string) => void }) {
   const list = jobs.filter((j) => j.kind === kind)
   if (!list.length) return null
@@ -65,8 +87,8 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
   const copy = (t: string) => navigator.clipboard.writeText(t).then(() => say('複製好了～'), () => say('這個視窗不能複製，請手動選取'))
   return (
     <div className="toolres">
-      <h4>做好的</h4>
-      {list.map((j) => (
+      {kind !== 'image' && <h4>做好的</h4>}
+      {list.filter((j) => kind !== 'image' || j.status !== 'ready').map((j) => (
         <div key={j.id} className={'toolitem ' + j.status}>
           <div className="row wrap"><b>{j.brief.prompt || j.brief.text || j.brief.file || '結果'}</b><small className="hint">{j.at.slice(5, 16).replace('T', ' ')}{j.seconds ? `・花了 ${j.seconds} 秒` : ''}</small></div>
           {j.status === 'running' && <div className="row"><span className="busy"><span className="dots"><i /><i /><i /></span>{j.progress || '做中…'}</span><button className="link danger" onClick={stop}>停止</button></div>}
@@ -78,6 +100,7 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
           <div className="row">{j.status === 'ready' && j.kind !== 'transcribe' && <HowButton k={'tool:' + j.id} title={j.brief.prompt || j.brief.text || '作品'}>{kind === 'image' ? <ImageWork j={j as unknown as ToolWork} /> : kind === 'music' ? <MusicWork j={j as unknown as ToolWork} /> : <SpeakWork j={j as unknown as ToolWork} />}</HowButton>}{j.status === 'ready' && <a className="btn small ghost" href={url(j, true)}>下載{(j.files?.length ?? 0) > 1 ? '第一張' : ''}</a>}{j.status === 'ready' && (j.files?.length ?? 0) > 1 && <a className="btn small ghost" href={`/tools/${encodeURIComponent(j.id)}/zip`}>全部下載（zip，{j.files!.length} 張）</a>}{j.status === 'ready' && kind === 'image' && j.file && <Reveal kind="tool" id={j.id} say={say} />}{j.status !== 'running' && <button className="link danger" onClick={() => del(j)}>丟到回收筒</button>}</div>
         </div>
       ))}
+      {kind === 'image' && <PictureShelf list={list} say={say} del={del} />}
     </div>
   )
 }

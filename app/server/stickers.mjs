@@ -276,6 +276,8 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
         try {
           execFileSync('python', [CAPTION_SCRIPT, path.join(pics, it.id + '.png'), file, it.name], { stdio: 'pipe' })
           made.push(path.basename(file))
+          fs.mkdirSync(path.join(dir, 'assets'), { recursive: true })
+          fs.copyFileSync(path.join(pics, it.id + '.png'), path.join(dir, 'assets', it.id + '.png'))
         } catch (e) { failed.push(it.id) }
       }
       // a note next to the pictures: which group each one is in, its meme meaning, and the prompt and seed it was made with
@@ -294,6 +296,36 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       let manifestOk = true
       try { fs.writeFileSync(path.join(dir, manifest), lines.join('\n'), { flag: 'wx' }) } catch { manifestOk = false }
       return { ok: true, dir, made, skipped, failed, manifest: manifestOk ? manifest : null }
+    },
+    /** one picture of a set: 'cover' makes it the set's cover, 'rename' changes its name (and the words under it) */
+    setEdit({ path: rel, action, name, anyway } = {}) {
+      const parts = String(rel || '').split('/'), [folder, file] = parts
+      if (parts.length !== 2 || !/^TRACE貼圖第.+彈$/.test(folder) || path.basename(file) !== file || !/\.png$/i.test(file)) return { ok: false, error: '找不到這張貼圖。' }
+      const dir = path.join(myDir, PACK_PARENT, folder), from = path.join(dir, file), assets = path.join(dir, 'assets'), coverFile = path.join(assets, '封面.txt')
+      if (!fs.existsSync(from)) return { ok: false, error: '找不到這張貼圖。' }
+      let cover = ''
+      try { cover = fs.readFileSync(coverFile, 'utf8').trim() } catch { cover = '' }
+      const setCover = (n) => { fs.mkdirSync(assets, { recursive: true }); fs.writeFileSync(coverFile, n) }
+      if (action === 'cover') { setCover(file); return { ok: true, path: rel } }
+      if (action !== 'rename') return { ok: false, error: '不知道要做什麼。' }
+      const clean = String(name || '').trim().replace(/[\\/:*?"<>|]/g, '．').slice(0, 40)
+      if (!clean) return { ok: false, error: '名字不能空白。' }
+      const id = /^(\d\d)_/.exec(file)?.[1]
+      const next = `${id ? id + '_' : ''}${clean}.png`, to = path.join(dir, next)
+      if (next === file) return { ok: true, path: rel }
+      if (fs.existsSync(to)) return { ok: false, error: '這一彈裡已經有同名的貼圖。' }
+      // the words are part of the picture, so draw them again on the picture without words
+      const kept = id && path.join(assets, id + '.png'), current = id && path.join(pics, id + '.png')
+      const plain = kept && fs.existsSync(kept) ? kept : current && fs.existsSync(current) ? current : null
+      if (!id) fs.renameSync(from, to)
+      else {
+        if (!plain) return { ok: false, error: '找不到這張沒加字的原圖，沒辦法換上面的字。' }
+        if (plain === current && !anyway && fs.statSync(current).mtimeMs > fs.statSync(from).mtimeMs + 2000) return { ok: false, redrawn: true, error: '這張後來重畫過，改名會換成新畫的那張。' }
+        try { execFileSync('python', [CAPTION_SCRIPT, plain, to, clean], { stdio: 'pipe' }) } catch { return { ok: false, error: '字沒有畫上去，原本的貼圖沒有動。' } }
+        if (plain !== kept) { fs.mkdirSync(assets, { recursive: true }); fs.copyFileSync(plain, kept) }
+      }
+      if (cover === file) setCover(next)
+      return { ok: true, path: `${folder}/${next}`, old: id ? from : null }
     },
     stop() { if (!run.running) return false; run.stop = true; if (toolJobs.active) toolJobs.stop(); return true },
   }

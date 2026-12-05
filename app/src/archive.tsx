@@ -4,7 +4,7 @@ import { api } from './api'
 import { HowButton } from './worknotes'
 import './workpage.css'
 
-export type Archive = { found: boolean; dir: string; groups: { name: string; files: { path: string; name: string; kind: 'play' | 'video' | 'slides' | 'doc' | 'pdf' | 'image' | 'text' | 'music'; size: number }[] }[] }
+export type Archive = { found: boolean; dir: string; groups: { name: string; cover?: string; files: { path: string; name: string; kind: 'play' | 'video' | 'slides' | 'doc' | 'pdf' | 'image' | 'text' | 'music'; size: number }[] }[] }
 
 const src = (p: string) => `/archive/${p.split('/').map(encodeURIComponent).join('/')}`
 const mb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
@@ -43,7 +43,7 @@ export function ArchiveList({ data, reload }: { data: Archive | null; reload?: (
       <iframe id="archview" title={view.name} src={view.url} style={{ width: '100%', height: 'calc(100vh - 200px)', border: 0, background: '#000' }} />
       {/\.html?$/i.test(view.name) && <div className="row" style={{ justifyContent: 'center', padding: 10 }}><button className="btn small ghost" onClick={() => turn('trace-prev')}>‹ 上一頁</button><button className="btn small" onClick={() => turn('trace-next')}>下一頁 ›</button></div>}</div></div>, document.body)}
     <div className="covers">{data.groups.filter(isSet).map((g) => { const pics = g.files.filter((f) => f.kind === 'image'); return <button type="button" key={g.name} className={'cover' + (opened === g.name ? ' on' : '')} aria-expanded={opened === g.name} onClick={() => setOpened(opened === g.name ? '' : g.name)}>
-      <img src={src(pics[0].path)} alt="" loading="lazy" /><b>{g.name}</b><small>{pics.length} 張</small></button> })}</div>
+      <img src={src(g.cover || pics[0].path)} alt="" loading="lazy" /><b>{g.name}</b><small>{pics.length} 張</small></button> })}</div>
     {data.groups.filter((g) => isSet(g) && g.name === opened).map((g) => <section key={g.name} className="gcard">
       <div className="row"><b className="grow">{g.name}</b><HowButton k={'dir:' + g.name} title={g.name} /><button className="btn small ghost" onClick={() => reveal(g.files[0].path)}>打開資料夾</button></div>
       <div className="covers">{g.files.filter((f) => f.kind === 'image').map((f) => <button type="button" key={f.path} className="cover" onClick={() => open(f)}><img src={src(f.path)} alt={f.name} loading="lazy" /><small>{f.name.replace(/\.\w+$/, '')}</small></button>)}</div>
