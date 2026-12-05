@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { pipeline } from 'node:stream' // closes the file when the player hangs up, so Windows can move or delete it
 import path from 'node:path'
 
-const LISTED = { '.html': 'play', '.mp4': 'video', '.pptx': 'slides', '.docx': 'doc', '.pdf': 'pdf' }
+const LISTED = { '.html': 'play', '.mp4': 'video', '.pptx': 'slides', '.docx': 'doc', '.pdf': 'pdf', '.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.webp': 'image' }
 const SKIP_DIRS = new Set(['assets', 'node_modules', 'design-demos'])
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav',

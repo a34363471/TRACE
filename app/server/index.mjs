@@ -980,7 +980,7 @@ async function toolZip(id) {
 route('POST', '/api/tools/:kind', async (req, p) => {
   const b = await json(req), kind = p.kind
   const brief = kind === 'music' ? { prompt: String(b.prompt || '').trim().slice(0, 400), seconds: Math.min(180, Math.max(10, Number(b.seconds) || 30)) }
-    : kind === 'image' ? { prompt: String(b.prompt || '').trim().slice(0, 600), size: ['square', 'wide', 'tall'].includes(b.size) ? b.size : 'square', count: Math.min(4, Math.max(1, Math.floor(Number(b.count)) || 1)) }
+    : kind === 'image' ? { prompt: String(b.prompt || '').trim().slice(0, 600), size: ['square', 'wide', 'tall'].includes(b.size) ? b.size : 'square', count: Math.max(1, Math.floor(Number(b.count)) || 1) }
     : kind === 'speak' ? { text: String(b.text || '').trim().slice(0, 200), voiceId: voices.read(b.voiceId)?.id || voiceProfile()?.id, voiceName: (voiceProfile(voices.read(b.voiceId)?.id))?.name } : {}
   if ((kind === 'music' || kind === 'image') && !brief.prompt) return { ok: false, error: '請先寫一句描述。' }
   if (kind === 'speak' && brief.text.length < 2) return { ok: false, error: '請寫要唸的句子。' }
