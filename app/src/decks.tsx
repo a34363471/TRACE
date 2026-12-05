@@ -190,7 +190,6 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
     document.querySelector('.decks')?.closest('.page-body')?.scrollTo({ top: 0, behavior: 'smooth' })
     say('好，照這份做，告訴我新主題～')
   }
-  const copyRecipe = (s: DeckSet) => navigator.clipboard.writeText(s.recipe!.text).then(() => say('提示詞複製好了～'), () => setErr('複製失敗，請手動選取。'))
   const retry = async (s: DeckSet, provider?: string) => { const r = await api('/decks/' + encodeURIComponent(s.id) + '/retry', { body: provider ? { provider } : {} }); if (!r.ok) setErr(r.error); else if (provider) say(`改用 ${provider === 'claude' ? 'Claude' : 'Codex'} 接著做～`); load() }
   // TRACE walks to the desk first, then opens the big screen
   const openPicker = (s: DeckSet) => {
@@ -316,8 +315,9 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
             {s.status === 'ready' && s.finals.length > 0 && s.recipe && (
               <div className="row wrap">
                 <button className="btn small" onClick={() => makeSame(s)} disabled={running}>做一樣的</button>
-                <button className="btn small ghost" onClick={() => copyRecipe(s)}>複製提示詞</button>
                 <span className="hint">做好時自動記下：{s.recipe.pages} 頁・{s.recipe.styleName}</span>
+              <details style={{ marginTop: 6 }}><summary className="link">提示詞（做一樣的用）</summary>
+                <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 13, lineHeight: 1.7, userSelect: 'text', maxHeight: 360, overflow: 'auto', background: '#0a0f1c', color: '#e3e9f7', borderRadius: 10, padding: '10px 12px' }}>{s.recipe.text}</pre></details>
               </div>
             )}
             {s.refs && <p className="hint">參考檔：{[s.refs.photos ? `${s.refs.photos} 張照片` : '', ...s.refs.texts].filter(Boolean).join('、') || '沒有讀到內容'}{s.refs.skipped.length > 0 && `；沒用到：${s.refs.skipped.join('、')}`}</p>}

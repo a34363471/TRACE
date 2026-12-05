@@ -20,6 +20,7 @@ export function StickerWorkshop() {
   const [msg, setMsg] = useState('')
   const [picked, setPicked] = useState<string[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
+  const [group, setGroup] = useState('全部')
   const load = () => api<Data>('/stickers').then(setData).catch(() => {})
   useEffect(() => { load() }, [])
   // while pictures are being made, look again every 3 seconds so the grid fills in
@@ -77,9 +78,14 @@ export function StickerWorkshop() {
       <button className="btn small" disabled={!chosen.length} onClick={exportPack}>輸出選取的貼圖（{chosen.length} 張）</button>
       <span className="muted" style={{ fontSize: 12 }}>輸出到 我的檔案／4_做好的作品／TRACE貼圖第一彈，每張下方加上梗名。</span>
     </div>
+    <div className="row" style={{ marginBottom: 10, gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+      <span className="muted">分類：</span>
+      {['全部', ...Array.from(new Set(items.map((x) => x.group)))].map((g) => <button key={g} className={'btn small' + (group === g ? '' : ' ghost')} onClick={() => setGroup(g)}>
+        {g}{g === '全部' ? `（${items.length}）` : `（${items.filter((x) => x.group === g).length}）`}</button>)}
+    </div>
     {openId && items.find((x) => x.id === openId) && <StickerWork it={items.find((x) => x.id === openId)!} />}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 12 }}>
-      {items.map((it) => <StickerCard key={it.id} it={it} busy={run.running} ok={recipe.referenceOk} onChanged={load} onMsg={setMsg} picked={picked.includes(it.id)} onPick={() => toggle(it.id)} onOpen={() => setOpenId(openId === it.id ? null : it.id)} />)}
+      {items.filter((it) => group === '全部' || it.group === group).map((it) => <StickerCard key={it.id} it={it} busy={run.running} ok={recipe.referenceOk} onChanged={load} onMsg={setMsg} picked={picked.includes(it.id)} onPick={() => toggle(it.id)} onOpen={() => setOpenId(openId === it.id ? null : it.id)} />)}
     </div>
 
     <details style={{ marginTop: 16 }}>
