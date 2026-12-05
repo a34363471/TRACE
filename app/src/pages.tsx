@@ -322,9 +322,8 @@ function Outputs({ ctx }: { ctx: Ctx }) {
         <div className="row wrap">
           <a className="btn small" href={`/export-docx/${sel.id}`}>下載 Word</a>
           <a className="btn ghost small" href={`/export-pdf/${sel.id}`}>下載 PDF</a>
-          <a className="btn ghost small" href={`/export-txt/${sel.id}`}>下載純文字 .txt</a>
           <a className="btn ghost small" href={`/export/${sel.id}`}>下載 .md</a>
-          <select className="savepick" value="" aria-label="存到作品資料夾並打開位置" onChange={(e) => { if (e.target.value) saveFile(e.target.value) }}><option value="">打開位置…</option><option value="txt">存成 .txt 並打開</option><option value="docx">存成 Word 並打開</option><option value="pdf">存成 PDF 並打開</option></select>
+          <select className="savepick" value="" aria-label="存到作品資料夾並打開位置" onChange={(e) => { if (e.target.value) saveFile(e.target.value) }}><option value="">打開位置…</option><option value="docx">存成 Word 並打開</option><option value="pdf">存成 PDF 並打開</option></select>
           {editing ? <button className="btn small" onClick={saveEdit}>儲存</button> : <button className="btn ghost small" onClick={() => setEditing(true)}>修改</button>}
           <button className="btn ghost small" onClick={del}>刪除</button>
         </div>

@@ -49,13 +49,12 @@ export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: numb
           {b.film?.status === 'running' && <div className="row"><span className="busy"><span className="dots"><i /><i /><i /></span>{b.film.step}</span><button className="link danger" onClick={stop}>停止</button></div>}
           {b.film?.status === 'error' && <p className="err">沒有畫完：{b.film.error}</p>}
           {b.film?.status === 'ready' && b.film.file && <>
-            <video controls src={archiveSrc(b.film.file)} style={{ width: '100%', borderRadius: 12 }} />
             <p className="hint">花了 {b.film.minutes} 分鐘。也放在「我的檔案／4_做好的作品」，成果展示看得到。{b.film.note}</p>
           </>}
           {data.engine
             ? b.film?.status !== 'running' && <div className="row"><button className="btn" onClick={() => draw(b)} disabled={!!data.drawing}>{b.film?.status === 'ready' ? '再畫一次' : '畫成動畫'}</button><span className="hint">{data.drawing ? '另一支動畫還在畫，畫完才能畫下一支' : '這一步固定用 Claude（Codex 還不支援）：照分鏡一個鏡頭一個鏡頭畫，約 30～90 分鐘'}</span></div>
             : <p className="hint">這台電腦沒有動畫引擎 ClaudeAnimationBase，TRACE 不能自己畫。可以複製製作指令，貼給 Claude Code（它會先問你要不要裝引擎）。</p>}
-          <div className="row"><button className="btn small ghost" onClick={() => rewrite(b)}>照原來的點子重寫劇本和分鏡</button><button className="btn small ghost" onClick={() => copy(b)}>複製給 Claude Code 的製作指令</button><button className="link danger" onClick={() => remove(b)}>丟到回收筒</button></div>
+          <div className="row"><button className="btn small ghost" onClick={() => rewrite(b)}>照原來的點子重寫劇本和分鏡</button>{!data.engine && <button className="btn small ghost" onClick={() => copy(b)}>複製給 Claude Code 的製作指令</button>}<button className="link danger" onClick={() => remove(b)}>丟到回收筒</button></div>
         </section>
       ))}
     </div>
