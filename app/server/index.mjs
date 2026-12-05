@@ -15,6 +15,7 @@ import { recipeOf } from './deck/recipe.mjs'
 import { STYLES as DECK_STYLES, byId as deckStyle } from './deck/styles.mjs'
 import { FAMILIES as DECK_FAMILIES } from './deck/families.mjs'
 import { makeToolJobs } from './tools.mjs'
+import { askOnce } from './ask.mjs'
 import { makeVoices } from './voices.mjs'
 import { makeExporter } from './export.mjs'
 import { routeIntent } from './intent.mjs'
@@ -963,6 +964,8 @@ route('POST', '/api/tools/file', async (req) => { // a picture to change, or a r
   return { ok: true, name: file }
 })
 route('POST', '/api/tools/stop', async () => ({ ok: toolJobs.stop() }))
+// 問答・找梗: one question in, a plain-text answer or an image prompt out (one AI call, started by the user)
+route('POST', '/api/ask', async (req) => askOnce((await json(req)).question))
 // 「全部下載」: every picture of one picture job, packed into one zip file (only files kept inside the job's own folder).
 // Served under /tools/ (a plain link cannot send the x-trace header that /api/ needs).
 async function toolZip(id) {

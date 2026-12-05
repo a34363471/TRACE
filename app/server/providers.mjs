@@ -162,7 +162,7 @@ async function runOllama({ system, prompt, format, model, timeout, abort }) {
  * runAI({ task, prompt, provider?, model?, readDirs?, files? }) -> { ok, text, call }
  * Only ever started by a user action in the UI (TRACE never calls AI in the background).
  */
-export async function runAI({ task, prompt, system = '', format = null, provider, model, step, readDirs = [], files = [], timeout = 240000 }) {
+export async function runAI({ task, prompt, system = '', format = null, provider, model, step, readDirs = [], files = [], timeout = 240000, tools = ['Read'] }) {
   const s = getSettings()
   provider = provider || s.provider || 'claude'
   if (!PROVIDERS[provider] && !LOCAL_PROVIDERS[provider]) return { ok: false, error: '不認得這個 AI 服務。' }
@@ -184,7 +184,7 @@ export async function runAI({ task, prompt, system = '', format = null, provider
   let r, parsed, error = ''
   try {
     if (provider === 'claude') {
-      const args = ['-p', '--output-format', 'json', '--setting-sources', 'project', '--strict-mcp-config', '--mcp-config', MCP_EMPTY, '--no-session-persistence', '--tools', 'Read']
+      const args = ['-p', '--output-format', 'json', '--setting-sources', 'project', '--strict-mcp-config', '--mcp-config', MCP_EMPTY, '--no-session-persistence', '--tools', tools.join(',')]
       for (const d of readDirs) args.push('--add-dir', d)
       if (model) args.push('--model', model)
       r = await exec('claude', args, { input: prompt, timeout, env: accountEnv(acc), onSpawn: spawned })

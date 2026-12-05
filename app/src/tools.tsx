@@ -78,6 +78,26 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
     </div>
   )
 }
+type AskResult = { question: string; mode: 'answer' | 'image'; answer: string; facts: string[]; guesses: string[]; sources: { title: string; url: string; date: string }[]; imagePrompt: string; provider: string; webSearched: boolean }
+// 問答・找梗 answer: plain text for a question, or a ready image prompt for a picture request
+function AskResultView({ r, useImage, say }: { r: AskResult; useImage: (p: string) => void; say: (t: string) => void }) {
+  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => say('複製好了～'), () => say('這個視窗不能複製，請手動選取'))
+  return (
+    <div className="askres">
+      <div className="row wrap"><b>{r.mode === 'image' ? '整理成生圖提示詞' : '知識問答'}</b><small className="hint">{r.provider}{r.webSearched ? '・有上網查' : '・這次沒有上網查，只用它原本的知識'}</small></div>
+      {r.mode === 'answer' && <>
+        <p className="askans">{r.answer || '（沒有回答）'}</p>
+        {r.facts.length > 0 && <><small className="hint">查到的事實</small><ul>{r.facts.map((f) => <li key={f}>{f}</li>)}</ul></>}
+        {r.guesses.length > 0 && <><small className="hint">推測（不是查到的，請自己判斷）</small><ul>{r.guesses.map((g) => <li key={g}>{g}</li>)}</ul></>}
+        {r.sources.length > 0 && <><small className="hint">來源</small><ul>{r.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>{s.date ? `（${s.date}）` : ''}</li>)}</ul></>}
+      </>}
+      {r.mode === 'image' && (r.imagePrompt
+        ? <><textarea className="doc" rows={5} readOnly value={r.imagePrompt} />
+            <div className="row"><button className="btn small ghost" onClick={() => copy(r.imagePrompt)}>複製提示詞</button><button className="btn small" onClick={() => useImage(r.imagePrompt)}>帶到生圖・改圖</button></div></>
+        : <p className="askans">這次沒有整理出動作，請換個說法再問一次。</p>)}
+    </div>
+  )
+}
 function TextResult({ j, copy }: { j: Job; copy: (t: string) => void }) {
   const [t, setT] = useState(j.text || '')
   useEffect(() => { if (!t) fetch(url(j)).then((r) => r.text()).then(setT).catch(() => {}) }, [j.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -95,6 +115,16 @@ export function Tools({ say }: { say: (t: string) => void }) {
   // 常用提示詞: kept in this browser (localStorage), so they come back next time the app opens
   const [favs, setFavs] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem('trace:favPrompts') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [] } catch { return [] } })
   const saveFavs = (next: string[]) => { setFavs(next); try { localStorage.setItem('trace:favPrompts', JSON.stringify(next)) } catch { /* private window: keep it for this visit only */ } }
+  // 問答・找梗: each question is sent when the user presses 送出, and only then is AI used
+  const [ask, setAsk] = useState(''), [askRes, setAskRes] = useState<AskResult | null>(null), [asking, setAsking] = useState(false)
+  const runAsk = async () => {
+    const q = ask.trim(); if (q.length < 2) return
+    setAsking(true); setAskRes(null); setErr(null)
+    const r = await api<{ ok: boolean; result?: AskResult; error?: string }>('/ask', { body: { question: q } }).catch(() => ({ ok: false, error: '連不到 TRACE，請重新開啟。' }) as { ok: boolean; result?: AskResult; error?: string })
+    setAsking(false)
+    if (!r.ok || !r.result) return setErr(r.error || '問不出來，請再試一次。')
+    setAskRes(r.result)
+  }
   const addFav = () => { const p = img.prompt.trim(); if (!p) return; if (favs.includes(p)) return say('這句已經在常用裡了'); saveFavs([p, ...favs].slice(0, 30)); say('存進常用了～') }
   const [imgUp, setImgUp] = useState(newUpload), [imgFiles, setImgFiles] = useState<string[]>([])
   const [txtUp, setTxtUp] = useState(newUpload), [txtFiles, setTxtFiles] = useState<string[]>([])
@@ -120,7 +150,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
   }
   const can = (k: string) => data?.ready[k]
   const Blocked = ({ k }: { k: string }) => (can(k) && !can(k)!.ok ? <p className="hint">⚠️ {can(k)!.why}</p> : null)
-  const tabs = [{ key: 'voice', label: '錄我的聲音', icon: '🎙️' }, { key: 'music', label: 'AI 配樂', icon: '🎵' }, { key: 'image', label: '生圖・改圖', icon: '🖼️' }, { key: 'transcribe', label: '語音轉文字', icon: '📝' }]
+  const tabs = [{ key: 'ask', label: '問答・找梗', icon: '💬' }, { key: 'voice', label: '錄我的聲音', icon: '🎙️' }, { key: 'music', label: 'AI 配樂', icon: '🎵' }, { key: 'image', label: '生圖・改圖', icon: '🖼️' }, { key: 'transcribe', label: '語音轉文字', icon: '📝' }]
 
   return (
     <div className="tools">
@@ -152,6 +182,14 @@ export function Tools({ say }: { say: (t: string) => void }) {
           <p className="hint">純音樂、沒有歌詞。30 秒大約要 1 分鐘（第一次要載入模型）。做出來的可以下載，拿去影片或簡報用。</p>
         </div>
         {data && <Results jobs={data.jobs} kind="music" reload={load} say={say} />}
+      </>}
+      {tab === 'ask' && <>
+        <div className="toolform">
+          <label className="field">你想問什麼？或想做什麼圖？<textarea rows={3} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="例如：不沾鍋能不能用菜瓜布刷？會怎樣" /></label>
+          <div className="row"><button className="btn" disabled={asking || ask.trim().length < 2} onClick={runAsk}>{asking ? '查詢中…' : '送出'}</button></div>
+          <p className="hint">問知識就回文字（會附來源，並分開標出查到的事實和推測）；要做圖就整理成生圖提示詞。每送出一次，會用一次 AI。</p>
+        </div>
+        {askRes && <AskResultView r={askRes} say={say} useImage={(p) => { setImg({ ...img, prompt: p }); setTab('image') }} />}
       </>}
       {tab === 'image' && <>
         <div className="toolform">
