@@ -3,6 +3,7 @@
 // Decks made before 2026-12 still have three directions; the full-screen picker below is kept for them.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { HowButton } from './worknotes'
 import { api } from './api'
 import { OutlineEditor, guessSkeleton, outlineReady, type Outline } from './story'
 
@@ -295,6 +296,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
             )}
             {!legacy && html && s.status === 'ready' && <button className="deckcover" onClick={() => play(s, html)} title="播放完整簡報"><Slide url={src(s, html) + '?static=1&slide=1'} /></button>}
             <div className="finals">
+              {s.finals.length > 0 && <HowButton k={'deck:' + s.id} title={s.title} />}
               {s.finals.map((f) => /\.pptx$/i.test(f)
                 ? <a key={f} className="btn small ghost" href={src(s, f)} download>下載 PPTX</a>
                 : <button key={f} className="btn small ghost" onClick={() => play(s, f)}>播放完整簡報</button>)}

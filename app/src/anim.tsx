@@ -3,6 +3,8 @@
 // list shown under the composer; writing the storyboard starts from the composer (writeStoryboard).
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { HowButton } from './worknotes'
+import { FilmWork } from './workpage'
 
 type Shot = { id: string; seconds: number; camera: string; event: string; feeling: string }
 type Film = { status: 'running' | 'ready' | 'error'; step?: string; file?: string; error?: string; minutes?: number; note?: string; at?: string }
@@ -73,7 +75,7 @@ export function AnimBoards({ say, tick }: { say: (t: string) => void; tick: numb
           {b.manual ? null : data.engine
             ? b.film?.status !== 'running' && <div className="row"><button className="btn" onClick={() => draw(b)} disabled={!!data.drawing}>{b.film?.status === 'ready' ? '再畫一次' : '畫成動畫'}</button><span className="hint">{data.drawing ? '另一支動畫還在畫，畫完才能畫下一支' : '這一步固定用 Claude（Codex 還不支援）：照分鏡一個鏡頭一個鏡頭畫，約 30～90 分鐘'}</span></div>
             : <p className="hint">這台電腦沒有動畫引擎 ClaudeAnimationBase，TRACE 不能自己畫。可以把下面的製作指令貼給 Claude Code（它會先問你要不要裝引擎）。</p>}
-          <div className="row wrap"><button className="btn small ghost" onClick={() => downloadText(`${b.title}_製作提示詞.md`, recipeMarkdown(b))}>下載製作提示詞</button>{!b.manual && <button className="btn small ghost" onClick={() => rewrite(b)}>照原來的點子重寫劇本和分鏡</button>}<button className="link danger" onClick={() => remove(b)}>丟到回收筒</button></div>
+          <div className="row wrap"><HowButton k={b.film?.file ? 'file:' + b.film.file : 'tool:anim-' + b.id} title={b.title}><FilmWork b={b} /></HowButton><button className="btn small ghost" onClick={() => downloadText(`${b.title}_製作提示詞.md`, recipeMarkdown(b))}>下載製作提示詞</button>{!b.manual && <button className="btn small ghost" onClick={() => rewrite(b)}>照原來的點子重寫劇本和分鏡</button>}<button className="link danger" onClick={() => remove(b)}>丟到回收筒</button></div>
         </section>
       ))}
     </div>

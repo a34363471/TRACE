@@ -7,8 +7,9 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { archiveSrc } from './anim'
 import type { AnimInfo, Board } from './anim'
-import { FilmWork, ImageWork, MusicWork, SpeakWork, WorkToggle } from './workpage'
+import { FilmWork, ImageWork, MusicWork, SpeakWork } from './workpage'
 import type { Archive } from './archive'
+import { HowButton } from './worknotes'
 import './scenes.css'
 
 export type ToolWork = { id: string; kind: 'music' | 'image' | 'speak' | 'transcribe'; status: string; file?: string; files?: string[]; raw?: string[]; seeds?: number[]; text?: string; at: string; seconds?: number; heard?: string | null; match?: number | null; missing?: boolean
@@ -137,7 +138,7 @@ function DJ({ list, say, reload }: { list: ToolWork[]; say: (t: string) => void;
     <div className="nowcard">
       <b>{nameOf(now)}</b><small className="hint">{when(now.at)}{now.brief.seconds ? `・${now.brief.seconds} 秒` : ''}</small>
       <div className="row"><a className="btn small ghost" href={file(now, true)}>下載</a><Reveal kind="tool" id={now.id} say={say} /><Trash name={nameOf(now)} path={`/tools/${encodeURIComponent(now.id)}`} done={reload} /></div>
-      <WorkToggle key={now.id} label="打開作品頁（設計與提示詞）"><MusicWork j={now} /></WorkToggle>
+      <div className="row"><HowButton key={now.id} k={'tool:' + now.id} title={nameOf(now)}><MusicWork j={now} /></HowButton></div>
     </div>
     <div className="shelf" role="list">{list.map((j) => <button type="button" role="listitem" key={j.id} className={'sleeve' + (j.id === now.id ? ' on' : '')} aria-pressed={j.id === now.id} onClick={() => pick(j)}>
       <i aria-hidden="true" /><span>{nameOf(j)}</span></button>)}</div>
@@ -163,7 +164,7 @@ function Booth({ list, say, reload }: { list: ToolWork[]; say: (t: string) => vo
         <small className="hint">{when(now.at)}{now.brief.voiceName ? `・用「${now.brief.voiceName}」的聲音` : ''}</small>
         <SpeakEditor key={now.id} j={now} say={say} reload={reload} />
         <div className="row"><a className="btn small ghost" href={file(now, true)}>下載</a><Reveal kind="tool" id={now.id} say={say} /><Trash name={nameOf(now)} path={`/tools/${encodeURIComponent(now.id)}`} done={reload} /></div>
-        <WorkToggle key={now.id} label="打開作品頁（設計與提示詞）"><SpeakWork j={now} /></WorkToggle>
+        <div className="row"><HowButton key={now.id} k={'tool:' + now.id} title={nameOf(now)}><SpeakWork j={now} /></HowButton></div>
       </div>
       <div className="cassettes" role="list">{voices.map((j) => <button type="button" role="listitem" key={j.id} className={'cassette' + (j.id === now.id ? ' on' : '')} aria-pressed={j.id === now.id} onClick={() => pick(j)}>
         <i aria-hidden="true" /><span>{nameOf(j)}</span></button>)}</div>
@@ -193,7 +194,7 @@ export function ToolGallery({ jobs, kinds, empty, onMake, say, reload }: { jobs:
   if (kinds[0] === 'image') return <>
     <Cinema key={list.length} list={list.map((j) => ({ key: j.id, title: nameOf(j), src: file(j), poster: file(j), image: true, info: when(j.at),
       actions: <><a className="btn small ghost" href={file(j, true)}>下載</a><Reveal kind="tool" id={j.id} say={say} /><Trash name={nameOf(j)} path={`/tools/${encodeURIComponent(j.id)}`} done={reload} /></>,
-      see: { label: '打開作品頁（設計與提示詞）', body: <ImageWork j={j} /> } }))} />
+      how: { k: 'tool:' + j.id, body: <ImageWork j={j} /> } }))} />
     {goneBlock}
   </>
   const Scene = kinds[0] === 'music' ? DJ : Booth
@@ -204,18 +205,16 @@ export function ToolGallery({ jobs, kinds, empty, onMake, say, reload }: { jobs:
 }
 
 export type Reel = { key: string; title: string; src: string; poster?: string; actions: React.ReactNode; info?: string; note?: string; image?: boolean
-  /** a panel that shows the original design or prompt; it opens from a button under the actions */
-  see?: { label: string; body: React.ReactNode } }
+  /** the 「做法」 page of this work: its record key and what TRACE recorded by itself */
+  how: { k: string; body?: React.ReactNode } }
 
 /** A screen between the house's own curtains; the strip underneath chooses what is on. */
 export function Cinema({ list }: { list: Reel[] }) {
   const [key, setKey] = useState(list[0].key)
-  const [seeing, setSeeing] = useState(false)
   const video = useRef<HTMLVideoElement>(null)
   const wanted = useRef(false)
   const now = list.find((r) => r.key === key) || list[0]
   useEffect(() => { if (wanted.current) video.current?.play().catch(() => {}); wanted.current = false }, [now.key])
-  useEffect(() => { setSeeing(false) }, [now.key])
   const pick = (r: Reel) => { wanted.current = true; setKey(r.key) }
   return <div className="scene-wrap">
     <div className="cinema">
@@ -225,11 +224,7 @@ export function Cinema({ list }: { list: Reel[] }) {
     </div>
     <div className="nowcard">
       <b>{now.title}</b>{now.info && <small className="hint">{now.info}</small>}{now.note && <p className="hint">{now.note}</p>}
-      <div className="row">{now.actions}</div>
-      {now.see && <>
-        <div className="row"><button type="button" className="btn small" onClick={() => setSeeing(!seeing)}>{seeing ? '收起' : now.see.label}</button></div>
-        {seeing && <div style={{ width: '100%', textAlign: 'left' }}>{now.see.body}</div>}
-      </>}
+      <div className="row"><HowButton key={now.key} k={now.how.k} title={now.title}>{now.how.body}</HowButton>{now.actions}</div>
     </div>
     {list.length > 1 && <div className="posters" role="list">{list.map((r) => <button type="button" role="listitem" key={r.key} className={'poster' + (r.key === now.key ? ' on' : '')} aria-pressed={r.key === now.key} onClick={() => pick(r)}>
       {r.image ? <img src={r.src} alt="" loading="lazy" /> : r.poster ? <img src={r.poster} alt="" loading="lazy" /> : <video src={r.src + '#t=1'} preload="metadata" muted tabIndex={-1} />}<span>{r.title}</span></button>)}</div>}
@@ -239,28 +234,11 @@ export function Cinema({ list }: { list: Reel[] }) {
 // animation films are saved as 我的檔案/4_做好的作品/動畫_<title>/<title>.mp4 (older ones: ClaudeAnimationBase_<title>)
 export const films = (a: Archive | null) => (a?.groups || []).filter((g) => /^(動畫|ClaudeAnimationBase)/.test(g.name)).flatMap((g) => g.files.filter((f) => f.kind === 'video'))
 
-/** For a film made before the app kept its storyboard: paste the production prompt that is still at hand. */
-function PasteRecord({ film, onSaved }: { film: string; onSaved: () => void }) {
-  const [text, setText] = useState('')
-  const [err, setErr] = useState('')
-  const save = async () => {
-    const r = await api('/animation/attach', { body: { film, prompt: text } })
-    if (!r.ok) return setErr(r.error)
-    onSaved()
-  }
-  return <div>
-    <p className="hint">這部是舊的，當初沒有記下分鏡和提示詞。你手上還有的話（例如聊天紀錄或筆記），貼在下面。存好之後會跟這部片連在一起，以後都看得到。</p>
-    <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="在這裡貼上製作提示詞…" style={{ width: '100%', fontSize: 13 }} />
-    <div className="row" style={{ marginTop: 4 }}><button type="button" className="btn small" disabled={text.trim().length < 20} onClick={save}>存下來</button>{err && <span className="err">{err}</span>}</div>
-  </div>
-}
-
 export function FilmGallery({ data, empty, reload }: { data: Archive | null; empty?: string; reload: () => void }) {
   const [err, setErr] = useState('')
   // the storyboard each film was made from: its idea and production prompt are what makes it reproducible
   const [boards, setBoards] = useState<Board[]>([])
-  const loadBoards = () => { api<AnimInfo>('/animation').then((d) => setBoards(d.boards)).catch(() => {}) }
-  useEffect(() => { loadBoards() }, [])
+  useEffect(() => { api<AnimInfo>('/animation').then((d) => setBoards(d.boards)).catch(() => {}) }, [])
   if (!data) return <p className="hint">讀取中…</p>
   const list = films(data)
   if (!list.length) return empty ? <p className="hint">{empty}</p> : null
@@ -278,9 +256,8 @@ export function FilmGallery({ data, empty, reload }: { data: Archive | null; emp
     <Cinema list={list.map((f) => {
       const b = boardOf(f)
       return { key: f.path, title: f.name.replace(/\.mp4$/i, ''), src: archiveSrc(f.path),
-        note: b ? undefined : '舊的：當初沒有記下分鏡和提示詞。可以按下面「補上製作提示詞」，把手上的提示詞貼進來。',
         actions: <><a className="btn small ghost" href={archiveSrc(f.path) + '?download'}>下載 MP4</a><button type="button" className="btn small ghost" onClick={() => reveal(f.path)}>打開位置</button><button type="button" className="link danger" onClick={() => recycle(f.path, f.name)}>丟回收筒</button></>,
-        see: b ? { label: '打開作品頁（設計與提示詞）', body: <FilmWork b={b} /> } : { label: '補上製作提示詞', body: <PasteRecord film={f.path} onSaved={loadBoards} /> } }
+        how: { k: 'file:' + f.path, body: b ? <FilmWork b={b} /> : undefined } }
     })} />
   </>
 }

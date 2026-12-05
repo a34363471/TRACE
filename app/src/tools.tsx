@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Tabs, useTab } from './tabs'
 import { VoicePick, VoiceSetup, type VoiceInfo } from './voice'
-import { Reveal } from './gallery'
+import { Reveal, type ToolWork } from './gallery'
+import { HowButton } from './worknotes'
+import { ImageWork, MusicWork, SpeakWork } from './workpage'
 import { StickerWorkshop } from './stickers'
 
 type Ready = Record<string, { ok: boolean; why?: string; note?: string }>
@@ -73,7 +75,7 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
             : kind === 'transcribe' ? <TextResult j={j} copy={copy} /> : <audio controls src={url(j)} />)}
           {j.status === 'running' && kind === 'image' && (j.files?.length ?? 0) > 0 && <small className="hint">已經畫好 {j.files!.length} 張</small>}
           {j.status === 'ready' && kind === 'speak' && j.heard && <small className="hint">語音辨識聽到：「{j.heard}」{j.match != null ? `（和原句吻合 ${Math.round(j.match * 100)}%）` : ''}</small>}
-          <div className="row">{j.status === 'ready' && <a className="btn small ghost" href={url(j, true)}>下載{(j.files?.length ?? 0) > 1 ? '第一張' : ''}</a>}{j.status === 'ready' && (j.files?.length ?? 0) > 1 && <a className="btn small ghost" href={`/tools/${encodeURIComponent(j.id)}/zip`}>全部下載（zip，{j.files!.length} 張）</a>}{j.status === 'ready' && kind === 'image' && j.file && <Reveal kind="tool" id={j.id} say={say} />}{j.status !== 'running' && <button className="link danger" onClick={() => del(j)}>丟到回收筒</button>}</div>
+          <div className="row">{j.status === 'ready' && j.kind !== 'transcribe' && <HowButton k={'tool:' + j.id} title={j.brief.prompt || j.brief.text || '作品'}>{kind === 'image' ? <ImageWork j={j as unknown as ToolWork} /> : kind === 'music' ? <MusicWork j={j as unknown as ToolWork} /> : <SpeakWork j={j as unknown as ToolWork} />}</HowButton>}{j.status === 'ready' && <a className="btn small ghost" href={url(j, true)}>下載{(j.files?.length ?? 0) > 1 ? '第一張' : ''}</a>}{j.status === 'ready' && (j.files?.length ?? 0) > 1 && <a className="btn small ghost" href={`/tools/${encodeURIComponent(j.id)}/zip`}>全部下載（zip，{j.files!.length} 張）</a>}{j.status === 'ready' && kind === 'image' && j.file && <Reveal kind="tool" id={j.id} say={say} />}{j.status !== 'running' && <button className="link danger" onClick={() => del(j)}>丟到回收筒</button>}</div>
         </div>
       ))}
     </div>

@@ -5,6 +5,8 @@ import { api, uploadVideo } from './api'
 import { VoiceSetup, type VoiceInfo } from './voice'
 import { AnimBoards } from './anim'
 import { MyFilms } from './gallery'
+import { HowButton } from './worknotes'
+import { VideoWork } from './workpage'
 import { Tabs, useTab } from './tabs'
 import { FootageJobs } from './footage'
 
@@ -38,6 +40,7 @@ export function VideoCard({ v, onDelete, onLearn, learned }: { v: Video; onDelet
         <small>{secs(v.duration)}{v.width ? `・${v.width}×${v.height}` : ''}{v.style ? `・風格：${v.style.replace(/（學自[^）]*）/, '').replace('舞台型教學片', '舞台教學片')}` : ''}・{v.source === 'generated' ? 'TRACE 產生' : '放進來的影片'}</small>
         {v.note && <p className="hint">{v.note}</p>}
         <div className="row">
+          <HowButton k={'video:' + v.id} title={v.title}><VideoWork id={v.id} src={vsrc(v, 'video.mp4')} fallbackTitle={v.title} /></HowButton>
           <a className="btn small ghost" href={vsrc(v, 'video.mp4') + '?download'}>下載 MP4</a>
           {onLearn && <button className="btn small" onClick={onLearn} disabled={learned}>{learned ? '已學成風格' : '🎓 學成風格＋專業分析'}</button>}
           {onDelete && <button className="link danger" onClick={onDelete}>丟到回收筒</button>}

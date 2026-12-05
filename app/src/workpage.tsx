@@ -222,11 +222,3 @@ function EditWork({ d, media, fallbackTitle }: { d: VideoWorkData; media: ReactN
   />
 }
 
-/** A button that opens a work page under its own row; the page is drawn only when it is open. */
-export function WorkToggle({ label, children }: { label: string; children: ReactNode }) {
-  const [on, setOn] = useState(false)
-  return <>
-    <div className="row" style={{ marginTop: 6 }}><button type="button" className="btn small" onClick={() => setOn(!on)}>{on ? '收起作品頁' : label}</button></div>
-    {on && <div style={{ width: '100%', textAlign: 'left' }}>{children}</div>}
-  </>
-}

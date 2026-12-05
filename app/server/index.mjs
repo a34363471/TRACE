@@ -17,6 +17,7 @@ import { FAMILIES as DECK_FAMILIES } from './deck/families.mjs'
 import { makeToolJobs } from './tools.mjs'
 import { askOnce, CHARACTER_OPENING } from './ask.mjs'
 import { makeStickers } from './stickers.mjs'
+import { makeWorkNotes } from './worknotes.mjs'
 import { makeVoices } from './voices.mjs'
 import { makeExporter } from './export.mjs'
 import { routeIntent } from './intent.mjs'
@@ -797,6 +798,11 @@ route('GET', '/api/skills/:name', async (req, p, url) => { // the full manual, t
 })
 route('GET', '/api/videos', async () => videoList())
 route('GET', '/api/archive', async () => archiveList(ARCHIVE_DIR))
+// 作品頁: the prompt and the way each work was made (kept in 我的檔案/5_製作筆記)
+const NOTES_DIR = path.join(MY_DIR, '5_製作筆記')
+const workNotes = makeWorkNotes(NOTES_DIR)
+route('GET', '/api/worknote', async (req) => workNotes.get(new URL(req.url, 'http://local').searchParams.get('key') || ''))
+route('POST', '/api/worknote', async (req) => workNotes.save(await json(req)))
 // 做好的作品: show in File Explorer, move to the Recycle Bin (the UI asks first), and a PDF preview of PPTX/Word made on this PC
 const insideArchive = (rel) => { const f = path.resolve(ARCHIVE_DIR, ...String(rel || '').split('/')); return f.startsWith(path.resolve(ARCHIVE_DIR) + path.sep) && fs.existsSync(f) ? f : null }
 route('POST', '/api/archive/reveal', async (req) => { const f = insideArchive((await json(req)).path); if (!f) return { ok: false, error: '找不到這個檔案。' }
@@ -1306,6 +1312,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/archive-preview/')) { const [k] = url.pathname.split('/').slice(2); const f = /^[a-f0-9]{16}$/.test(k) ? path.join(PREVIEW_DIR, k, 'preview.pdf') : null
       if (!f || !fs.existsSync(f)) return send(res, 404, 'not found', 'text/plain'); res.writeHead(200, { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store' }); return pipeline(fs.createReadStream(f), res, () => {}) }
+    if (url.pathname.startsWith('/notes/')) return serveArchive(NOTES_DIR, req, res, url) // storyboard pages shown on a 作品頁, read-only
     if (url.pathname.startsWith('/archive/')) return serveArchive(ARCHIVE_DIR, req, res, url) // finished works in 成果/, read-only
     if (url.pathname.startsWith('/models/')) { // demo images / sounds of the local AI models
       const parts = url.pathname.split('/').slice(2).map((x) => decodeURIComponent(x))

@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url'
 
 // the caption (meme name, pixel look A) is drawn by sticker_caption.py, never by the AI
 const CAPTION_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sticker_caption.py')
-export const PACK_DIR = ['4_做好的作品', 'TRACE貼圖第一彈'] // inside 我的檔案; the finished, captioned pictures
+export const PACK_PARENT = '4_做好的作品' // inside 我的檔案; each set of finished, captioned pictures is a folder in it
+const DIGITS = '一二三四五六七八九'
+export const chineseNumber = (n) => (n < 10 ? DIGITS[n - 1] : `${n < 20 ? '' : DIGITS[Math.floor(n / 10) - 1]}十${n % 10 ? DIGITS[(n % 10) - 1] : ''}`)
 
 export const REFERENCE_NAME = '2_Q版原圖.png'
 export const REFERENCE_DIR = ['4_做好的作品', 'TRACE角色素材'] // inside 我的檔案
@@ -197,7 +199,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       '## 怎麼照做', '',
       '1. 把參考照片放進 我的檔案／4_做好的作品／TRACE角色素材。',
       '2. 在 TRACE 的「貼圖工作台」按「把還沒做的做完」。每張用上面記錄的 seed（沒有記錄的會用新 seed）。',
-      '3. 想換某一張的梗方向：在那張卡片的「改這張的梗方向」改掉，按「重做這張」。其他張不會跟著變。',
+      '3. 想重畫某一張：在「做新的一彈」裡那張下面按「重畫」。其他張不會跟著變。',
       '4. 同一批要完全照原樣重現，需要每張的提示詞和 seed 都記著（set.json 裡 madePrompt 與 seed）。舊圖沒有記錄，無法照原樣重現。', '',
     ]
     return lines.join('\n')
@@ -262,7 +264,9 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       const ready = chosen.filter((x) => x.status === 'ready' && fs.existsSync(path.join(pics, x.id + '.png')))
       const skipped = chosen.filter((x) => !ready.includes(x)).map((x) => x.id)
       if (!ready.length) return { ok: false, error: '選取的貼圖還沒有做好的，先做好再輸出。' }
-      const dir = path.join(myDir, ...PACK_DIR)
+      // every pick becomes its own new set: 第一彈, 第二彈… (an existing folder is never touched)
+      let no = 1, dir
+      do dir = path.join(myDir, PACK_PARENT, `TRACE貼圖第${chineseNumber(no++)}彈`); while (fs.existsSync(dir))
       fs.mkdirSync(dir, { recursive: true })
       const made = [], failed = []
       for (const it of ready) {

@@ -13,6 +13,7 @@ import { SkillBook } from './skillbook'
 import { Guide } from './guide'
 import { Videos, type Video } from './videos'
 import { ArchiveList, type Archive } from './archive'
+import { HowButton } from './worknotes'
 import { Tools } from './tools'
 
 type Ctx = { state: State | null; refresh: () => void; say: (t: string) => void; close: () => void; open: (p: PageKey) => void; setTheme: (t: string) => void; setAtDesk: (v: boolean) => void }
@@ -234,7 +235,7 @@ function DeckGallery({ ctx, decks }: { ctx: Ctx; decks: DeckSet[] }) {
         {html && <button className="btn" onClick={() => setViewing({ title: d.title, url: src(d, html) })}>播放</button>}</header>
       {dir ? <div className="minis">{dir.slides.slice(0, 3).map((x) => <div key={x} className="mini"><Slide url={src(d, x)} /></div>)}</div>
         : html && <div className="minis">{[1, 2, 3].map((n) => <div key={n} className="mini"><Slide url={src(d, html) + `?static=1&slide=${n}`} /></div>)}</div>}
-      <div className="finals">{pptx && <a className="btn small ghost" href={src(d, pptx)}>下載 PPTX</a>}<Reveal kind="deck" id={d.id} say={ctx.say} /><button className="link danger" onClick={() => remove(d)}>丟到回收筒</button></div>
+      <div className="finals">{pptx && <a className="btn small ghost" href={src(d, pptx)}>下載 PPTX</a>}<HowButton k={'deck:' + d.id} title={d.title} /><Reveal kind="deck" id={d.id} say={ctx.say} /><button className="link danger" onClick={() => remove(d)}>丟到回收筒</button></div>
     </section>
   })}{viewing && <DeckViewer {...viewing} onClose={() => setViewing(null)} />}</div>
 }
@@ -248,7 +249,8 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   const [provider, setProvider] = useState(ctx.state?.settings.provider || 'claude')
   const [decks, setDecks] = useState<DeckSet[] | null>(null)
   const [videos, setVideos] = useState<Video[] | null>(null)
-  const [tab, setTab] = useTab('outputs', 'decks')
+  const [saved, setTab] = useTab('outputs', 'decks')
+  const tab = saved === 'archive' ? 'decks' : saved // the old 「其他」 tab is gone
   const [archive, setArchive] = useState<Archive | null>(null)
   const [works, setWorks] = useState<ToolWork[] | null>(null)
   const loadWorks = () => api<{ jobs: ToolWork[] }>('/tools').then((d) => setWorks(d.jobs)).catch(() => setWorks([]))
@@ -278,7 +280,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   const saveEdit = async () => { await api(`/outputs/${sel.id}`, { method: 'PUT', body: { content: sel.content, title: sel.title } }); setEditing(false); load() }
   const del = async () => { if (!confirm(`要把「${sel.title}」丟到資源回收筒嗎？（清空回收筒前都找得回來）`)) return; await api(`/outputs/${sel.id}`, { method: 'DELETE' }); setSel(null); load(); ctx.refresh() }
   const ev = sel?.evaluation
-  // every finished file goes to the tab for its kind automatically; 「其他」 only keeps what fits none of them
+  // every finished file goes to the tab for its kind automatically
   const isFilmGroup = (g: string) => /^(動畫|ClaudeAnimationBase)/.test(g)
   const pick = (kinds: string[], groupOk: (g: string) => boolean = () => true): Archive | null => archive && {
     ...archive, groups: archive.groups.filter((g) => groupOk(g.name)).map((g) => ({ ...g, files: g.files.filter((f) => kinds.includes(f.kind)) })).filter((g) => g.files.length),
@@ -288,23 +290,19 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   const textArc = pick(['doc', 'pdf', 'play', 'text'])
   const musArc = pick(['music'])
   const vidArc = pick(['video'], (g) => !isFilmGroup(g))
-  const sortedKinds = ['image', 'slides', 'doc', 'pdf', 'play', 'video', 'text', 'music']
-  const otherArc = archive && { ...archive, groups: archive.groups.map((g) => ({ ...g, files: g.files.filter((f) => !sortedKinds.includes(f.kind)) })).filter((g) => g.files.length) }
   const n = (a: Archive | null) => (a ? a.groups.reduce((k, g) => k + g.files.length, 0) : 0)
   return (
     <div>
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'decks', label: '簡報', count: (decks ? decks.filter((d) => d.finals.length).length : 0) + n(slidesArc) },
         { key: 'videos', label: '影片', count: (videos?.length ?? 0) + n(vidArc) }, { key: 'films', label: '動畫片', count: archive ? films(archive).length : undefined },
         { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'voices', label: '聲音', count: count('speak', 'transcribe') },
-        { key: 'text', label: '報告與文字', count: list.length + n(textArc) },
-        { key: 'archive', label: '其他', count: n(otherArc) }]} />
-      {tab === 'archive' && (n(otherArc) ? <ArchiveList data={otherArc} reload={() => api<Archive>('/archive').then(setArchive)} /> : <p className="hint">其他的都已經放進上面的分類了。</p>)}
+        { key: 'text', label: '報告與文字', count: list.length + n(textArc) }]} />
       {tab === 'decks' && (decks ? <DeckGallery ctx={ctx} decks={decks} /> : <p className="hint">讀取中…</p>)}
       {tab === 'decks' && n(slidesArc) > 0 && <ArchiveList data={slidesArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'videos' && (!videos ? <p className="hint">讀取中…</p> : !videos.length ? <Empty icon="video">還沒有影片。<button className="link" onClick={() => ctx.open('videos')}>去做影片 →</button></Empty> : <Cinema list={videos.map((v) => ({ key: v.id, title: v.title, src: `/videos/${encodeURIComponent(v.id)}/video.mp4`, poster: v.poster ? `/videos/${encodeURIComponent(v.id)}/poster.jpg` : undefined,
         info: `${v.duration ? `${Math.round(v.duration)} 秒` : ''}${v.source === 'generated' ? '・TRACE 產生' : '・放進來的影片'}`, note: v.note,
         // the settings it was made with are read here, in the app; nothing is made again unless the file is gone
-        see: { label: '打開作品頁（設計與提示詞）', body: <VideoWork id={v.id} src={`/videos/${encodeURIComponent(v.id)}/video.mp4`} fallbackTitle={v.title} /> },
+        how: { k: 'video:' + v.id, body: <VideoWork id={v.id} src={`/videos/${encodeURIComponent(v.id)}/video.mp4`} fallbackTitle={v.title} /> },
         actions: <><a className="btn small ghost" href={`/videos/${encodeURIComponent(v.id)}/video.mp4?download`}>下載 MP4</a>{v.redo && <button className="btn small ghost" onClick={() => api<{ ok: boolean; markdown?: string; error?: string }>(`/videos/${encodeURIComponent(v.id)}/recipe`).then((r) => r.ok && r.markdown ? downloadText(`${v.title}_製作設定.md`, r.markdown) : setErr(r.error || '沒有下載到。'))}>下載製作設定</button>}<Reveal kind="video" id={v.id} say={ctx.say} /><Trash name={v.title} path={`/videos/${encodeURIComponent(v.id)}`} done={loadVideos} /></> }))} />)}
       {tab === 'videos' && n(vidArc) > 0 && <ArchiveList data={vidArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'films' && <FilmGallery data={archive} reload={() => api<Archive>('/archive').then(setArchive)} empty="還沒有動畫片。到「做影片」選「動畫片」，先寫分鏡再畫。" />}
@@ -312,7 +310,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
       {tab === 'films' && <AnimBoards say={ctx.say} tick={0} />}
       {tab === 'music' && <ToolGallery jobs={works} kinds={['music']} reload={loadWorks} empty="還沒有做好的音樂。" onMake={() => toTool('music')} say={ctx.say} />}
       {tab === 'music' && n(musArc) > 0 && <ArchiveList data={musArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
-      {tab === 'images' && <ToolGallery jobs={works} kinds={['image']} reload={loadWorks} empty="還沒有做好的圖片。" onMake={() => toTool('image')} say={ctx.say} />}
+      {tab === 'images' && (!!count('image') || !n(imgArc)) && <ToolGallery jobs={works} kinds={['image']} reload={loadWorks} empty="還沒有做好的圖片。" onMake={() => toTool('image')} say={ctx.say} />}
       {tab === 'images' && n(imgArc) > 0 && <ArchiveList data={imgArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'voices' && <ToolGallery jobs={works} kinds={['speak', 'transcribe']} reload={loadWorks} empty="還沒有唸好的聲音或轉好的文字。" onMake={() => toTool('voice')} say={ctx.say} />}
       {tab === 'text' && !list.length && !n(textArc) && <Empty icon="slides">還沒有報告或文字成果。<button className="link" onClick={() => ctx.open('studio')}>去創作室 →</button></Empty>}
@@ -329,6 +327,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
           <select className="savepick" value="" aria-label="存到作品資料夾並打開位置" onChange={(e) => { if (e.target.value) saveFile(e.target.value) }}><option value="">打開位置…</option><option value="docx">存成 Word 並打開</option><option value="pdf">存成 PDF 並打開</option></select>
           {editing ? <button className="btn small" onClick={saveEdit}>儲存</button> : <button className="btn ghost small" onClick={() => setEditing(true)}>修改</button>}
           <button className="btn ghost small" onClick={del}>刪除</button>
+          <HowButton key={sel.id} k={'output:' + sel.id} title={sel.title} />
         </div>
         {editing ? <textarea className="doc" value={sel.content} onChange={(e) => setSel({ ...sel, content: e.target.value })} /> : <div className="doc"><Md text={sel.content} /></div>}
         <div className="row">{busy ? <Busy text="TRACE 正在仔細檢查…" /> : <><ProviderPick value={provider} onChange={setProvider} /><button className="btn" onClick={evaluate}>{ev ? '重新評估' : '請 AI 評估'}</button></>}</div>

@@ -32,3 +32,30 @@
 .wp-media img{display:block;max-width:100%;max-height:560px;margin:14px auto 0;border-radius:12px;border:1px solid var(--wp-line);background:#000}
 .wp-media audio{width:100%;margin-top:14px;display:block}
 .wp-thumb{flex:none;width:96px;height:auto;border-radius:10px;border:1px solid var(--wp-line);background:#000;object-fit:contain;align-self:flex-start}
+.wp-own .wp-section:first-child h4{margin-top:4px}
+.wp .wp-own{margin:20px 0 0;padding:0;background:none}
+.how-body>.wp{margin:0 0 4px}
+.how-back{position:fixed;inset:0;z-index:2000;background:#05080fcc;display:grid;place-items:center;padding:24px}
+.how-box{width:min(1180px,100%);height:100%;display:flex;flex-direction:column;background:#0d1220;color:#e8ecf6;border:1px solid #2a3452;border-radius:18px;overflow:hidden;text-align:left}
+.how-box>header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #2a3452}
+.how-box>header b{flex:1;min-width:0;font-size:19px;overflow-wrap:anywhere}
+.how-box>header small{margin-left:10px;color:#9aa6c4;font-size:13px;font-weight:400}
+.how-box>header .btn.ghost{color:#e8ecf6}
+.how-body{flex:1;overflow:auto;padding:4px 20px 28px}
+.how-body .wp{padding-left:0;padding-right:0}
+.wp-board{width:100%;height:70vh;border:1px solid var(--wp-line);border-radius:14px;background:var(--wp-bg)}
+.wp details.wp-prompt summary{cursor:pointer;color:var(--wp-key);font-weight:700;font-size:14px}
+.wp-doc{margin-top:8px;font-size:14.5px;color:#c9d2ea;line-height:1.8}
+.wp-doc>div{margin:10px 0}
+.wp-doc h5{font-size:16px;margin:14px 0 4px;color:var(--wp-tx)}
+.wp-doc p{margin:2px 0}
+.wp-doc li{margin-left:20px}
+.wp-edit label{display:block;font-size:14px;color:var(--wp-mut);margin-bottom:10px}
+.wp-edit textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;background:#0a0f1c;color:var(--wp-tx);border:1px solid var(--wp-line);border-radius:10px;padding:10px 12px;font:inherit;line-height:1.7}
+.wp-actions .btn.ghost{color:var(--wp-tx)}
+.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin:12px 0}
+.cover{display:flex;flex-direction:column;gap:6px;align-items:center;padding:10px;border:2px solid #8884;border-radius:16px;background:none;color:inherit;font:inherit;cursor:pointer}
+.cover:hover,.cover.on{border-color:#7cc7ff}
+.cover img{width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:10px;background:#fff}
+.cover small{opacity:.7}
+.cover.add{justify-content:center;border-style:dashed;min-height:200px}
