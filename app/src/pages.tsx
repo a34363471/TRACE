@@ -276,23 +276,41 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   const saveEdit = async () => { await api(`/outputs/${sel.id}`, { method: 'PUT', body: { content: sel.content, title: sel.title } }); setEditing(false); load() }
   const del = async () => { if (!confirm(`要把「${sel.title}」丟到資源回收筒嗎？（清空回收筒前都找得回來）`)) return; await api(`/outputs/${sel.id}`, { method: 'DELETE' }); setSel(null); load(); ctx.refresh() }
   const ev = sel?.evaluation
+  // every finished file goes to the tab for its kind automatically; 「其他」 only keeps what fits none of them
+  const isFilmGroup = (g: string) => /^(動畫|ClaudeAnimationBase)/.test(g)
+  const pick = (kinds: string[], groupOk: (g: string) => boolean = () => true): Archive | null => archive && {
+    ...archive, groups: archive.groups.filter((g) => groupOk(g.name)).map((g) => ({ ...g, files: g.files.filter((f) => kinds.includes(f.kind)) })).filter((g) => g.files.length),
+  }
+  const imgArc = pick(['image'])
+  const slidesArc = pick(['slides'])
+  const textArc = pick(['doc', 'pdf', 'play', 'text'])
+  const musArc = pick(['music'])
+  const vidArc = pick(['video'], (g) => !isFilmGroup(g))
+  const sortedKinds = ['image', 'slides', 'doc', 'pdf', 'play', 'video', 'text', 'music']
+  const otherArc = archive && { ...archive, groups: archive.groups.map((g) => ({ ...g, files: g.files.filter((f) => !sortedKinds.includes(f.kind)) })).filter((g) => g.files.length) }
+  const n = (a: Archive | null) => (a ? a.groups.reduce((k, g) => k + g.files.length, 0) : 0)
   return (
     <div>
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'decks', label: '簡報', count: decks ? decks.filter((d) => d.finals.length).length : undefined },
-        { key: 'videos', label: '影片', count: videos?.length }, { key: 'films', label: '動畫片', count: archive ? films(archive).length : undefined },
-        { key: 'music', label: '音樂', count: count('music') }, { key: 'images', label: '圖片', count: count('image') }, { key: 'voices', label: '聲音', count: count('speak', 'transcribe') },
-        { key: 'text', label: '報告與文字', count: list.length },
-        { key: 'archive', label: '之前的成果', count: archive?.groups.reduce((n, g) => n + g.files.length, 0) }]} />
-      {tab === 'archive' && <ArchiveList data={archive} reload={() => api<Archive>('/archive').then(setArchive)} />}
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'decks', label: '簡報', count: (decks ? decks.filter((d) => d.finals.length).length : 0) + n(slidesArc) },
+        { key: 'videos', label: '影片', count: (videos?.length ?? 0) + n(vidArc) }, { key: 'films', label: '動畫片', count: archive ? films(archive).length : undefined },
+        { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'voices', label: '聲音', count: count('speak', 'transcribe') },
+        { key: 'text', label: '報告與文字', count: list.length + n(textArc) },
+        { key: 'archive', label: '其他', count: n(otherArc) }]} />
+      {tab === 'archive' && (n(otherArc) ? <ArchiveList data={otherArc} reload={() => api<Archive>('/archive').then(setArchive)} /> : <p className="hint">其他的都已經放進上面的分類了。</p>)}
       {tab === 'decks' && (decks ? <DeckGallery ctx={ctx} decks={decks} /> : <p className="hint">讀取中…</p>)}
+      {tab === 'decks' && n(slidesArc) > 0 && <ArchiveList data={slidesArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'videos' && (!videos ? <p className="hint">讀取中…</p> : !videos.length ? <Empty icon="video">還沒有影片。<button className="link" onClick={() => ctx.open('videos')}>去做影片 →</button></Empty> : <Cinema list={videos.map((v) => ({ key: v.id, title: v.title, src: `/videos/${encodeURIComponent(v.id)}/video.mp4`, poster: v.poster ? `/videos/${encodeURIComponent(v.id)}/poster.jpg` : undefined,
         info: `${v.duration ? `${Math.round(v.duration)} 秒` : ''}${v.source === 'generated' ? '・TRACE 產生' : '・放進來的影片'}`, note: v.note,
         actions: <><a className="btn small ghost" href={`/videos/${encodeURIComponent(v.id)}/video.mp4?download`}>下載 MP4</a><Reveal kind="video" id={v.id} say={ctx.say} /><Trash name={v.title} path={`/videos/${encodeURIComponent(v.id)}`} done={loadVideos} /></> }))} />)}
+      {tab === 'videos' && n(vidArc) > 0 && <ArchiveList data={vidArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'films' && <FilmGallery data={archive} reload={() => api<Archive>('/archive').then(setArchive)} empty="還沒有動畫片。到「做影片」選「動畫片」，先寫分鏡再畫。" />}
       {tab === 'music' && <ToolGallery jobs={works} kinds={['music']} reload={loadWorks} empty="還沒有做好的音樂。" onMake={() => toTool('music')} say={ctx.say} />}
+      {tab === 'music' && n(musArc) > 0 && <ArchiveList data={musArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'images' && <ToolGallery jobs={works} kinds={['image']} reload={loadWorks} empty="還沒有做好的圖片。" onMake={() => toTool('image')} say={ctx.say} />}
+      {tab === 'images' && n(imgArc) > 0 && <ArchiveList data={imgArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'voices' && <ToolGallery jobs={works} kinds={['speak', 'transcribe']} reload={loadWorks} empty="還沒有唸好的聲音或轉好的文字。" onMake={() => toTool('voice')} say={ctx.say} />}
-      {tab === 'text' && !list.length && <Empty icon="slides">還沒有報告或文字成果。<button className="link" onClick={() => ctx.open('studio')}>去創作室 →</button></Empty>}
+      {tab === 'text' && !list.length && !n(textArc) && <Empty icon="slides">還沒有報告或文字成果。<button className="link" onClick={() => ctx.open('studio')}>去創作室 →</button></Empty>}
+      {tab === 'text' && n(textArc) > 0 && <ArchiveList data={textArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
     {tab === 'text' && !!list.length && <div className="desk"><div className="split">
       <div className="list">{list.map((o) => <button key={o.id} className={sel?.id === o.id ? 'li on' : 'li'} onClick={() => openOut(o.id)}><b>{o.title}</b><small>{o.kind}·{o.created_at.slice(5, 16)}{o.evaluated ? '·已評估' : ''}</small></button>)}</div>
       {sel && <div className="grow">

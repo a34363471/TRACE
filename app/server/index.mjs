@@ -15,7 +15,8 @@ import { recipeOf } from './deck/recipe.mjs'
 import { STYLES as DECK_STYLES, byId as deckStyle } from './deck/styles.mjs'
 import { FAMILIES as DECK_FAMILIES } from './deck/families.mjs'
 import { makeToolJobs } from './tools.mjs'
-import { askOnce } from './ask.mjs'
+import { askOnce, CHARACTER_OPENING } from './ask.mjs'
+import { makeStickers } from './stickers.mjs'
 import { makeVoices } from './voices.mjs'
 import { makeExporter } from './export.mjs'
 import { routeIntent } from './intent.mjs'
@@ -953,6 +954,11 @@ const topicJobs = makeTopicJobs({ videosDir: VIDEOS_DIR, runAI, usageFor: (ids) 
 setTimeout(() => topicJobs.recover(), 0)
 // 小工具: music, pictures, my-voice reading, speech-to-text — all on this PC, one at a time, started only by the user's button
 const toolJobs = makeToolJobs({ toolsDir: path.join(DATA_DIR, 'tools'), voiceProfile, pronFile: PRON_FILE, ttsDir: () => TTS_DIR })
+const stickers = makeStickers({ dataDir: DATA_DIR, myDir: MY_DIR, toolJobs, opening: CHARACTER_OPENING })
+route('GET', '/api/stickers', async () => stickers.list())
+route('POST', '/api/stickers/one', async (req) => { const b = await json(req); return stickers.one(String(b.id || ''), b.mode === 'new' ? 'new' : 'reproduce') })
+route('POST', '/api/stickers/all', async (req) => { const b = await json(req); return stickers.all(b.mode === 'new' ? 'new' : 'reproduce', b.which === 'all' ? 'all' : 'unfinished') })
+route('POST', '/api/stickers/stop', async () => ({ ok: stickers.stop() }))
 setTimeout(() => toolJobs.recover(), 0)
 const TOOL_UPLOADS = path.join(DATA_DIR, 'tool-uploads')
 route('GET', '/api/tools', async () => ({ ready: toolJobs.ready(), running: toolJobs.active, jobs: toolJobs.list() }))
@@ -980,7 +986,7 @@ async function toolZip(id) {
 route('POST', '/api/tools/:kind', async (req, p) => {
   const b = await json(req), kind = p.kind
   const brief = kind === 'music' ? { prompt: String(b.prompt || '').trim().slice(0, 400), seconds: Math.min(180, Math.max(10, Number(b.seconds) || 30)) }
-    : kind === 'image' ? { prompt: String(b.prompt || '').trim().slice(0, 600), size: ['square', 'wide', 'tall'].includes(b.size) ? b.size : 'square', count: Math.max(1, Math.floor(Number(b.count)) || 1) }
+    : kind === 'image' ? { prompt: String(b.prompt || '').trim().slice(0, 600), size: ['square', 'wide', 'tall'].includes(b.size) ? b.size : 'square', count: Math.max(1, Math.floor(Number(b.count)) || 1), ...(Number.isFinite(Number(b.seed)) && b.seed !== null && b.seed !== '' ? { seed: Math.floor(Number(b.seed)) } : {}) }
     : kind === 'speak' ? { text: String(b.text || '').trim().slice(0, 200), voiceId: voices.read(b.voiceId)?.id || voiceProfile()?.id, voiceName: (voiceProfile(voices.read(b.voiceId)?.id))?.name } : {}
   if ((kind === 'music' || kind === 'image') && !brief.prompt) return { ok: false, error: '請先寫一句描述。' }
   if (kind === 'speak' && brief.text.length < 2) return { ok: false, error: '請寫要唸的句子。' }
@@ -1262,6 +1268,11 @@ const server = http.createServer(async (req, res) => {
       const name = dir && fs.existsSync(dir) && fs.readdirSync(dir).find((x) => x.startsWith(m[2] + '-') && x.endsWith('.jpg'))
       if (!name) return send(res, 404, 'not found', 'text/plain')
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=3600' }); return res.end(fs.readFileSync(path.join(dir, name)))
+    }
+    if (url.pathname.startsWith('/stickers/')) { // 貼圖工作台 pictures (an <img> cannot send x-trace, so it is served here, like /tools/)
+      const f = stickers.picPath(decodeURIComponent(url.pathname.split('/')[2] || ''))
+      if (!f || !fs.existsSync(f)) return send(res, 404, 'not found', 'text/plain')
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }); return res.end(fs.readFileSync(f))
     }
     if (url.pathname.startsWith('/tools/')) { // results of 小工具 (music, pictures, voice, text); ?download saves it
       const [id, file] = url.pathname.split('/').slice(2).map((x) => decodeURIComponent(x))

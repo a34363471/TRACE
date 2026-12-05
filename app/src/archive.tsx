@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from './api'
 
-export type Archive = { found: boolean; dir: string; groups: { name: string; files: { path: string; name: string; kind: 'play' | 'video' | 'slides' | 'doc' | 'pdf' | 'image'; size: number }[] }[] }
+export type Archive = { found: boolean; dir: string; groups: { name: string; files: { path: string; name: string; kind: 'play' | 'video' | 'slides' | 'doc' | 'pdf' | 'image' | 'text' | 'music'; size: number }[] }[] }
 
 const src = (p: string) => `/archive/${p.split('/').map(encodeURIComponent).join('/')}`
 const mb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
@@ -14,7 +14,7 @@ export function ArchiveList({ data, reload }: { data: Archive | null; reload?: (
   const [msg, setMsg] = useState('')
   // everything opens inside TRACE: HTML as a page, PPTX/Word as a PDF made on this PC
   const open = async (f: { path: string; name: string; kind: string }) => {
-    if (f.kind === 'play' || f.kind === 'pdf' || f.kind === 'image') return setView({ name: f.name, url: src(f.path) })
+    if (f.kind === 'play' || f.kind === 'pdf' || f.kind === 'image' || f.kind === 'text' || f.kind === 'music') return setView({ name: f.name, url: src(f.path) })
     setMsg('準備預覽中（在這台電腦轉成 PDF，第一次要幾秒）…')
     const r = await api('/archive/preview', { body: { path: f.path } }); setMsg(r.ok ? '' : r.error)
     if (r.ok) setView({ name: f.name, url: r.url })

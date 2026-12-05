@@ -5,6 +5,7 @@ import { api } from './api'
 import { Tabs, useTab } from './tabs'
 import { VoicePick, VoiceSetup, type VoiceInfo } from './voice'
 import { Reveal } from './gallery'
+import { StickerWorkshop } from './stickers'
 
 type Ready = Record<string, { ok: boolean; why?: string; note?: string }>
 type Job = { id: string; kind: string; status: 'running' | 'ready' | 'error'; progress?: string | null; error?: string; file?: string; files?: string[]; text?: string; seconds?: number; at: string; match?: number | null; heard?: string | null
@@ -150,7 +151,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
   }
   const can = (k: string) => data?.ready[k]
   const Blocked = ({ k }: { k: string }) => (can(k) && !can(k)!.ok ? <p className="hint">⚠️ {can(k)!.why}</p> : null)
-  const tabs = [{ key: 'ask', label: '問答・找梗', icon: '💬' }, { key: 'voice', label: '錄我的聲音', icon: '🎙️' }, { key: 'music', label: 'AI 配樂', icon: '🎵' }, { key: 'image', label: '生圖・改圖', icon: '🖼️' }, { key: 'transcribe', label: '語音轉文字', icon: '📝' }]
+  const tabs = [{ key: 'ask', label: '問答・找梗', icon: '💬' }, { key: 'voice', label: '錄我的聲音', icon: '🎙️' }, { key: 'music', label: 'AI 配樂', icon: '🎵' }, { key: 'image', label: '生圖・改圖', icon: '🖼️' }, { key: 'sticker', label: '貼圖工作台', icon: '🧩' }, { key: 'transcribe', label: '語音轉文字', icon: '📝' }]
 
   return (
     <div className="tools">
@@ -209,6 +210,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
         </div>
         {data && <Results jobs={data.jobs} kind="image" reload={load} say={say} />}
       </>}
+      {tab === 'sticker' && <StickerWorkshop />}
       {tab === 'transcribe' && <>
         <div className="toolform">
           <Files accept="audio/*,video/*" max={1} files={txtFiles} setFiles={setTxtFiles} upload={txtUp} label="把錄音或影片拖進來，或點這裡選" />

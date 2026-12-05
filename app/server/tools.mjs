@@ -92,11 +92,14 @@ export function makeToolJobs({ toolsDir, voiceProfile, pronFile = '', ttsDir = (
     }
     // count = how many pictures this job makes, one after another (each with its own random seed); the model stays loaded between them
     const n = Math.max(1, Math.floor(Number(b.count)) || 1)
-    const made = [], raws = []
+    const made = [], raws = [], seeds = []
     for (let k = 1; k <= n; k++) {
       const label = n > 1 ? `第 ${k}／${n} 張：` : ''
       save(id, { progress: label + '送出圖片' })
-      const q = await fetch(COMFY + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: imageGraph(prompt, names, Math.floor(Math.random() * 2 ** 31), w, h) }) }).then((x) => x.json())
+      // a fixed seed (from a saved recipe) makes the same picture again; otherwise a new random seed, which is written down
+      const seed = b.seed !== undefined && k === 1 ? Number(b.seed) : Math.floor(Math.random() * 2 ** 31)
+      seeds.push(seed)
+      const q = await fetch(COMFY + '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: imageGraph(prompt, names, seed, w, h) }) }).then((x) => x.json())
       if (!q.prompt_id) throw new Error('ComfyUI 不接受這個工作：' + JSON.stringify(q.error || q).slice(0, 300))
       save(id, { progress: label + '畫圖中（第一次要載入模型，比較久）' })
       const name = k === 1 ? 'image.png' : `image-${k}.png`
@@ -106,9 +109,9 @@ export function makeToolJobs({ toolsDir, voiceProfile, pronFile = '', ttsDir = (
       const cut = name.replace(/\.png$/, '-cut.png')
       const c = await proc('python', [path.join(HERE, 'cutout.py'), path.join(dir, name), path.join(dir, cut)]).catch(() => ({ ok: false }))
       made.push(c.ok && fs.existsSync(path.join(dir, cut)) ? cut : name)
-      save(id, { file: made[0], files: [...made], raw: [...raws] })
+      save(id, { file: made[0], files: [...made], raw: [...raws], seeds: [...seeds] })
     }
-    return { file: made[0], files: made, raw: raws }
+    return { file: made[0], files: made, raw: raws, seeds }
   }
 
   /** wait for one ComfyUI run to finish and save its picture to target */
