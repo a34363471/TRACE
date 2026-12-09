@@ -278,7 +278,7 @@ async function pptxText(file) {
 }
 
 import { ANALYZE, APP_FACTS, APP_GUIDE, GO_KEYS, CHAT_LIMITS, CHAT_PERSONA, CREATE, PERSONA, REQUIREMENTS } from './prompts.mjs'
-import { OUTLINE, PLAIN_OUTLINE, cleanOutline, likedCard, skeletonKey } from './story.mjs'
+import { OUTLINE, PLAIN_OUTLINE, cleanOutline, extraFacts, likedCard, skeletonKey } from './story.mjs'
 const ANALYZE_VERSION = crypto.createHash('sha256').update(ANALYZE.toString() + PERSONA).digest('hex').slice(0, 12) // prompt changes invalidate the cache
 
 // ---------- routes ----------
@@ -572,7 +572,7 @@ route('POST', '/api/decks/create', async (req) => {
   const up = /^[a-z0-9]{8,32}$/.test(String(b.upload || '')) ? path.join(DECK_UPLOADS, b.upload) : null
   return deckJobs.start({ like, style, detail: b.detail === 'talk' ? 'talk' : 'rich', topic: topic.slice(0, 80), audience: String(b.audience || '').slice(0, 80), purpose: String(b.purpose || '').slice(0, 120), pages, must: String(b.must || '').slice(0, MUST_MAX), provider: b.provider || undefined, skeleton: skeletonKey(recipe?.skeleton || b.skeleton, '簡報') }, cards, null, up && fs.existsSync(up) ? up : null)
 })
-route('POST', '/api/decks/:id/outline', async (req, p) => { const b = await json(req); const id = decodeURIComponent(p.id); return insideDecks(id) ? deckJobs.approve(id, b.outline) : { ok: false, error: '找不到。' } })
+route('POST', '/api/decks/:id/outline', async (req, p) => { const b = await json(req); const id = decodeURIComponent(p.id); return insideDecks(id) ? deckJobs.approve(id, b.outline, b.extra) : { ok: false, error: '找不到。' } })
 // "I like this one": its storytelling becomes a knowledge card (code only, no AI call)
 const saveLiked = (card, where) => {
   if (!get(`SELECT id FROM knowledge WHERE title=? AND rule=?`, card.title, card.rule)) run(`INSERT INTO knowledge(title, category, rule, source_where) VALUES(?,?,?,?)`, card.title, card.category, card.rule, where)
@@ -1016,7 +1016,7 @@ route('POST', '/api/tools/file', async (req) => { // a picture to change, or a r
 })
 route('POST', '/api/tools/stop', async () => ({ ok: toolJobs.stop() }))
 // 問答: one question in, a plain-text answer or an image / music prompt out (one AI call, started by the user)
-route('POST', '/api/ask', async (req) => askOnce((await json(req)).question))
+route('POST', '/api/ask', async (req) => { const b = await json(req); return askOnce(b.question, b.purpose) })
 // 「全部下載」: every picture of one picture job, packed into one zip file (only files kept inside the job's own folder).
 // Served under /tools/ (a plain link cannot send the x-trace header that /api/ needs).
 async function toolZip(id) {
@@ -1287,6 +1287,9 @@ route('POST', '/api/outline', async (req) => { // step 1 of 創作室: one AI ca
 route('POST', '/api/create', async (req) => {
   const b = await json(req)
   if (!b.brief?.trim()) return { ok: false, error: '請先寫下需求。' }
+  // answers to the outline's missing items (typed or brought back from 問答) are facts the writer may use
+  const more = extraFacts(b.extra)
+  if (more) b.brief = b.brief + String.fromCharCode(10, 10) + more
   const ids = (b.knowledgeIds || []).map(Number)
   const cards = ids.length ? all(`SELECT title, category, rule FROM knowledge WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) : []
   const kind = b.kind || '簡報大綱'

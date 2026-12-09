@@ -1,6 +1,7 @@
 // 小工具: record my voice, music, pictures, speech-to-text — everything that used to hide under 「能做什麼」.
 // All four run on this computer; nothing is sent to an AI service and no tokens are used.
 import { BuiltinMusic, PRESETS } from './bgm'
+import { answersOf, askHand, bringBack, dropHand, goTo, saveAnswers, type AskHand, type StickerIdea } from './handoff'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Tabs, useTab } from './tabs'
@@ -102,7 +103,7 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
     </div>
   )
 }
-type AskResult = { question: string; mode: 'answer' | 'image' | 'music'; answer: string; facts: string[]; guesses: string[]; sources: { title: string; url: string; date: string }[]; imagePrompt: string; musicPrompt: string; seconds: number; tips: string[]; provider: string; webSearched: boolean }
+type AskResult = { ideas?: StickerIdea[]; question: string; mode: 'answer' | 'image' | 'music'; answer: string; facts: string[]; guesses: string[]; sources: { title: string; url: string; date: string }[]; imagePrompt: string; musicPrompt: string; seconds: number; tips: string[]; provider: string; webSearched: boolean }
 // 問答 examples: real information, an image prompt, a music prompt
 const ASK_IDEAS = [
   ['查最新資訊', '輝達（NVIDIA）今天的股價多少？最近為什麼漲跌？'],
@@ -140,6 +141,23 @@ function AskResultView({ r, useImage, useMusic }: { r: AskResult; useImage: (p: 
     </div>
   )
 }
+/** The answer goes back where the question came from: sticker ideas become stickers; facts fill a missing item. */
+function BringBack({ hand, r }: { hand: AskHand; r: AskResult }) {
+  const nl = String.fromCharCode(10)
+  const [text, setText] = useState(() => [r.answer, ...r.facts.map((f) => '・' + f), r.sources.length ? '來源：' + r.sources.map((s) => `${s.title}${s.date ? `（${s.date}）` : ''} ${s.url}`).join('；') : ''].filter(Boolean).join(nl).slice(0, 3000))
+  if (hand.purpose === 'sticker') return <div className="bringback">
+    <b>找到的貼圖靈感</b><small className="hint">（按「做成貼圖」會回到貼圖工作室，動作和字都填好，你再按「開始畫」）</small>
+    {r.ideas?.length ? <div className="idea-list">{r.ideas.map((x) => <div key={x.caption} className="idea-row">
+      <div><b>{x.caption}</b><small className="hint">{x.meaning ? `意思：${x.meaning}` : ''}</small><span>{x.action}</span></div>
+      <button type="button" className="btn small" onClick={() => bringBack(hand.back, x)}>做成貼圖</button></div>)}</div>
+      : <p className="hint">這次沒有整理出可以直接做的點子，下面的回答可以參考，或換個說法再問一次。</p>}
+  </div>
+  return <div className="bringback">
+    <b>帶回「{hand.back.label}」</b><small className="hint">（會填進「{hand.field}」。可以先刪掉不要的，只留要寫進去的）</small>
+    <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} />
+    <div className="row"><button type="button" className="btn small" disabled={!text.trim()} onClick={() => { if (hand.field) saveAnswers(hand.back.key, { ...answersOf(hand.back.key), [hand.field]: text.trim() }); bringBack(hand.back, null) }}>填進去，回{hand.back.label}</button></div>
+  </div>
+}
 function TextResult({ j, copy }: { j: Job; copy: (t: string) => void }) {
   const [t, setT] = useState(j.text || '')
   useEffect(() => { if (!t) fetch(url(j)).then((r) => r.text()).then(setT).catch(() => {}) }, [j.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -158,11 +176,14 @@ export function Tools({ say }: { say: (t: string) => void }) {
   const [favs, setFavs] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem('trace:favPrompts') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [] } catch { return [] } })
   const saveFavs = (next: string[]) => { setFavs(next); try { localStorage.setItem('trace:favPrompts', JSON.stringify(next)) } catch { /* private window: keep it for this visit only */ } }
   // 問答: each question is sent when the user presses 送出, and only then is AI used
-  const [ask, setAsk] = useState(''), [askRes, setAskRes] = useState<AskResult | null>(null), [asking, setAsking] = useState(false)
+  // another screen sent the user here to look something up: the question is written, the answer can go back (handoff.ts)
+  const [hand, setHand] = useState<AskHand | null>(() => askHand())
+  const [ask, setAsk] = useState(() => askHand()?.question || ''), [askRes, setAskRes] = useState<AskResult | null>(null), [asking, setAsking] = useState(false)
+  const leaveHand = () => { const h = hand; dropHand(); setHand(null); if (h) goTo(h.back.go) }
   const runAsk = async () => {
     const q = ask.trim(); if (q.length < 2) return
     setAsking(true); setAskRes(null); setErr(null)
-    const r = await api<{ ok: boolean; result?: AskResult; error?: string }>('/ask', { body: { question: q } }).catch(() => ({ ok: false, error: '連不到 TRACE，請重新開啟。' }) as { ok: boolean; result?: AskResult; error?: string })
+    const r = await api<{ ok: boolean; result?: AskResult; error?: string }>('/ask', { body: { question: q, purpose: hand?.purpose === 'sticker' ? 'sticker' : '' } }).catch(() => ({ ok: false, error: '連不到 TRACE，請重新開啟。' }) as { ok: boolean; result?: AskResult; error?: string })
     setAsking(false)
     if (!r.ok || !r.result) return setErr(r.error || '問不出來，請再試一次。')
     setAskRes(r.result)
@@ -228,6 +249,8 @@ export function Tools({ say }: { say: (t: string) => void }) {
         <BuiltinMusic />
       </>}
       {tab === 'ask' && <>
+        {hand && <div className="handoff"><b>從「{hand.back.label}」來的</b><span>問題幫你寫好了，可以改。按「送出」才會開始查（會用一次 AI）；查完可以一鍵帶回去。</span>
+          <button type="button" className="btn small ghost" onClick={leaveHand}>不查了，回{hand.back.label}</button></div>}
         <div className="toolform">
           <label className="field">你想知道什麼？或不知道圖、音樂的提示詞怎麼下？<textarea rows={3} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="例如：輝達今天的股價多少？／我要做期末發表會海報，生圖提示詞怎麼下？" /></label>
           <div className="chips">{ASK_IDEAS.map(([l, q]) => <button key={l} type="button" className={'chip pickable' + (ask === q ? ' on' : '')} onClick={() => setAsk(q)}>{l}</button>)}</div>
@@ -235,6 +258,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
           <QueueNote on={asking} match={/^問答$/} />
           <p className="hint">查資訊會先上網找，附上來源和日期，並分開標出「查到的事實」和「推測」，拿去寫報告比較放心。問提示詞會直接寫好，一鍵帶到生圖或配樂。每送出一次，會用一次 AI。</p>
         </div>
+        {askRes && hand && <BringBack hand={hand} r={askRes} />}
         {askRes && <AskResultView r={askRes} useImage={(p) => { setImg({ ...img, prompt: p }); setTab('image') }} useMusic={(p, sec) => { setFreeMusic(true); setMusic({ prompt: p, seconds: sec }); setTab('music') }} />}
       </>}
       {tab === 'image' && <>

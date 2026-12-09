@@ -1,5 +1,7 @@
 // Story skeleton picker and outline editor, shared by 做簡報 and 創作室 (the AI-facing rules live in server/story.mjs).
-export type Outline = { hook: string; points: string[]; closing: string; plain?: boolean }
+import { useState } from 'react'
+import { answersOf, askFor, saveAnswers, type Back } from './handoff'
+export type Outline = { hook: string; points: string[]; closing: string; plain?: boolean; missing?: string[] }
 export const SKELETONS: [string, string][] = [['pitch', '提案說服'], ['teach', '教學說明'], ['report', '匯報成果'], ['story', '故事／短片'], ['social', '社群貼文']]
 const BY_KIND: Record<string, string> = { 簡報: 'teach', 簡報大綱: 'teach', 報告: 'report', 影片腳本: 'story', 社群貼文: 'social' }
 const WORDS: [string, RegExp][] = [['teach', /教學|教會|說明|步驟|怎麼做|入門|課程/], ['report', /匯報|報告成果|成果|檢討|進度|總結|結案/],
@@ -28,3 +30,23 @@ export function OutlineEditor({ value, onChange }: { value: Outline; onChange: (
   </div>
 }
 export const outlineReady = (o: Outline) => o.plain ? o.points.some((p) => p.trim()) : !!o.hook.trim() && !!o.closing.trim() && o.points.filter((p) => p.trim()).length >= 2
+
+/** The outline said what it still needs from the user. Each item can be typed in, looked up in 問答 (one call, started
+ *  by the user there; the answer comes back here) or left empty (the full text then writes around it, no made-up data).
+ *  Answers are kept per store key, so going to 問答 and back keeps them. */
+export function MissingAsk({ items, store, back, topic }: { items: string[]; store: string; back: Back; topic: string }) {
+  const [a, setA] = useState<Record<string, string>>(() => answersOf(store))
+  const set = (q: string, v: string) => { const next = { ...a, [q]: v }; setA(next); saveAnswers(store, next) }
+  if (!items.length) return null
+  const filled = items.filter((q) => a[q]?.trim()).length
+  return <div className="missing-ask">
+    <b>寫全文之前，TRACE 還想知道這些</b><small className="hint">（{filled} / {items.length} 個填好了・都可以不填）</small>
+    <p className="hint">填了就會寫進去；不填，TRACE 會改寫成不需要這筆資料的說法，不會自己編。要查的可以按「去問答查」，查完會帶回來這裡。</p>
+    {items.map((q) => <div key={q} className="missing-row">
+      <label className="field">{q}<textarea rows={a[q]?.includes(String.fromCharCode(10)) ? 3 : 1} value={a[q] || ''} onChange={(e) => set(q, e.target.value)} placeholder="直接寫，或按右邊去問答查" /></label>
+      <button type="button" className="btn small ghost" onClick={() => askFor({ question: `${topic ? `「${topic}」需要的資料：` : ''}${q}能上網查到的，請給我可以直接引用的資料，附來源和日期；如果這是只有我自己知道的事（例如我的測試回饋、我做的東西），請告訴我要寫哪幾點，給我一個可以直接填的範本。`, purpose: 'fill', back, field: q })}>🔍 去問答查</button>
+    </div>)}
+  </div>
+}
+/** the filled answers, ready to send with the approval */
+export const missingExtra = (items: string[] | undefined, store: string) => { const a = answersOf(store); return (items || []).map((q) => ({ q, a: a[q] || '' })).filter((x) => x.a.trim()) }

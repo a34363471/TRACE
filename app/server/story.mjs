@@ -37,8 +37,9 @@ ${cardLines(cards)}
 - hook：開場鉤子，一句（≤40 字）
 - points：每段（每頁／每場）一個重點，每個一句（≤30 字），照順序
 - closing：收尾怎麼呼應開場，一句（≤40 字）
+- missing：要把這份做成「第一次就能交」的成品，還缺哪些具體資料？只列使用者沒給、又不能編的（例如實際數字、測試回饋、名單、日期、作品內容）。每項寫成一句要問使用者的問題（≤30 字），最多 5 項；不缺就給 []。
 輸出格式：
-{"hook":"","points":["",""],"closing":""}`
+{"hook":"","points":["",""],"closing":"","missing":[]}`
 
 /** 作業的「簡單作答」：沒有開場、收尾和故事線，只照題目一題一題回答。 */
 export const PLAIN_RULES = `寫法是「簡單作答」：
@@ -58,7 +59,15 @@ export function cleanOutline(raw) {
   const hook = line(raw?.hook), closing = line(raw?.closing)
   const points = (Array.isArray(raw?.points) ? raw.points : []).map(line).filter(Boolean).slice(0, 16)
   if (raw?.plain) return points.length ? { plain: true, hook: '', points, closing: '' } : null
-  return hook && closing && points.length >= 2 ? { hook, points, closing } : null
+  // what the AI says it still needs from the user (asked before the full text, so the first result is finished)
+  const missing = (Array.isArray(raw?.missing) ? raw.missing : []).map((v) => line(v).slice(0, 60)).filter(Boolean).slice(0, 5)
+  return hook && closing && points.length >= 2 ? { hook, points, closing, ...(missing.length ? { missing } : {}) } : null
+}
+
+/** The user's answers to the outline's missing items, as lines the full-text prompt treats as facts ('' when none). */
+export function extraFacts(extra) {
+  const rows = (Array.isArray(extra) ? extra : []).map((x) => ({ q: String(x?.q || '').trim().slice(0, 60), a: String(x?.a || '').trim().slice(0, 3000) })).filter((x) => x.q && x.a).slice(0, 5)
+  return rows.length ? '使用者補充的資料（是事實，可以直接用）：\n' + rows.map((x) => `- ${x.q}：${x.a}`).join('\n') : ''
 }
 
 /** The part of a full-text prompt that carries the story: rules, skeleton, the approved outline and the self-check. */

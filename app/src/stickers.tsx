@@ -7,6 +7,7 @@ import { api } from './api'
 import type { Archive } from './archive'
 import { HowButton } from './worknotes'
 import { Popup } from './popup'
+import { askFor, takeBack, type StickerIdea } from './handoff'
 import './workpage.css'
 
 type Item = { id: string; name: string; caption: string; group: string; custom?: boolean; own?: boolean; legacyPic?: boolean; action?: string; expression?: string; meaning?: string | null; mood?: string
@@ -71,6 +72,13 @@ export function StickerWorkshop() {
   const loadSets = () => api<Archive>('/archive').then(setArchive).catch(() => {})
   useEffect(() => { load(); setPicked([]); setOpenItem(''); setOpenSet('') }, [char]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadSets() }, [])
+  // an idea brought back from 問答 (「做成貼圖」): open the drawer with it filled in; drawing still waits for 開始畫
+  useEffect(() => {
+    const x = takeBack<StickerIdea>('sticker')
+    if (!x) return
+    setForm({ ...EMPTY, action: x.action, caption: x.caption, expression: x.expression || '' }); setPanel('new')
+    setMsg(`從問答帶回來的靈感：「${x.caption}」${x.meaning ? `（${x.meaning}）` : ''}，看一下沒問題就按「開始畫」。`)
+  }, [])
   // while pictures are being made, look again every 3 seconds so the wall fills in
   useEffect(() => { if (!data?.run.running) return; const t = setInterval(load, 3000); return () => clearInterval(t) }, [data?.run.running, char]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -125,39 +133,35 @@ export function StickerWorkshop() {
     <div className="wp-actions"><button type="button" className="btn small" onClick={exportMd}>下載完整配方（每張的提示詞）</button></div>
   </div>
 
-  return <div className="sstudio">
-    <aside className="sshelf">
-      <h4>我的角色</h4>
-      {characters.map((c) => <button key={c.id} type="button" className={'swho' + (c.id === char ? ' on' : '')} onClick={() => { setChar(c.id); setPanel(''); setMsg('') }}>
-        {faceUrl(c) ? <img src={faceUrl(c)} alt="" /> : <span className="noface">?</span>}<span><b>{c.name}</b><small>{c.count} 張貼圖{c.referenceOk ? '' : '・找不到參考圖'}</small></span></button>)}
-      <button type="button" className="swho add" onClick={() => { setPanel('chara'); setMsg('') }}>＋ 新角色</button>
-      <p className="hint">新角色只要一張他的圖和一個名字。之後每張貼圖都照這張圖畫，長相不會跑掉。</p>
-    </aside>
+  const drawer = panel === 'new' ? <NewSticker me={me} form={form} setForm={setForm} pack={pack} busy={run.running} onGo={draw} onCancel={() => { setPanel(''); setForm(EMPTY) }}
+      onAsk={() => askFor({ question: '現在台灣網路上和 LINE 貼圖最流行哪些說法？給我 8 個適合做成貼圖的，每個寫意思、適合的動作和表情、貼圖上的字。', purpose: 'sticker', back: { go: 'tools-sticker', label: '貼圖工作室', key: 'sticker' } })} />
+    : panel === 'chara' ? <NewChara onCancel={() => setPanel('')} onMade={(id) => { setChar(id) }} onDone={() => { setPanel(''); load() }} />
+    : panel === 'edit' ? <CharaForm edit={me} onCancel={() => setPanel('')} onDone={async (id, gone) => { setPanel(''); if (gone) setChar('trace'); else { setChar(id); load() } }} />
+    : null
+
+  return <div className={'sstudio' + (drawer ? ' with-drawer' : '')}>
+    <nav className="sshelf" aria-label="角色">
+      {characters.map((c) => <button key={c.id} type="button" className={'swho' + (c.id === char ? ' on' : '')} onClick={() => { setChar(c.id); if (panel !== 'new') setPanel(''); setMsg('') }}>
+        {faceUrl(c) ? <img src={faceUrl(c)} alt="" /> : <span className="noface">?</span>}<span><b>{c.name}</b><small>{c.count} 張{c.referenceOk ? '' : '・缺參考圖'}</small></span></button>)}
+      <button type="button" className={'swho add' + (panel === 'chara' ? ' on' : '')} onClick={() => { setPanel('chara'); setMsg('') }}>＋ 新角色</button>
+      <span style={{ flex: 1 }} />
+      <span className="shelf-tools"><button type="button" className="link" onClick={() => setPanel('edit')}>{me.builtin ? '改名字' : '改名字・換參考圖'}</button><HowButton key={char} k={'sticker:' + char} title={me.name}>{recipePage}</HowButton></span>
+    </nav>
 
     <section className="sboard">
-      {old && <p className="err">{RESTART}</p>}
-      <div className="shead">
-        {faceUrl(me) ? <img src={faceUrl(me)} alt="" /> : <span className="noface">?</span>}
-        <div><h3>{me.name}</h3><small className="hint">{readyN} 張{me.last ? `・最近一張 ${shortDate(me.last)}` : ''}</small>
-          <div className="row"><button type="button" className="link" onClick={() => setPanel('edit')}>{me.builtin ? '改名字' : '改名字・換參考圖'}</button><HowButton key={char} k={'sticker:' + char} title={me.name}>{recipePage}</HowButton></div></div>
-        <span style={{ flex: 1 }} />
-        <button type="button" className="btn" disabled={!me.referenceOk} onClick={() => { setPanel(panel === 'new' ? '' : 'new'); setMsg('') }}>＋ 做一張新貼圖</button>
-      </div>
       {!me.referenceOk && <p className="err">找不到 {me.name} 的參考圖（{me.reference}），沒有參考圖就畫不出同一個角色。{me.builtin ? '把那張圖放回去就好。' : '按「改名字・換參考圖」放一張新的。'}</p>}
+      {old && <p className="err">{RESTART}</p>}
       {msg && <p className="hint">{msg}</p>}
-      {run.running && <div className="srun"><span>{runningHere ? `正在畫「${items.find((x) => x.id === run.current)?.name || '…'}」（${run.done} / ${run.total}）` : `正在畫 ${characters.find((c) => c.id === run.char)?.name || '另一個角色'} 的貼圖，一次只能畫一張。`}</span>
+      {run.running && <div className="srun"><span>{runningHere ? `正在畫「${items.find((x) => x.id === run.current)?.caption || items.find((x) => x.id === run.current)?.name || '…'}」（${run.done} / ${run.total}）` : `正在畫 ${characters.find((c) => c.id === run.char)?.name || '另一個角色'} 的貼圖，一次只能畫一張。`}</span>
         <button type="button" className="btn small ghost" onClick={() => act('/stickers/stop', {})}>停止</button></div>}
       {!run.running && run.error && <p className="err">上一張沒畫成：{run.error}</p>}
 
-      {panel === 'new' && <NewSticker chars={characters} char={char} setChar={setChar} form={form} setForm={setForm} pack={pack} busy={run.running} onGo={draw} onCancel={() => { setPanel(''); setForm(EMPTY) }} />}
-      {panel === 'chara' && <CharaForm onCancel={() => setPanel('')} onDone={async (id) => { setPanel('new'); setForm({ ...EMPTY, action: IDEAS[0][1], caption: IDEAS[0][2] }); setMsg('角色建好了！先畫一張「打招呼」看看像不像：按下面的「開始畫」。'); setChar(id) }} />}
-      {panel === 'edit' && <CharaForm edit={me} onCancel={() => setPanel('')} onDone={async (id, gone) => { setPanel(''); if (gone) setChar('trace'); else { setChar(id); load() } }} />}
-
-      <div className="row wrap" style={{ gap: 6, margin: '10px 0' }}>
+      <div className="row wrap" style={{ gap: 6, margin: '4px 0 10px' }}>
+        <b style={{ marginRight: 6 }}>{me.name}</b>
         {([['all', `全部 ${wall.length}`], ['ready', `畫好的 ${readyN}`], ['other', `還沒畫好 ${wall.length - readyN}`]] as const).map(([k, l]) => <button key={k} type="button" className={'chip pickable' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{l}</button>)}
       </div>
       <div className="swall">
-        <button type="button" className="scard new" disabled={!me.referenceOk} onClick={() => { setPanel('new'); setMsg('') }}><span>＋</span>做一張新貼圖</button>
+        <button type="button" className={'scard new' + (panel === 'new' ? ' on' : '')} disabled={!me.referenceOk} onClick={() => { setPanel('new'); setMsg('') }}><span>＋</span>做一張新貼圖</button>
         {shown.map((it) => {
           const st = stateOf(it), on = picked.includes(it.id)
           return <div key={it.id} className={'scard' + (on ? ' picked' : '') + (st !== 'ready' ? ' ' + st : '')}>
@@ -168,7 +172,7 @@ export function StickerWorkshop() {
           </div>
         })}
       </div>
-      {!wall.length && <p className="hint">{me.name} 還沒有貼圖。按「＋ 做一張新貼圖」，寫一句他在做什麼就可以開始。</p>}
+      {!wall.length && <p className="hint">{me.name} 還沒有貼圖。按「＋ 做一張新貼圖」，點一個靈感就可以開始。</p>}
       {picked.length > 0 && <div className="stray"><b>已勾選 {picked.length} 張</b><small className="hint">勾好想放在一起的，收成一組（像 LINE 貼圖一整組），會存到「我的檔案／4_做好的作品」。有寫字的會把字加上去。</small>
         <span style={{ flex: 1 }} /><button type="button" className="btn small ghost" onClick={() => setPicked([])}>取消勾選</button><button type="button" className="btn" disabled={busy || run.running} onClick={makeSet}>收成一組</button></div>}
 
@@ -179,37 +183,94 @@ export function StickerWorkshop() {
         {set && <SetView set={set} reload={loadSets} onOne={setOnePath} />}
       </>}
     </section>
+    {drawer && <aside className="sdrawer">{drawer}</aside>}
 
     {item && <ItemPop char={char} it={item} state={stateOf(item)} busy={run.running} onClose={() => setOpenItem('')} reload={load} setMsg={setMsg} />}
     {set && onePath && <SetPicPop set={set} path={onePath} onClose={() => setOnePath('')} reload={loadSets} setPath={setOnePath} />}
   </div>
 }
 
-function NewSticker({ chars, char, setChar, form, setForm, pack, busy, onGo, onCancel }: { chars: Chara[]; char: string; setChar: (id: string) => void; form: typeof EMPTY; setForm: (f: typeof EMPTY) => void
-  pack: Item[]; busy: boolean; onGo: () => void; onCancel: () => void }) {
-  const me = chars.find((c) => c.id === char)!
+function NewSticker({ me, form, setForm, pack, busy, onGo, onCancel, onAsk }: { me: Chara; form: typeof EMPTY; setForm: (f: typeof EMPTY) => void
+  pack: Item[]; busy: boolean; onGo: () => void; onCancel: () => void; onAsk: () => void }) {
   return <div className="snew">
-    <div className="snew-form">
-      <div className="field">畫誰<div className="chips">{chars.filter((c) => c.referenceOk).map((c) => <button key={c.id} type="button" className={'chip pickable' + (c.id === char ? ' on' : '')} onClick={() => setChar(c.id)}>{c.name}</button>)}</div></div>
-      <label className="field">他在做什麼？<small className="hint">（必填，一句話就好）</small>
-        <textarea rows={2} maxLength={160} value={form.action} placeholder="例如：抱著一大杯珍珠奶茶，開心地喝" onChange={(e) => setForm({ ...form, action: e.target.value })} /></label>
-      <label className="field">表情<small className="hint">（可以不寫）</small><input maxLength={60} value={form.expression} placeholder="例如：眼睛瞇起來，很滿足" onChange={(e) => setForm({ ...form, expression: e.target.value })} /></label>
-      <label className="field">貼圖上的字<small className="hint">（可以不寫；字是收成一組時 TRACE 另外加上去的，不會畫歪）</small><input maxLength={20} value={form.caption} placeholder="例如：續命中" onChange={(e) => setForm({ ...form, caption: e.target.value })} /></label>
-      <div className="field">靈感<small className="hint">（點一下就填進去，可以再改）</small>
-        <div className="chips">{IDEAS.map(([l, a, c]) => <button key={l} type="button" className={'chip pickable' + (form.action === a ? ' on' : '')} onClick={() => setForm({ ...EMPTY, action: a, caption: c })}>{l}</button>)}</div>
-        <details className="spack"><summary className="link">📦 靈感包：2025 流行語（{pack.length} 個）</summary>
-          <div className="chips">{pack.map((it) => <button key={it.id} type="button" className={'chip pickable' + (form.pack === it.id ? ' on' : '')} title={[it.meaning ? `意思：${it.meaning}` : '意思：未確認', it.action && `動作：${it.action}`, it.source && `來源：${it.source}`].filter(Boolean).join(String.fromCharCode(10))}
-            onClick={() => setForm({ action: it.action || '', expression: it.expression || '', caption: it.name, pack: it.id })}>{it.name}{it.status === 'ready' ? <small className="chip ok" style={{ marginLeft: 4, padding: '0 6px' }}>已畫</small> : null}</button>)}</div>
-          <small className="hint">滑鼠停在上面可以看意思。「已畫」代表 {me.name} 已經畫過，再選會多畫一張新的。</small></details>
-      </div>
-      <div className="row"><button type="button" className="btn" disabled={busy || !form.action.trim()} onClick={onGo}>開始畫</button><button type="button" className="btn ghost" onClick={onCancel}>取消</button></div>
-      <p className="hint">{busy ? '現在有一張正在畫，畫完才能開始下一張。' : '在這台電腦上畫，不用 AI 額度。一張大約幾十秒，第一次要多等一分鐘（會跳出 ComfyUI 的黑色視窗，畫圖時不要關）。'}</p>
+    <div className="snew-head">{me.referenceOk ? <img src={refUrl(me.id)} alt="" /> : <span className="noface">?</span>}<div><small className="hint">做一張新貼圖・畫 {me.name}</small><h4>他在做什麼？點一個就好</h4></div>
+      <button type="button" className="x" onClick={onCancel} aria-label="關掉">✕</button></div>
+    <div className="ideas-grid">
+      {IDEAS.map(([l, a, c]) => <button key={l} type="button" className={'idea' + (form.action === a ? ' on' : '')} onClick={() => setForm({ ...EMPTY, action: a, caption: c })}>{l}</button>)}
+      <button type="button" className="idea ask" onClick={onAsk}>🔍 問問現在流行什麼<small>（到問答查，查完直接帶回來）</small></button>
     </div>
-    <div className="snew-side">
-      <b>照這張圖畫</b>
-      {me.referenceOk ? <img src={refUrl(me.id)} alt={me.name} /> : <span className="noface big">?</span>}
-      <small className="hint">{me.name} 的參考圖。每張貼圖都照它畫，只換動作和表情。畫好會出現在貼圖牆的第一排。</small>
-    </div>
+    <label className="field">他在做什麼<input maxLength={160} value={form.action} placeholder="點上面的靈感，或自己寫：抱著一大杯珍珠奶茶，開心地喝" onChange={(e) => setForm({ ...form, action: e.target.value })} /></label>
+    <label className="field">貼圖上的字<small className="hint">（可以不寫）</small><input maxLength={20} value={form.caption} placeholder="例如：續命中" onChange={(e) => setForm({ ...form, caption: e.target.value })} /></label>
+    <details className="more" open={!!form.expression}><summary className="link">再細一點（表情）</summary>
+      <input maxLength={60} value={form.expression} placeholder="例如：眼睛瞇起來，很滿足" onChange={(e) => setForm({ ...form, expression: e.target.value })} /></details>
+    <details className="spack"><summary className="link">📦 靈感包：2025 流行語（{pack.length} 個）</summary>
+      <div className="chips">{pack.map((it) => <button key={it.id} type="button" className={'chip pickable' + (form.pack === it.id ? ' on' : '')} title={[it.meaning ? `意思：${it.meaning}` : '意思：未確認', it.action && `動作：${it.action}`].filter(Boolean).join(String.fromCharCode(10))}
+        onClick={() => setForm({ action: it.action || '', expression: it.expression || '', caption: it.name, pack: it.id })}>{it.name}{it.status === 'ready' ? <small className="chip ok" style={{ marginLeft: 4, padding: '0 6px' }}>已畫</small> : null}</button>)}</div>
+      <small className="hint">滑鼠停在上面可以看意思。「已畫」代表 {me.name} 畫過了，再選會多畫一張新的。</small></details>
+    <button type="button" className="btn big" disabled={busy || !form.action.trim() || !me.referenceOk} onClick={onGo}>開始畫</button>
+    <p className="hint">{busy ? '現在有一張正在畫，畫完才能開始下一張。' : '在這台電腦上畫，不用 AI 額度。一張大約幾十秒；第一次要多等一分鐘（會跳出 ComfyUI 的黑色視窗，畫圖時不要關）。'}</p>
+  </div>
+}
+
+/** a new character in three steps: a picture, a name, then one 打招呼 drawn to see whether it looks right */
+function NewChara({ onCancel, onMade, onDone }: { onCancel: () => void; onMade: (id: string) => void; onDone: () => void }) {
+  const [step, setStep] = useState(1)
+  const [image, setImage] = useState('')
+  const [name, setName] = useState('')
+  const [look, setLook] = useState('')
+  const [style, setStyle] = useState('pixel')
+  const [err, setErr] = useState('')
+  const [made, setMade] = useState<{ id: string; sid: string } | null>(null)
+  const [pic, setPic] = useState<{ status: string; at: string; seed: number | null; error: string } | null>(null)
+  const pick = async (f?: File) => { if (!f) return; try { setImage(await readPicture(f)); setErr(''); setStep(2) } catch (e) { setErr((e as Error).message) } }
+  // step 3: look at the test picture until it is drawn
+  useEffect(() => {
+    if (!made) return
+    const t = setInterval(async () => {
+      const d = await api<Data>('/stickers?char=' + made.id).catch(() => null)
+      const it = d?.items.find((x) => x.id === made.sid)
+      if (it) setPic({ status: it.status, at: it.at, seed: it.seed, error: it.error })
+      if (it && (it.status === 'ready' || it.status === 'error')) clearInterval(t)
+    }, 3000)
+    return () => clearInterval(t)
+  }, [made])
+  const create = async () => {
+    setErr('')
+    const r = await api<{ ok: boolean; error?: string; id?: string }>('/stickers/character', { body: { name, look, style, image } })
+    if (!r.ok) return setErr(r.error || '沒有建成。')
+    onMade(r.id!)
+    const c = await api<{ ok: boolean; error?: string; id?: string }>('/stickers/custom', { body: { char: r.id, action: IDEAS[0][1], caption: IDEAS[0][2] } })
+    if (c.ok) { const d = await api('/stickers/one', { body: { char: r.id, id: c.id, mode: 'new' } }); if (!d.ok) setErr(d.error) }
+    setMade({ id: r.id!, sid: c.id || '' }); setStep(3)
+  }
+  const dots = <div className="wsteps">{['放一張圖', '取名字', '試畫一張'].map((l, i) => <span key={l} className={step === i + 1 ? 'on' : step > i + 1 ? 'done' : ''}>{i + 1} {l}</span>)}</div>
+  return <div className="snew">
+    <div className="snew-head"><div><small className="hint">新增角色</small><h4>{step === 1 ? '放一張他的圖' : step === 2 ? '幫他取名字' : '先畫一張看看像不像'}</h4></div><button type="button" className="x" onClick={step === 3 ? onDone : onCancel} aria-label="關掉">✕</button></div>
+    {dots}
+    {step === 1 && <label className="sdrop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]) }}>
+      <span className="noface big">＋</span><b>把角色的圖拖進來，或點這裡選</b>
+      <small className="hint">一張全身、清楚、背景單純的圖最好（PNG、JPG、WEBP）。只存在這台電腦，不會上傳。</small>
+      <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>}
+    {step === 2 && <>
+      <img className="wpic" src={image} alt="參考圖" />
+      <label className="field">角色名字<input autoFocus maxLength={20} value={name} placeholder="例如：小黑、我家的貓、社團吉祥物" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) create() }} /></label>
+      <details className="more"><summary className="link">進階（可以不填）</summary>
+        <div className="field">畫風<div className="chips">
+          <button type="button" className={'chip pickable' + (style === 'pixel' ? ' on' : '')} onClick={() => setStyle('pixel')}>像素風（和 TRACE 一樣）</button>
+          <button type="button" className={'chip pickable' + (style === 'own' ? ' on' : '')} onClick={() => setStyle('own')}>照參考圖原本的畫風</button></div></div>
+        <label className="field">長相重點<textarea rows={2} maxLength={200} value={look} placeholder="例如：黑色短髮，米白色連帽外套，深藍長褲" onChange={(e) => setLook(e.target.value)} /></label></details>
+      <div className="row"><button type="button" className="btn big" disabled={!name.trim()} onClick={create}>建立，畫一張打招呼</button><button type="button" className="link" onClick={() => setStep(1)}>換一張圖</button></div>
+    </>}
+    {step === 3 && made && <>
+      {pic?.status === 'ready' ? <img className="wpic" src={stickerUrl(made.id, made.sid, `${pic.seed}-${pic.at}`)} alt="打招呼" />
+        : <div className="wpic sstate">{pic?.status === 'error' ? '沒畫成' : '畫畫中…'}</div>}
+      {pic?.status === 'ready' ? <><p>像不像？</p><div className="row"><button type="button" className="btn" onClick={onDone}>像，開始做貼圖</button>
+        <button type="button" className="btn ghost" onClick={async () => { await api('/stickers/drop', { body: { char: made.id, id: made.sid } }); setMade(null); setPic(null); setStep(1); setImage('') }}>不像，換一張圖</button></div>
+        <small className="hint">不像的話，換一張更清楚、背景更單純的圖，或在「進階」寫長相重點。</small></>
+        : pic?.status === 'error' ? <><p className="err">{pic.error}</p><button type="button" className="btn ghost" onClick={onDone}>先關掉，之後再畫</button></>
+        : <p className="hint">角色建好了！正在畫第一張「打招呼」，大約幾十秒。可以先關掉，畫好會出現在貼圖牆。</p>}
+    </>}
+    {err && <p className="err">{err}</p>}
   </div>
 }
 

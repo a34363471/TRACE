@@ -6,7 +6,8 @@ import { createPortal } from 'react-dom'
 import { HowButton } from './worknotes'
 import { DeckWork } from './workpage'
 import { api } from './api'
-import { OutlineEditor, guessSkeleton, outlineReady, type Outline } from './story'
+import { MissingAsk, OutlineEditor, guessSkeleton, missingExtra, outlineReady, type Outline } from './story'
+import { saveAnswers } from './handoff'
 
 export type DeckDir = { id: string; base: string; slides: string[]; name?: string; idea?: string; styleName?: string; family?: string }
 export type DeckSet = { id: string; title: string; picked: string | null; pickedAt: string | null; addedAt: string | null; dirs: DeckDir[]; finals: string[]
@@ -128,7 +129,9 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
   const [open, setOpen] = useState<DeckSet | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [form, setForm] = useState({ topic: '', audience: '', purpose: '', pages: 12, must: '', provider, detail: 'rich' })
-  const [outlines, setOutlines] = useState<Record<string, Outline>>({}) // edits not sent yet
+  // edits not sent yet: kept for this visit, so going to 問答 to look something up does not lose them
+  const [outlines, setOutlinesRaw] = useState<Record<string, Outline>>(() => { try { return JSON.parse(sessionStorage.getItem('trace-deck-outlines') || '{}') } catch { return {} } })
+  const setOutlines = (v: Record<string, Outline>) => { setOutlinesRaw(v); try { sessionStorage.setItem('trace-deck-outlines', JSON.stringify(v)) } catch { /* private window */ } }
   const skel = guessSkeleton('簡報', form.topic + ' ' + form.purpose) // chosen by code from what the user wrote; no picker on the form
   const [sameAs, setSameAs] = useState<DeckSet | null>(null) // 「做一樣的」: which finished deck to follow
   const [style, setStyle] = useState('auto')
@@ -183,8 +186,9 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
   const approve = async (s: DeckSet) => {
     const o = outlines[s.id] ?? s.outline!
     setErr(null)
-    const r = await api('/decks/' + encodeURIComponent(s.id) + '/outline', { body: { outline: o } })
+    const r = await api('/decks/' + encodeURIComponent(s.id) + '/outline', { body: { outline: o, extra: missingExtra(s.outline?.missing, 'deck:' + s.id) } })
     if (!r.ok) return setErr(r.error)
+    saveAnswers('deck:' + s.id, null)
     say('好，照這個大綱寫全文～'); load()
   }
   const makeSame = (s: DeckSet) => {
@@ -289,6 +293,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
             {s.status === 'outline' && s.outline && (
               <div>
                 <OutlineEditor value={outlines[s.id] ?? s.outline} onChange={(o) => setOutlines({ ...outlines, [s.id]: o })} />
+                <MissingAsk items={s.outline.missing || []} store={'deck:' + s.id} back={{ go: 'decks', label: '做簡報', key: 'deck:' + s.id }} topic={s.brief?.topic || s.title} />
                 <button className="btn" onClick={() => approve(s)} disabled={running || !outlineReady(outlines[s.id] ?? s.outline)}>照這個大綱寫全文</button>
               </div>
             )}
@@ -334,7 +339,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
             {s.generated && s.usage.calls > 0 && (
               <p className="hint">AI 用量：{s.usage.reported ? `${fmtN(s.usage.total)} tokens（輸入 ${fmtN(s.usage.input)}，其中快取 ${fmtN(s.usage.cacheRead)}；輸出 ${fmtN(s.usage.output)}）` : '服務商沒有回報部分數字'}・{s.usage.calls} 次呼叫・CLI 回報</p>
             )}
-            {(s.missing?.length || 0) > 0 && <p className="hint">📝 TRACE 覺得還缺這些資料（投影片上沒有放占位字，只是寫得比較籠統）：{s.missing!.join('、')}。這不會自動補：TRACE 不知道真實的資料，要你告訴它。<button className="link" onClick={() => fillMissing(s)} disabled={running}>補上這些資料再做一次 →</button></p>}
+            {(s.missing?.length || 0) > 0 && <p className="hint">📝 寫的時候還是缺這些資料，所以這幾頁寫得比較籠統（沒有放占位字，也沒有編）：{s.missing!.join('、')}。這不會自動補：TRACE 不知道真實的資料，要你告訴它。<button className="link" onClick={() => fillMissing(s)} disabled={running}>補上這些資料再做一次 →</button></p>}
             {s.warnings.length > 0 && <details className="hint"><summary>{s.warnings.length} 個自動檢查提醒</summary>{s.warnings.map((w, i) => <div key={i}>・{w}</div>)}</details>}
           </section>
         )

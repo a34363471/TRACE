@@ -24,7 +24,7 @@ const GO: Record<string, { page: PageKey; tab?: string }> = {
   studio: { page: 'studio' }, 'studio-report': { page: 'studio' }, atlas: { page: 'knowledge', tab: 'atlas' }, models: { page: 'knowledge', tab: 'models' },
   skills: { page: 'knowledge', tab: 'book' }, handbook: { page: 'knowledge', tab: 'handbook' }, 'outputs-decks': { page: 'outputs', tab: 'decks' },
   'outputs-videos': { page: 'outputs', tab: 'videos' }, 'outputs-music': { page: 'outputs', tab: 'music' }, 'outputs-films': { page: 'outputs', tab: 'films' }, 'outputs-text': { page: 'outputs', tab: 'text' }, 'outputs-archive': { page: 'outputs', tab: 'archive' },
-  tools: { page: 'tools', tab: 'voice' }, 'tools-voice': { page: 'tools', tab: 'voice' }, 'tools-music': { page: 'tools', tab: 'music' }, 'tools-image': { page: 'tools', tab: 'image' }, 'tools-text': { page: 'tools', tab: 'transcribe' },
+  tools: { page: 'tools', tab: 'voice' }, 'tools-voice': { page: 'tools', tab: 'voice' }, 'tools-music': { page: 'tools', tab: 'music' }, 'tools-image': { page: 'tools', tab: 'image' }, 'tools-ask': { page: 'tools', tab: 'ask' }, 'tools-sticker': { page: 'tools', tab: 'sticker' }, 'tools-text': { page: 'tools', tab: 'transcribe' },
   today: { page: 'today' }, look: { page: 'look' }, 'settings-ai': { page: 'settings', tab: 'ai' },
   'settings-accounts': { page: 'settings', tab: 'accounts' }, 'settings-pc': { page: 'settings', tab: 'pc' }, guide: { page: 'guide' },
 }
@@ -94,6 +94,9 @@ export default function App() {
     } catch { /* private window: the page opens on its usual tab */ }
     setPage(g.page); setGoN((n) => n + 1)
   }
+
+  // a page asked to open another one (問答 and back, see handoff.ts)
+  useEffect(() => { const h = (e: Event) => goTo(String((e as CustomEvent).detail || '')); addEventListener('trace-go', h); return () => removeEventListener('trace-go', h) })
 
   const send = async () => {
     if (!msg.trim() || sending) return

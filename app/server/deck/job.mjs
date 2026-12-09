@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { CONTENT, DIRECTIONS, FIX } from './prompts.mjs'
 import { checkDeck } from './qa.mjs'
-import { OUTLINE, cleanOutline } from '../story.mjs'
+import { OUTLINE, cleanOutline, extraFacts } from '../story.mjs'
 import { pickCandidates, byId, directionFor, STYLES } from './styles.mjs'
 import { processRefs, refsBrief } from './refs.mjs'
 import { checkScript, checkDirections } from './validate.mjs'
@@ -230,13 +230,15 @@ export function makeDeckJobs({ decksDir, runAI, usageFor, safeName }) {
       return { ok: true, id }
     },
     /** The user read the outline (possibly edited): keep it and write the full deck. */
-    approve(id, outline) {
+    approve(id, outline, extra = []) {
       if (active) return { ok: false, error: '另一份簡報還在做，請等它完成。' }
       if (meta(id).status !== 'outline') return { ok: false, error: '這份目前沒有等你確認的大綱。' }
       const o = cleanOutline(outline)
       if (!o) return { ok: false, error: '大綱要有開場、至少兩個重點和收尾。' }
       writeJSON(path.join(decksDir, id, 'outline.json'), o)
-      save(id, { outlineOk: true, status: 'running', step: 'content' })
+      // what the user filled in for the missing items becomes part of 「一定要放的內容」, so the content step uses it as fact
+      const more = extraFacts(extra), b = meta(id).brief || {}
+      save(id, { outlineOk: true, status: 'running', step: 'content', ...(more ? { brief: { ...b, must: [b.must?.trim(), more].filter(Boolean).join('\n\n') } } : {}) })
       run(id)
       return { ok: true }
     },

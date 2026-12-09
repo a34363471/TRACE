@@ -1892,5 +1892,18 @@
  "儲存修改": "Save changes",
  "取消勾選": "Untick all",
  "刪掉這個角色": "Delete this character",
- "改名字・換參考圖": "Rename / change picture"
+ "改名字・換參考圖": "Rename / change picture",
+ "← 回小屋": "← Back home",
+ "⛶ 放大": "⛶ Full screen",
+ "⛶ 縮小": "⛶ Shrink",
+ "做成貼圖": "Make a sticker",
+ "找到的貼圖靈感": "Sticker ideas found",
+ "寫全文之前，TRACE 還想知道這些": "Before writing, TRACE would like to know",
+ "🔍 去問答查": "🔍 Look it up in Q&A",
+ "再細一點（表情）": "More detail (expression)",
+ "進階（可以不填）": "Advanced (optional)",
+ "建立，畫一張打招呼": "Create and draw a hello",
+ "像，開始做貼圖": "Looks right, start making stickers",
+ "不像，換一張圖": "Not right, change the picture",
+ "他在做什麼？點一個就好": "What is it doing? Pick one"
 }

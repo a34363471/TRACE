@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, fmt, upload, type Provider, type State } from './api'
 import type { PageKey } from './Scene'
 import { DeckViewer, Decks, Slide, type DeckSet } from './decks'
-import { OutlineEditor, guessSkeleton, outlineReady, type Outline } from './story'
+import { MissingAsk, OutlineEditor, guessSkeleton, missingExtra, outlineReady, type Outline } from './story'
+import { saveAnswers } from './handoff'
 import { Tabs, useTab } from './tabs'
 import { PackShelf } from './packs'
 import { Cinema, FilmGallery, films, isMaterialGroup, isStickerGroup, isStickerJob, Reveal, ToolGallery, Trash, type ToolWork } from './gallery'
@@ -34,19 +35,28 @@ const TITLE: Record<PageKey, [string, string]> = {
   settings: ['帳號與設定', 'AI 服務、用量上限與資料位置'], chat: ['聊天紀錄', '在沙發上跟 TRACE 聊聊天'], look: ['外觀與主題', '換成你喜歡的樣子'],
 }
 
+// places where things are made or looked at big open over the whole window (like 全螢幕挑選); the rest stay a paper
+// beside the house. ⛶ switches either way and is remembered per page.
+const FULL_FIRST: PageKey[] = ['decks', 'videos', 'studio', 'outputs', 'knowledge', 'tools']
+const fullOf = (p: PageKey) => { try { const v = localStorage.getItem('full:' + p); return v === null ? FULL_FIRST.includes(p) : v === '1' } catch { return FULL_FIRST.includes(p) } }
 export function Page({ page, ctx }: { page: PageKey; ctx: Ctx }) {
   const [t, sub] = TITLE[page]
+  const [full, setFullRaw] = useState(() => fullOf(page))
+  useEffect(() => { setFullRaw(fullOf(page)) }, [page])
+  const setFull = (v: boolean) => { setFullRaw(v); try { localStorage.setItem('full:' + page, v ? '1' : '0') } catch { /* private window */ } }
   const body: Record<PageKey, ReactNode> = {
     guide: <Guide />, videos: <Videos say={ctx.say} provider={ctx.state?.settings.provider || 'claude'} />, decks: <Decks say={ctx.say} setAtDesk={ctx.setAtDesk} provider={ctx.state?.settings.provider || 'claude'} />, refs: <Refs ctx={ctx} />, knowledge: <SkillBook say={ctx.say} />, studio: <Studio ctx={ctx} />, outputs: <Outputs ctx={ctx} />,
     tools: <Tools say={ctx.say} />, today: <Today />, settings: <Settings ctx={ctx} />, chat: null, look: <Look ctx={ctx} />,
   }
   return (
-    <section className="page paper" key={page}>
+    <section className={'page paper' + (full ? ' full' : '')} key={page}>
       <span className="tape" />
       <header className="page-head">
+        {full && <button type="button" className="home" onClick={ctx.close}>← 回小屋</button>}
         <img src={`/art/icons/${ICON[page]}.png`} alt="" />
         <div><h2>{t}</h2><p>{sub}</p></div>
-        <button className="x" onClick={ctx.close} aria-label="關閉">✕</button>
+        <button type="button" className="fs" onClick={() => setFull(!full)} title={full ? '縮小成旁邊的小紙' : '放大成全螢幕'}>{full ? '⛶ 縮小' : '⛶ 放大'}</button>
+        {!full && <button className="x" onClick={ctx.close} aria-label="關閉">✕</button>}
       </header>
       <div className="page-body">{body[page]}</div>
     </section>
@@ -214,10 +224,10 @@ function Studio({ ctx }: { ctx: Ctx }) {
   }
   const go = async () => {
     setBusy(true); setErr(null); ctx.refresh()
-    const r = await api('/create', { body: { ...body(), outline } })
+    const r = await api('/create', { body: { ...body(), outline, extra: missingExtra(outline?.missing, 'studio') } })
     setBusy(false); ctx.refresh()
     if (!r.ok) return setErr(r.error)
-    setOutline(null)
+    setOutline(null); saveAnswers('studio', null)
     try { sessionStorage.removeItem(DRAFT) } catch { /* private window */ }
     // open the 成果展示 page on the text tab with this report selected (it used to land on whatever tab was last used)
     try { localStorage.setItem('tab:outputs', 'text'); sessionStorage.setItem('trace-open-output', String(r.id)) } catch { /* private window */ }
@@ -237,6 +247,7 @@ function Studio({ ctx }: { ctx: Ctx }) {
       {f.kind === '報告' && <ReportFromWord value={word} onChange={setWord} provider={f.provider} />}
       {f.kind === '報告' && <ReportSources value={src} onChange={setSrc} />}
       {outline && <OutlineEditor value={outline} onChange={setOutline} />}
+      {outline && <MissingAsk items={outline.missing || []} store="studio" back={{ go: 'studio', label: '創作室', key: 'studio' }} topic={f.title || f.kind} />}
       <div className="row"><ProviderPick value={f.provider} onChange={(v) => setF({ ...f, provider: v })} />
         {busy ? <><Busy text="TRACE 在電腦前努力創作中…" /><QueueNote on={busy} match={/^(創作|大綱|讀報告要求)：?/} /></> : !outline ? <button className="btn" onClick={draft} disabled={!ready}>先寫大綱</button>
           : <><button className="btn" onClick={go} disabled={!ready || !outlineReady(outline)}>照這個大綱寫全文</button><button className="link" onClick={() => setOutline(null)}>丟掉大綱</button></>}</div>

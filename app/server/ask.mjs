@@ -49,20 +49,29 @@ export function cleanAsk(j, question) {
   }
 }
 
-/** Ask once. Returns { ok, result } or { ok:false, error }. */
-export async function askOnce(question) {
+// asked from 貼圖工作室: the same one call also gives ideas ready to become stickers
+const STICKER_EXTRA = `
+
+這次是幫使用者做貼圖找靈感。mode 一定是 "answer"，先上網查現在真的在流行的說法，另外輸出 ideas（最多 8 個）：
+"ideas":[{"caption":"貼圖上的字（≤8 字）","meaning":"意思（≤30 字，查不到就寫「未確認」）","action":"角色在做什麼，含表情（≤40 字，只寫動作，不寫字）"}]
+只放真的查到在流行的；不確定的不要放進 ideas。`
+
+/** Ask once. Returns { ok, result } or { ok:false, error }. purpose 'sticker' also asks for sticker ideas. */
+export async function askOnce(question, purpose = '') {
   const q = String(question || '').trim().slice(0, 600)
   if (q.length < 2) return { ok: false, error: '請先寫一句話。' }
   const provider = getSettings().provider || 'claude'
   // 問答 is only for the two online AIs; the local model is for chat and is not used to search
   if (!['claude', 'codex'].includes(provider)) return { ok: false, error: '問答要用 Claude 或 Codex。請到「帳號與設定」改選其中一個。' }
   const r = await runAI({
-    task: '問答', provider, system: SYSTEM, prompt: `使用者的話：${q}`,
+    task: purpose === 'sticker' ? '問答：貼圖靈感' : '問答', provider, system: SYSTEM + (purpose === 'sticker' ? STICKER_EXTRA : ''), prompt: `使用者的話：${q}`,
     tools: ['WebSearch', 'WebFetch', 'Read'], // Claude: these tools; Codex: --search
     timeout: 240000,
   })
   if (!r.ok) return { ok: false, error: r.error }
   const j = parseAskJson(r.text)
   if (!j) return { ok: false, error: 'AI 這次沒有照格式回答，請再問一次。' }
-  return { ok: true, result: { ...cleanAsk(j, q), provider: PROVIDERS[provider]?.label || provider, webSearched: cleanAsk(j, q).sources.length > 0 } }
+  const s = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '')
+  const ideas = purpose === 'sticker' && Array.isArray(j.ideas) ? j.ideas.map((x) => ({ caption: s(x?.caption, 12), meaning: s(x?.meaning, 60), action: s(x?.action, 80) })).filter((x) => x.caption && x.action).slice(0, 8) : []
+  return { ok: true, result: { ...cleanAsk(j, q), ideas, provider: PROVIDERS[provider]?.label || provider, webSearched: cleanAsk(j, q).sources.length > 0 } }
 }

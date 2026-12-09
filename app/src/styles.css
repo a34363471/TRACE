@@ -644,3 +644,29 @@ html.reduce-motion .gpage,html.reduce-motion .gicon{animation:none}
 .usage-mini{border:1px solid var(--line);background:var(--card);color:var(--ink2,inherit);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
 .usage-mini:hover{filter:brightness(1.05)}
 .queued{color:var(--ink3);font-size:12px}
+
+/* full-screen pages: the place where things are made opens over the whole window; ← 回小屋 / Esc goes back */
+.page.full{position:fixed;inset:0;width:auto;right:0;top:0;bottom:0;z-index:45;border-radius:0;animation:fullIn .35s var(--ease)}
+.page.full .tape{display:none}
+.page.full .page-head{padding:10px 18px;gap:12px;background:#24324a;color:#fff}
+.page.full .page-head img{width:34px;height:34px;animation:none}
+.page.full .page-head h2{color:#fff;font-size:19px}
+.page.full .page-head p{color:#c8d4e8;font-size:12px}
+.page.full .page-body{padding:16px clamp(16px,3vw,40px) 30px}
+.page-head .home{border:0;border-radius:99px;padding:6px 14px;background:#ffffff22;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.page-head .home:hover{background:#ffffff38}
+.page-head .fs{margin-left:auto;border:1px solid #8886;border-radius:99px;padding:4px 12px;background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.page.full .page-head .fs{border-color:#ffffff44;color:#fff}
+.app.paged.chatting .page.full{right:calc(clamp(360px,34vw,520px) + 20px);width:auto}
+@keyframes fullIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+/* 問答 opened from another screen, and the way back */
+.handoff{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 14px;margin-bottom:12px;border-radius:14px;background:#fff6ea;border:1px solid #f3c98f;color:#7a4e12}
+.handoff span{flex:1;min-width:240px;font-size:14px}
+.bringback{margin:12px 0;padding:12px 14px;border-radius:14px;border:2px solid #5aa9ee;background:#eaf4fe55;display:flex;flex-direction:column;gap:8px}
+.idea-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.idea-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:12px;border:1px solid #8884;background:var(--paper,#fff)}
+.idea-row div{display:flex;flex-direction:column}
+.idea-row span{font-size:13px}
+.missing-ask{margin:12px 0;padding:12px 14px;border-radius:14px;border:2px dashed #f0a54a;display:flex;flex-direction:column;gap:6px}
+.missing-row{display:flex;gap:8px;align-items:flex-end}
+.missing-row .field{flex:1}
