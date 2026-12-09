@@ -90,23 +90,61 @@ export function directionText(d) {
 }
 
 export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
-  const root = path.join(dataDir, 'stickers'), customFile = path.join(root, 'custom.json')
-  // The characters the factory can draw. Each keeps its own pictures and its own set.json; the memes are shared.
-  const CHARS = [
-    { id: 'trace', name: 'TRACE 小助手', opening, ref: path.join(myDir, ...REFERENCE_DIR, REFERENCE_NAME), refLabel: path.join(...REFERENCE_DIR, REFERENCE_NAME), dir: root, legacy: true },
-    { id: 'black', name: '黑髮男生', opening: BLACK_OPENING, ref: path.join(myDir, PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), refLabel: path.join(PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), dir: path.join(root, 'black'), legacy: false },
+  const root = path.join(dataDir, 'stickers'), customFile = path.join(root, 'custom.json'), charFile = path.join(root, 'characters.json')
+  // The characters the studio can draw: the two built in, then the user's own (a picture, a name, optional looks).
+  // Each keeps its own pictures and its own set.json. characters.json also keeps the names the user gave the built-in ones.
+  const charData = () => ({ names: {}, custom: [], imported: {}, ...(readJSON(charFile, {}) || {}) })
+  const saveCharData = (d) => { fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(charFile, JSON.stringify(d, null, 2)) }
+  const BUILTIN = [
+    { id: 'trace', name: 'TRACE 小助手', opening, ref: path.join(myDir, ...REFERENCE_DIR, REFERENCE_NAME), refLabel: path.join(...REFERENCE_DIR, REFERENCE_NAME), dir: root, legacy: true, builtin: true },
+    { id: 'black', name: '黑髮男生', opening: BLACK_OPENING, ref: path.join(myDir, PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), refLabel: path.join(PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), dir: path.join(root, 'black'), legacy: false, builtin: true },
   ]
-  const charOf = (id) => CHARS.find((c) => c.id === id) || CHARS[0]
+  const ownOpening = (k) => `請畫附圖裡的同一個角色，不要改設計${k.look ? '：' + k.look : ''}。畫風：${k.style === 'own' ? '和附圖一模一樣的畫風' : '清楚方形像素風，格子大、深色清楚外框、平塗加少量高光'}。全身、置中、單一角色、純淺薄荷綠背景（#cdeed9）、腳下不要影子、畫面不要有文字、頭上不要有任何符號、背景不要有任何場景。這次的動作和表情是：`
+  const chars = () => {
+    const d = charData()
+    return [
+      ...BUILTIN.map((c) => ({ ...c, name: d.names[c.id] || c.name })),
+      ...d.custom.filter((k) => /^k\d+$/.test(k.id)).map((k) => ({ id: k.id, name: k.name, look: k.look || '', style: k.style || 'pixel', opening: ownOpening(k),
+        ref: path.join(root, k.id, k.ref || 'ref.png'), refLabel: `你放的參考圖（${k.name}）`, dir: path.join(root, k.id), legacy: false, builtin: false })),
+    ]
+  }
+  const charOf = (id) => chars().find((c) => c.id === id) || chars()[0]
   const picsOf = (c) => path.join(c.dir, 'pics'), setFileOf = (c) => path.join(c.dir, 'set.json')
   const picName = (c, id) => (c.id === 'trace' ? '' : c.id + '__') + id + '.png'
   const legacyDir = path.join(myDir, PACK_PARENT, 'TRACE_LINE貼圖_2025迷因40') // made before the app kept the set
-  for (const c of CHARS) fs.mkdirSync(picsOf(c), { recursive: true })
+  for (const c of chars()) fs.mkdirSync(picsOf(c), { recursive: true })
   let run = { running: false, mode: '', char: 'trace', total: 0, done: 0, current: '', stop: false, error: '' }
 
-  // the user's own memes, kept next to the built-in 40 and drawn the same way
-  const customs = () => (readJSON(customFile, []) || []).filter((x) => /^c\d+$/.test(x.id))
-    .map((x) => ({ id: x.id, name: x.name, source: '我自己的梗', group: '我的梗', meaning: x.meaning || null, mood: x.mood || '', action: x.action, expression: x.expression || '', custom: true }))
-  const allItems = () => [...ITEMS, ...customs()]
+  // stickers the user wrote themself (what the character does, optional expression and words). New ones belong to one
+  // character (char); older ones written as 「我的梗」 have no char and are offered to every character, as before.
+  const customs = (charId) => (readJSON(customFile, []) || []).filter((x) => /^c\d+$/.test(x.id) && (!x.char || !charId || x.char === charId))
+    .map((x) => ({ id: x.id, name: x.name, source: x.char ? '自己寫的' : '我自己的梗', group: '我的梗', meaning: x.meaning || null, mood: x.mood || '', action: x.action, expression: x.expression || '', custom: true, own: !!x.char, caption: x.caption ?? x.name, legacyPic: !!x.legacyPic }))
+  const allItems = (charId) => [...ITEMS, ...customs(charId)]
+  // 黑髮男生's pictures were drawn before the studio kept them (我的檔案/4_做好的作品/角色-黑髮男生): taken in once as his
+  // stickers, copied (the originals are not touched), with no prompt or seed because none was written down then.
+  function importBlack() {
+    const d = charData()
+    if (d.imported.black) return
+    const src = path.join(myDir, PACK_PARENT, '角色-黑髮男生')
+    let names = []
+    try { names = fs.readdirSync(src).filter((n) => /^\d+_.+\.png$/i.test(n)).sort() } catch { return }
+    if (!names.length) return
+    const list = readJSON(customFile, []) || []
+    let next = Math.max(0, ...list.map((x) => Number(String(x.id).slice(1)) || 0))
+    const c = BUILTIN[1], set = readJSON(setFileOf(c), null) || { recipe: RECIPE, items: {} }
+    set.items = set.items || {}
+    fs.mkdirSync(picsOf(c), { recursive: true })
+    for (const n of names) {
+      const id = 'c' + ++next, name = n.replace(/^\d+_/, '').replace(/\.png$/i, '')
+      list.push({ id, char: 'black', name, caption: '', action: '（舊圖，當時沒有記下動作）', expression: '', mood: '', legacyPic: true })
+      fs.copyFileSync(path.join(src, n), path.join(picsOf(c), id + '.png'))
+      set.items[id] = { status: 'ready', seed: null, madeWith: '', madePrompt: '', error: '', at: fs.statSync(path.join(src, n)).mtime.toISOString(), legacy: true }
+    }
+    fs.writeFileSync(customFile, JSON.stringify(list, null, 2))
+    fs.writeFileSync(setFileOf(c), JSON.stringify(set, null, 2))
+    saveCharData({ ...d, imported: { ...d.imported, black: true } })
+  }
+  try { importBlack() } catch { /* the folder is optional */ }
 
   // the direction a sticker is drawn with: the default from ITEMS, unless the user changed it (saved in set.json)
   const directionOf = (item, over) => {
@@ -121,13 +159,15 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     const saved = readJSON(setFileOf(c), null)
     const byId = saved?.items || {}
     const pics = picsOf(c)
-    const items = allItems().map((base) => {
+    const items = allItems(c.id).map((base) => {
       const old = byId[base.id] || { status: 'todo', seed: null }
       const d = directionOf(base, old.dir)
       const prompt = promptOf(c, d)
       const made = old.madePrompt || ''
       return {
-        id: base.id, name: base.name, source: base.source, group: base.group, custom: !!base.custom,
+        id: base.id, name: base.name, source: base.source, group: base.group, custom: !!base.custom, own: !!base.own, legacyPic: !!base.legacyPic,
+        // the words put on the picture when a set is made ('' = no words); the user may change them
+        caption: old.caption ?? base.caption ?? base.name,
         meaning: d.meaning, mood: d.mood, action: d.action, expression: d.expression,
         meaningOk: !!d.meaning, edited: !!old.dir,
         prompt, status: old.status, seed: old.seed ?? null, madeWith: old.madeWith || '', madePrompt: made,
@@ -158,7 +198,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     const prev = readJSON(setFileOf(c), null)?.items || {}
     const byId = Object.fromEntries(items.map((it) => [it.id, {
       status: it.status, seed: it.seed, madeWith: it.madeWith, madePrompt: it.madePrompt, error: it.error, at: it.at,
-      legacy: it.legacy || false, ...(prev[it.id]?.dir ? { dir: prev[it.id].dir } : {}),
+      legacy: it.legacy || false, ...(prev[it.id]?.dir ? { dir: prev[it.id].dir } : {}), ...(prev[it.id]?.caption !== undefined ? { caption: prev[it.id].caption } : {}),
     }]))
     fs.mkdirSync(c.dir, { recursive: true })
     fs.writeFileSync(setFileOf(c), JSON.stringify({ recipe: RECIPE, openingHash: sha(c.opening), items: byId }, null, 2))
@@ -214,7 +254,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       ...items.flatMap((it) => [`### ${it.id} ${it.name}`, '', '```', it.prompt, '```', '']),
       '## 怎麼照做', '',
       `1. 把參考照片放在：我的檔案／${c.refLabel}。`,
-      '2. 在 TRACE 的「貼圖工作台」選角色和梗，按「開始做」。每張用上面記錄的 seed（沒有記錄的會用新 seed）。',
+      '2. 在 TRACE 的「貼圖工作室」選角色，按「＋ 做一張新貼圖」或在貼圖上按「再畫一次」。每張用上面記錄的 seed（沒有記錄的會用新 seed）。',
       '3. 想重畫某一張：在那張下面按「重畫」。其他張不會跟著變。',
       '4. 同一批要完全照原樣重現，需要每張的提示詞和 seed 都記著（set.json 裡 madePrompt 與 seed）。舊圖沒有記錄，無法照原樣重現。', '',
     ]
@@ -225,17 +265,81 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     recipe: (char) => recipeInfo(charOf(char)),
     list(char) {
       const c = charOf(char)
-      return { recipe: recipeInfo(c), character: c.id, characters: CHARS.map((x) => ({ id: x.id, name: x.name, referenceOk: fs.existsSync(x.ref) })), items: load(c), run: { ...run, stop: undefined } }
+      return { recipe: recipeInfo(c), character: c.id, characters: this.characters(), items: load(c), run: { ...run, stop: undefined } }
+    },
+    /** every character with how many stickers are drawn, for the shelf and for 成果展示 */
+    characters() {
+      return chars().map((x) => {
+        const items = load(x).filter((it) => it.status === 'ready').sort((p, q) => String(q.at).localeCompare(String(p.at)))
+        return { id: x.id, name: x.name, builtin: x.builtin, look: x.look || '', style: x.style || 'pixel', referenceOk: fs.existsSync(x.ref), reference: x.refLabel,
+          count: items.length, last: items[0]?.at || '', pics: items.map((it) => ({ id: it.id, name: it.name, caption: it.caption, at: it.at, seed: it.seed })) }
+      })
     },
     picPath(file) {
-      const m = /^(?:([a-z]+)__)?(\d\d|c\d+)\.png$/i.exec(String(file || ''))
-      const c = m && CHARS.find((x) => x.id === (m[1] || 'trace'))
+      const m = /^(?:([a-z][a-z0-9]*)__)?(\d\d|c\d+)\.png$/i.exec(String(file || ''))
+      const c = m && chars().find((x) => x.id === (m[1] || 'trace'))
       return c ? path.join(picsOf(c), m[2] + '.png') : null
+    },
+    /** the reference picture of a character (shown as its face on the shelf) */
+    refPath(id) { const c = chars().find((x) => x.id === id); return c && fs.existsSync(c.ref) ? c.ref : null },
+    /** a new character: one picture (bytes) and a name; looks and style are optional */
+    addCharacter({ name, look, style, ext, buf } = {}) {
+      const n = String(name || '').trim().slice(0, 20), l = String(look || '').trim().slice(0, 200)
+      if (!n) return { ok: false, error: '請幫角色取一個名字。' }
+      if (!buf?.length) return { ok: false, error: '請放一張角色的圖。' }
+      if (!/^\.(png|jpe?g|webp)$/.test(ext || '')) return { ok: false, error: '圖片要是 PNG、JPG 或 WEBP。' }
+      const d = charData()
+      if (chars().some((x) => x.name === n)) return { ok: false, error: '已經有同名的角色了。' }
+      if (d.custom.length >= 30) return { ok: false, error: '角色最多 30 個。' }
+      const id = 'k' + (Math.max(0, ...d.custom.map((x) => Number(String(x.id).slice(1)) || 0)) + 1)
+      const dir = path.join(root, id)
+      fs.mkdirSync(path.join(dir, 'pics'), { recursive: true })
+      fs.writeFileSync(path.join(dir, 'ref' + ext), buf)
+      d.custom.push({ id, name: n, look: l, style: style === 'own' ? 'own' : 'pixel', ref: 'ref' + ext, at: new Date().toISOString() })
+      saveCharData(d)
+      return { ok: true, id }
+    },
+    /** rename any character; for the user's own ones also change looks, style or the reference picture */
+    updateCharacter(id, { name, look, style, ext, buf } = {}) {
+      const d = charData(), c = chars().find((x) => x.id === id)
+      if (!c) return { ok: false, error: '找不到這個角色。' }
+      const n = name === undefined ? c.name : String(name).trim().slice(0, 20)
+      if (!n) return { ok: false, error: '名字不能空白。' }
+      if (chars().some((x) => x.id !== id && x.name === n)) return { ok: false, error: '已經有同名的角色了。' }
+      if (c.builtin) {
+        if (buf || look !== undefined || style !== undefined) return { ok: false, error: '內建角色只能改名字。' }
+        d.names[id] = n; saveCharData(d); return { ok: true }
+      }
+      const k = d.custom.find((x) => x.id === id)
+      k.name = n
+      if (look !== undefined) k.look = String(look).trim().slice(0, 200)
+      if (style !== undefined) k.style = style === 'own' ? 'own' : 'pixel'
+      let old = null
+      if (buf?.length) {
+        if (!/^\.(png|jpe?g|webp)$/.test(ext || '')) return { ok: false, error: '圖片要是 PNG、JPG 或 WEBP。' }
+        const was = path.join(root, id, k.ref || 'ref.png'), next = 'ref-' + Date.now().toString(36) + ext
+        fs.writeFileSync(path.join(root, id, next), buf)
+        if (fs.existsSync(was)) old = was
+        k.ref = next
+      }
+      saveCharData(d)
+      return { ok: true, old }
+    },
+    /** a character of the user's own goes away with its pictures (the folder goes to the Recycle Bin; the UI asks first) */
+    removeCharacter(id) {
+      const d = charData(), k = d.custom.find((x) => x.id === id)
+      if (!k) return { ok: false, error: '內建角色不能刪，只能改名字。' }
+      if (run.running && run.char === id) return { ok: false, error: '這個角色正在畫，請先按停止。' }
+      d.custom = d.custom.filter((x) => x.id !== id)
+      saveCharData(d)
+      const list = readJSON(customFile, []) || []
+      fs.writeFileSync(customFile, JSON.stringify(list.filter((x) => x.char !== id), null, 2))
+      return { ok: true, old: path.join(root, id) }
     },
     /** save a change to one sticker's direction; '' clears a field, meaning '' means 未確認. reset restores the default. */
     direction(id, body) {
       const c = charOf(body?.char)
-      if (!allItems().some((x) => x.id === id)) return { ok: false, error: '沒有這一張。' }
+      if (!allItems(c.id).some((x) => x.id === id)) return { ok: false, error: '沒有這一張。' }
       const file = readJSON(setFileOf(c), null) || { recipe: RECIPE, openingHash: sha(c.opening), items: {} }
       file.items = file.items || {}
       const entry = { ...(file.items[id] || { status: 'todo', seed: null }) }
@@ -255,26 +359,64 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       fs.writeFileSync(setFileOf(c), JSON.stringify(file, null, 2))
       return { ok: true, item: load(c).find((x) => x.id === id) }
     },
-    /** add one of the user's own memes (a name and an action are enough; mood and expression are optional) */
+    /** a sticker the user writes: what the character does (needed), the expression and the words on it (optional).
+     *  With char it belongs to that character; without char (the old 「加我自己的梗」) it is offered to every character. */
     addCustom(body) {
       const clean = (v, n) => String(v ?? '').trim().slice(0, n)
-      const name = clean(body?.name, 20), action = clean(body?.action, 160)
-      if (!name) return { ok: false, error: '梗的名字不能空白。' }
-      if (!action) return { ok: false, error: '要寫一個動作，例如「雙手比愛心」。' }
+      const action = clean(body?.action, 160), caption = clean(body?.caption, 20)
+      const own = body?.char ? chars().find((x) => x.id === body.char) : null
+      if (body?.char && !own) return { ok: false, error: '找不到這個角色。' }
+      if (!action) return { ok: false, error: '請寫他在做什麼，例如「抱著珍珠奶茶開心地喝」。' }
       const list = readJSON(customFile, []) || []
-      if (list.length >= 60) return { ok: false, error: '自己的梗最多 60 個。' }
-      if (allItems().some((x) => x.name === name)) return { ok: false, error: '已經有同名的梗了。' }
+      if (list.length >= 500) return { ok: false, error: '自己寫的貼圖最多 500 張。' }
+      const name = own ? (caption || action.slice(0, 12)) : clean(body?.name, 20)
+      if (!name) return { ok: false, error: '名字不能空白。' }
+      if (!own && allItems().some((x) => x.name === name)) return { ok: false, error: '已經有同名的了。' }
       const id = 'c' + (Math.max(0, ...list.map((x) => Number(String(x.id).slice(1)) || 0)) + 1)
-      list.push({ id, name, meaning: clean(body?.meaning, 160), mood: clean(body?.mood, 60), action, expression: clean(body?.expression, 60) })
+      list.push({ id, ...(own ? { char: own.id, caption } : {}), name, meaning: clean(body?.meaning, 160), mood: clean(body?.mood, 60), action, expression: clean(body?.expression, 60) })
       fs.mkdirSync(root, { recursive: true })
       fs.writeFileSync(customFile, JSON.stringify(list, null, 2))
       return { ok: true, id }
+    },
+    /** change a written sticker (action, expression, words); a picture already drawn keeps its look until drawn again */
+    updateOwn(char, id, body) {
+      const c = charOf(char), list = readJSON(customFile, []) || [], x = list.find((y) => y.id === id)
+      const clean = (v, n) => String(v ?? '').trim().slice(0, n)
+      if (!x) {
+        // a built-in sticker: only its words can change (kept with this character)
+        if (!ITEMS.some((y) => y.id === id) || body?.caption === undefined) return { ok: false, error: '這張只能改上面的字。' }
+        const file = readJSON(setFileOf(c), null) || { recipe: RECIPE, items: {} }
+        file.items = file.items || {}; file.items[id] = { ...(file.items[id] || { status: 'todo', seed: null }), caption: clean(body.caption, 20) }
+        fs.writeFileSync(setFileOf(c), JSON.stringify(file, null, 2))
+        return { ok: true }
+      }
+      if (body?.action !== undefined) { const a = clean(body.action, 160); if (!a) return { ok: false, error: '動作不能空白。' }; x.action = a; delete x.legacyPic }
+      if (body?.expression !== undefined) x.expression = clean(body.expression, 60)
+      if (body?.caption !== undefined) {
+        const cap = clean(body.caption, 20)
+        if (x.char) { x.caption = cap; x.name = cap || x.action.slice(0, 12) } else if (cap) x.name = cap
+      }
+      fs.writeFileSync(customFile, JSON.stringify(list, null, 2))
+      return { ok: true }
+    },
+    /** take a sticker off a character's wall: its picture goes to the Recycle Bin (the route does it; the UI asks first).
+     *  A sticker written for this character is removed; a built-in one only goes back to 「not drawn」. */
+    drop(char, id) {
+      const c = charOf(char)
+      if (run.running && run.char === c.id && (run.current === id || run.queue?.includes(id))) return { ok: false, error: '這張正在畫，請先按停止。' }
+      const it = load(c).find((x) => x.id === id)
+      if (!it) return { ok: false, error: '找不到這張。' }
+      const pic = path.join(picsOf(c), id + '.png'), old = fs.existsSync(pic) ? pic : null
+      const list = readJSON(customFile, []) || []
+      if (list.some((x) => x.id === id && x.char === c.id)) fs.writeFileSync(customFile, JSON.stringify(list.filter((x) => x.id !== id), null, 2))
+      else patch(c, id, { status: 'todo', seed: null, madeWith: '', madePrompt: '', error: '', legacy: false })
+      return { ok: true, old }
     },
     removeCustom(id) {
       const list = readJSON(customFile, []) || []
       if (!list.some((x) => x.id === id)) return { ok: false, error: '找不到這個梗。' }
       fs.writeFileSync(customFile, JSON.stringify(list.filter((x) => x.id !== id), null, 2))
-      for (const c of CHARS) try { fs.unlinkSync(path.join(picsOf(c), id + '.png')) } catch { /* no picture yet */ }
+      for (const c of chars()) try { fs.unlinkSync(path.join(picsOf(c), id + '.png')) } catch { /* no picture yet */ }
       return { ok: true }
     },
     markdown(char) { const c = charOf(char); return markdown(c, load(c)) },
@@ -316,7 +458,8 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       if (!ready.length) return { ok: false, error: '選取的貼圖還沒有做好的，先做好再輸出。' }
       // every pick becomes its own new set: 第一彈, 第二彈… (an existing folder is never touched)
       let no = 1, dir
-      do dir = path.join(myDir, PACK_PARENT, `TRACE貼圖第${chineseNumber(no++)}彈`); while (fs.existsSync(dir))
+      const prefix = c.id === 'trace' ? 'TRACE' : c.name.replace(/[\\/:*?"<>|.\s]/g, '') || '角色'
+      do dir = path.join(myDir, PACK_PARENT, `${prefix}貼圖第${chineseNumber(no++)}彈`); while (fs.existsSync(dir))
       fs.mkdirSync(dir, { recursive: true })
       // the TRACE character's own memes keep their numbers; another character or a custom meme numbers the set 01, 02… in order
       const renumber = c.id !== 'trace' || ready.some((x) => x.custom)
@@ -327,7 +470,9 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
         let file = path.join(dir, base + '.png'), n = 2
         while (fs.existsSync(file)) file = path.join(dir, `${base}-${n++}.png`)
         try {
-          execFileSync('python', [CAPTION_SCRIPT, path.join(pics, it.id + '.png'), file, it.name], { stdio: 'pipe' })
+          // the words on the picture: the sticker's caption; '' (a sticker written without words) is copied as it is
+          if (it.caption) execFileSync('python', [CAPTION_SCRIPT, path.join(pics, it.id + '.png'), file, it.caption], { stdio: 'pipe' })
+          else fs.copyFileSync(path.join(pics, it.id + '.png'), file)
           made.push(path.basename(file))
           fs.mkdirSync(path.join(dir, 'assets'), { recursive: true })
           fs.copyFileSync(path.join(pics, it.id + '.png'), path.join(dir, 'assets', fid.get(it.id) + '.png'))
@@ -353,7 +498,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     /** one picture of a set: 'cover' makes it the set's cover, 'rename' changes its name (and the words under it) */
     setEdit({ path: rel, action, name, anyway } = {}) {
       const parts = String(rel || '').split('/'), [folder, file] = parts
-      if (parts.length !== 2 || !/^TRACE貼圖第.+彈$/.test(folder) || path.basename(file) !== file || !/\.png$/i.test(file)) return { ok: false, error: '找不到這張貼圖。' }
+      if (parts.length !== 2 || !/貼圖第.+彈$/.test(folder) || path.basename(file) !== file || !/\.png$/i.test(file)) return { ok: false, error: '找不到這張貼圖。' }
       const dir = path.join(myDir, PACK_PARENT, folder), from = path.join(dir, file), assets = path.join(dir, 'assets'), coverFile = path.join(assets, '封面.txt')
       if (!fs.existsSync(from)) return { ok: false, error: '找不到這張貼圖。' }
       let cover = ''

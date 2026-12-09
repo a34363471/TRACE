@@ -64,7 +64,7 @@ function PictureShelf({ list, say, del }: { list: Job[]; say: (t: string) => voi
   const pics = (j: Job) => ((j.files?.length ? j.files : [j.file]).filter(Boolean) as string[])
   const title = (j: Job) => j.brief.prompt || '圖片'
   return <>
-    <h4>你在這裡畫過的圖<small className="hint">（共 {done.length} 次，新的在前面；一次畫好幾張的，封面右上角會寫張數。點一張打開。貼圖在「貼圖工作台」）</small></h4>
+    <h4>你在這裡畫過的圖<small className="hint">（共 {done.length} 次，新的在前面；一次畫好幾張的，封面右上角會寫張數。點一張打開。貼圖在「貼圖工作室」）</small></h4>
     <div className="covers">{done.map((j) => <button type="button" key={j.id} className="cover" title={title(j)} onClick={() => setOpenId(j.id)}>
       <img src={url(j, false, pics(j)[0])} alt={title(j)} loading="lazy" />{pics(j).length > 1 && <span className="badge">{pics(j).length} 張</span>}<small>{j.at.slice(5, 10).replace('-', '/')}</small></button>)}</div>
     {open && <Popup title="做好的圖片" onClose={() => setOpenId('')}>
@@ -77,7 +77,7 @@ function PictureShelf({ list, say, del }: { list: Job[]; say: (t: string) => voi
 }
 
 function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reload: () => void; say: (t: string) => void }) {
-  // the 貼圖工作台's pictures are kept there (the hint above says so), not in this list
+  // the 貼圖工作室's pictures are kept there (the hint above says so), not in this list
   const list = jobs.filter((j) => j.kind === kind && !(kind === 'image' && isStickerJob(j as unknown as ToolWork)))
   if (!list.length) return null
   const del = async (j: Job) => { if (!confirm('要把這個結果丟到資源回收筒嗎？')) return; const r = await api('/tools/' + encodeURIComponent(j.id), { method: 'DELETE' }); if (!r.ok) alert(r.error); reload() }
@@ -192,7 +192,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
   }
   const can = (k: string) => data?.ready[k]
   const Blocked = ({ k }: { k: string }) => (can(k) && !can(k)!.ok ? <p className="hint">⚠️ {can(k)!.why}</p> : null)
-  const tabs = [{ key: 'ask', label: '問答', icon: '💬' }, { key: 'voice', label: '錄我的聲音', icon: '🎙️' }, { key: 'music', label: 'AI 配樂', icon: '🎵' }, { key: 'image', label: '生圖・改圖', icon: '🖼️' }, { key: 'sticker', label: '貼圖工作台', icon: '🧩' }, { key: 'transcribe', label: '語音轉文字', icon: '📝' }]
+  const tabs = [{ key: 'ask', label: '問答', icon: '💬' }, { key: 'voice', label: '錄我的聲音', icon: '🎙️' }, { key: 'music', label: 'AI 配樂', icon: '🎵' }, { key: 'image', label: '生圖・改圖', icon: '🖼️' }, { key: 'sticker', label: '貼圖工作室', icon: '🧩' }, { key: 'transcribe', label: '語音轉文字', icon: '📝' }]
 
   return (
     <div className="tools">

@@ -979,6 +979,27 @@ route('POST', '/api/stickers/stop', async () => ({ ok: stickers.stop() }))
 route('POST', '/api/stickers/item', async (req) => { const b = await json(req); return stickers.direction(String(b.id || ''), b) })
 route('GET', '/api/stickers/export', async (req, p, url) => ({ ok: true, markdown: stickers.markdown(url.searchParams.get('char') || 'trace') }))
 route('POST', '/api/stickers/custom', async (req) => stickers.addCustom(await json(req)))
+// 貼圖工作室: characters of the user's own (a picture sent as a data URL, kept on this PC only) and stickers written in their own words
+const pictureOf = (dataUrl) => {
+  const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(String(dataUrl || ''))
+  return m ? { ext: m[1] === 'jpeg' ? '.jpg' : '.' + m[1], buf: Buffer.from(m[2], 'base64') } : null
+}
+route('GET', '/api/stickers/characters', async () => stickers.characters())
+route('POST', '/api/stickers/character', async (req) => {
+  const b = await json(req), pic = pictureOf(b.image)
+  if (b.image && !pic) return { ok: false, error: '圖片要是 PNG、JPG 或 WEBP。' }
+  return stickers.addCharacter({ name: b.name, look: b.look, style: b.style, ...(pic || {}) })
+})
+route('POST', '/api/stickers/character/:id', async (req, p) => {
+  const b = await json(req), pic = b.image ? pictureOf(b.image) : null
+  if (b.image && !pic) return { ok: false, error: '圖片要是 PNG、JPG 或 WEBP。' }
+  const { old, ...r } = stickers.updateCharacter(p.id, { name: b.name, look: b.look, style: b.style, ...(pic || {}) })
+  if (old) await recycle(old)
+  return r
+})
+route('POST', '/api/stickers/character/:id/remove', async (req, p) => { const { old, ...r } = stickers.removeCharacter(p.id); if (old && fs.existsSync(old)) await recycle(old); return r })
+route('POST', '/api/stickers/own', async (req) => { const b = await json(req); return stickers.updateOwn(String(b.char || 'trace'), String(b.id || ''), b) })
+route('POST', '/api/stickers/drop', async (req) => { const b = await json(req); const { old, ...r } = stickers.drop(String(b.char || 'trace'), String(b.id || '')); if (old) await recycle(old); return r })
 route('POST', '/api/stickers/custom/remove', async (req) => stickers.removeCustom(String((await json(req)).id || '')))
 // rename or cover a picture of a set; a renamed picture's old file goes to the Recycle Bin
 route('POST', '/api/stickers/set', async (req) => { const { old, ...r } = stickers.setEdit(await json(req)); if (old) await recycle(old); return r })
@@ -1350,9 +1371,11 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=3600' }); return res.end(fs.readFileSync(path.join(dir, name)))
     }
     if (url.pathname.startsWith('/stickers/')) { // 貼圖工作台 pictures (an <img> cannot send x-trace, so it is served here, like /tools/)
-      const f = stickers.picPath(decodeURIComponent(url.pathname.split('/')[2] || ''))
+      const name = decodeURIComponent(url.pathname.split('/')[2] || ''), refOf = /^ref-([a-z][a-z0-9]*)$/.exec(name)
+      const f = refOf ? stickers.refPath(refOf[1]) : stickers.picPath(name)
       if (!f || !fs.existsSync(f)) return send(res, 404, 'not found', 'text/plain')
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }); return res.end(fs.readFileSync(f))
+      const type = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[path.extname(f).toLowerCase()] || 'image/png'
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }); return res.end(fs.readFileSync(f))
     }
     if (url.pathname.startsWith('/tools/')) { // results of 小工具 (music, pictures, voice, text); ?download saves it
       const [id, file] = url.pathname.split('/').slice(2).map((x) => decodeURIComponent(x))

@@ -7,7 +7,7 @@ import { DeckViewer, Decks, Slide, type DeckSet } from './decks'
 import { OutlineEditor, guessSkeleton, outlineReady, type Outline } from './story'
 import { Tabs, useTab } from './tabs'
 import { PackShelf } from './packs'
-import { Cinema, FilmGallery, films, isStickerGroup, isStickerJob, Reveal, ToolGallery, Trash, type ToolWork } from './gallery'
+import { Cinema, FilmGallery, films, isMaterialGroup, isStickerGroup, isStickerJob, Reveal, ToolGallery, Trash, type ToolWork } from './gallery'
 import { VideoWork } from './workpage'
 import { AnimBoards, downloadText } from './anim'
 import { SkillBook } from './skillbook'
@@ -18,6 +18,7 @@ import { HowButton } from './worknotes'
 import { DeckWork } from './workpage'
 import { Tools } from './tools'
 import { QueueNote } from './queue'
+import { StickerShowcase, type Chara } from './stickers'
 import { SavedVoiceList, type SavedVoice, type VoiceInfo } from './voice'
 
 type Ctx = { state: State | null; refresh: () => void; say: (t: string) => void; close: () => void; open: (p: PageKey) => void; setTheme: (t: string) => void; setAtDesk: (v: boolean) => void }
@@ -288,6 +289,8 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   // the 貼圖工作台's pictures are listed under 貼圖, never mixed into 圖片
   const plain = works && works.filter((j) => !isStickerJob(j))
   const count = (...k: ToolWork['kind'][]) => plain?.filter((j) => k.includes(j.kind) && j.status === 'ready').length
+  const [charas, setCharas] = useState<Chara[] | null>(null)
+  useEffect(() => { api<Chara[]>('/stickers/characters').then(setCharas).catch(() => setCharas([])) }, [])
   const [voiceList, setVoiceList] = useState<SavedVoice[] | null>(null)
   useEffect(() => { api<VoiceInfo>('/voice').then((v) => setVoiceList(v.voices || [])).catch(() => setVoiceList([])) }, [])
   const toTool = (tab: string) => { try { localStorage.setItem('tab:tools', tab) } catch { /* private window */ } ctx.open('tools') }
@@ -311,10 +314,13 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   const pick = (kinds: string[], groupOk: (g: string) => boolean = () => true): Archive | null => archive && {
     ...archive, groups: archive.groups.filter((g) => groupOk(g.name)).map((g) => ({ ...g, files: g.files.filter((f) => kinds.includes(f.kind)) })).filter((g) => g.files.length),
   }
-  const imgArc = pick(['image'], (g) => !isStickerGroup(g))
+  // 素材: what things are made from (character reference pictures, design drafts), kept apart from finished pictures
+  const plainGroup = (g: string) => !isStickerGroup(g) && !isMaterialGroup(g)
+  const imgArc = pick(['image'], plainGroup)
+  const matArc = pick(['image', 'text', 'doc', 'pdf', 'play', 'slides', 'video', 'music'], isMaterialGroup)
   const stickerArc = pick(['image'], isStickerGroup)
   const slidesArc = pick(['slides'])
-  const textArc = pick(['doc', 'pdf', 'play', 'text'])
+  const textArc = pick(['doc', 'pdf', 'play', 'text'], (g) => !isMaterialGroup(g))
   const musArc = pick(['music'])
   const vidArc = pick(['video'], (g) => !isFilmGroup(g))
   const n = (a: Archive | null) => (a ? a.groups.reduce((k, g) => k + g.files.length, 0) : 0)
@@ -322,7 +328,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
     <div>
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'decks', label: '簡報', count: (decks ? decks.filter((d) => d.finals.length).length : 0) + n(slidesArc) },
         { key: 'videos', label: '影片', count: (videos?.length ?? 0) + n(vidArc) }, { key: 'films', label: '動畫片', count: archive ? films(archive).length : undefined },
-        { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) + TRACKS.length + SAMPLE_COUNT }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'stickers', label: '貼圖', count: n(stickerArc) },
+        { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) + TRACKS.length + SAMPLE_COUNT }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'stickers', label: '貼圖', count: charas ? charas.reduce((k, c) => k + c.count, 0) : undefined }, { key: 'materials', label: '素材', count: n(matArc) },
         { key: 'voices', label: '聲音', count: (voiceList?.length ?? 0) + (count('speak', 'transcribe') ?? 0) },
         { key: 'text', label: '報告與文字', count: list.length + n(textArc) }]} />
       {tab === 'decks' && (decks ? <DeckGallery ctx={ctx} decks={decks} /> : <p className="hint">讀取中…</p>)}
@@ -342,9 +348,10 @@ function Outputs({ ctx }: { ctx: Ctx }) {
       {tab === 'music' && n(musArc) > 0 && <ArchiveList data={musArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'images' && (!!count('image') || !n(imgArc)) && <ToolGallery jobs={plain} kinds={['image']} reload={loadWorks} empty="還沒有做好的圖片。" onMake={() => toTool('image')} say={ctx.say} />}
       {tab === 'images' && n(imgArc) > 0 && <ArchiveList data={imgArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
-      {tab === 'stickers' && (n(stickerArc) ? <ArchiveList data={stickerArc} reload={() => api<Archive>('/archive').then(setArchive)} />
-        : <Empty icon="gallery">還沒有收成一彈的貼圖。<button className="link" onClick={() => toTool('sticker')}>去貼圖工作台 →</button></Empty>)}
-      {tab === 'stickers' && !!n(stickerArc) && <p className="hint">每一彈是一個資料夾。要做新的一彈，或看還沒收成的貼圖，請到「小工具 → 貼圖工作台」。<button className="link" onClick={() => toTool('sticker')}>去貼圖工作台 →</button></p>}
+      {tab === 'stickers' && <StickerShowcase toStudio={() => toTool('sticker')} />}
+      {tab === 'stickers' && n(stickerArc) > 0 && <><h4 className="sec">收成的貼圖組<small className="hint">（可以整組下載、拿去上架）</small></h4><ArchiveList data={stickerArc} reload={() => api<Archive>('/archive').then(setArchive)} /></>}
+      {tab === 'materials' && (n(matArc) ? <><p className="hint">做東西用的材料：角色參考圖、設計稿、比較圖和給 AI 的提示詞。做好的作品在其他分頁。</p><ArchiveList data={matArc} reload={() => api<Archive>('/archive').then(setArchive)} /></>
+        : <Empty icon="gallery">還沒有素材。資料夾名字以「角色-」開頭或含「素材」的，會放在這裡。</Empty>)}
       {tab === 'voices' && <SavedVoiceList voices={voiceList} onRecord={() => toTool('voice')} />}
       {tab === 'voices' && <><h4 className="sec">唸好的句子和轉好的文字</h4><ToolGallery jobs={plain} kinds={['speak', 'transcribe']} reload={loadWorks} empty="還沒有唸好的句子或轉好的文字。" onMake={() => toTool('voice')} say={ctx.say} /></>}
       {tab === 'text' && !list.length && !n(textArc) && <Empty icon="slides">還沒有報告或文字成果。<button className="link" onClick={() => ctx.open('studio')}>去創作室 →</button></Empty>}
