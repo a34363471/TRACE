@@ -46,7 +46,20 @@ export function Trash({ name, path, done }: { name: string; path: string; done: 
 
 const file = (j: ToolWork, dl = false) => `/tools/${encodeURIComponent(j.id)}/${j.file}${dl ? '?download' : ''}`
 const when = (at: string) => new Date(at).toLocaleDateString('zh-TW')
-const nameOf = (j: ToolWork) => j.brief.prompt || j.brief.text || j.brief.file || '作品'
+/** A short title from a picture's prompt: the character's fixed opening is skipped (it is the same on every picture),
+ *  so the title is what this picture shows, cut at the first sentence. The full prompt stays on the 做法 page. */
+export const imageTitle = (prompt: string) => {
+  const p = String(prompt || '').trim()
+  const m = /這次的動作(?:和表情)?是：/.exec(p)
+  let own = m ? p.slice(m.index + m[0].length).replace(/^（[^）]*）/, '').trim() : p
+  const act = /動作：([^。]+)/.exec(own) // a sticker's direction: 「梗的意思：…情緒：…動作：…」 → its action
+  if (m && act) own = act[1]
+  const first = (own.split(/[。！？\n]/)[0] || own).trim()
+  const short = first.length > 22 ? first.slice(0, 22) + '…' : first
+  return (own !== p ? '角色：' : '') + (short || '一張圖')
+}
+const nameOf = (j: ToolWork) => (j.kind === 'image' ? imageTitle(j.brief.prompt || '') : j.brief.prompt || j.brief.text || j.brief.file || '作品')
+const picsOf = (j: ToolWork) => (j.files?.length ? j.files : j.file ? [j.file] : []).map((f) => `/tools/${encodeURIComponent(j.id)}/${f}`)
 const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00')
 
 /** The prompt a work was made from, printed in full on a card (no copy button: it can be selected by hand). */
@@ -198,7 +211,8 @@ export function ToolGallery({ jobs, kinds, empty, onMake, say, reload }: { jobs:
   </> : null
   if (!list.length) return <>{!gone.length && <p className="hint">{empty} <button className="link" onClick={onMake}>去小工具做 →</button></p>}{goneBlock}</>
   if (kinds[0] === 'image') return <>
-    <Cinema key={list.length} list={list.map((j) => ({ key: j.id, title: nameOf(j), src: file(j), poster: file(j), image: true, info: when(j.at),
+    <Cinema key={list.length} list={list.map((j) => ({ key: j.id, title: nameOf(j), src: file(j), poster: file(j), image: true, set: picsOf(j),
+      info: when(j.at) + (picsOf(j).length > 1 ? `・這次畫了 ${picsOf(j).length} 張，放在同一組` : ''),
       actions: <><a className="btn small ghost" href={file(j, true)}>下載</a><Reveal kind="tool" id={j.id} say={say} /><Trash name={nameOf(j)} path={`/tools/${encodeURIComponent(j.id)}`} done={reload} /></>,
       how: { k: 'tool:' + j.id, body: <ImageWork j={j} /> } }))} />
     {goneBlock}
@@ -211,29 +225,35 @@ export function ToolGallery({ jobs, kinds, empty, onMake, say, reload }: { jobs:
 }
 
 export type Reel = { key: string; title: string; src: string; poster?: string; actions: React.ReactNode; info?: string; note?: string; image?: boolean
+  /** pictures made together (one drawing, several results): shown as one group, switched under the screen */
+  set?: string[]
   /** the 「做法」 page of this work: its record key and what TRACE recorded by itself */
   how: { k: string; body?: React.ReactNode } }
 
 /** A screen between the house's own curtains; the strip underneath chooses what is on. */
 export function Cinema({ list }: { list: Reel[] }) {
   const [key, setKey] = useState(list[0].key)
+  const [sub, setSub] = useState(0)
   const video = useRef<HTMLVideoElement>(null)
   const wanted = useRef(false)
   const now = list.find((r) => r.key === key) || list[0]
   useEffect(() => { if (wanted.current) video.current?.play().catch(() => {}); wanted.current = false }, [now.key])
-  const pick = (r: Reel) => { wanted.current = true; setKey(r.key) }
+  const pick = (r: Reel) => { wanted.current = true; setKey(r.key); setSub(0) }
+  const shown = now.image && now.set && now.set.length > 1 ? now.set[Math.min(sub, now.set.length - 1)] : now.src
   return <div className="scene-wrap">
     <div className="cinema">
-      <div className="bigscreen">{now.image ? <img key={now.key} src={now.src} alt={now.title} /> : <video key={now.key} ref={video} controls preload="metadata" poster={now.poster} src={now.src} />}</div>
+      <div className="bigscreen">{now.image ? <img key={now.key + shown} src={shown} alt={now.title} /> : <video key={now.key} ref={video} controls preload="metadata" poster={now.poster} src={now.src} />}</div>
       <i className="drape l" aria-hidden="true" /><i className="drape r" aria-hidden="true" />
       <i className="seats" aria-hidden="true" />
     </div>
     <div className="nowcard">
       <b>{now.title}</b>{now.info && <small className="hint">{now.info}</small>}{now.note && <p className="hint">{now.note}</p>}
+      {now.image && now.set && now.set.length > 1 && <div className="setstrip">{now.set.map((u, i) => <button type="button" key={u} className={u === shown ? 'on' : ''} onClick={() => setSub(i)} aria-label={`第 ${i + 1} 張`}><img src={u} alt="" loading="lazy" /></button>)}
+        <a className="btn small ghost" href={shown + '?download'}>下載這張（第 {Math.min(sub, now.set.length - 1) + 1} 張）</a></div>}
       <div className="row"><HowButton key={now.key} k={now.how.k} title={now.title}>{now.how.body}</HowButton>{now.actions}</div>
     </div>
     {list.length > 1 && <div className="posters" role="list">{list.map((r) => <button type="button" role="listitem" key={r.key} className={'poster' + (r.key === now.key ? ' on' : '')} aria-pressed={r.key === now.key} onClick={() => pick(r)}>
-      {r.image ? <img src={r.src} alt="" loading="lazy" /> : r.poster ? <img src={r.poster} alt="" loading="lazy" /> : <video src={r.src + '#t=1'} preload="metadata" muted tabIndex={-1} />}<span>{r.title}</span></button>)}</div>}
+      {r.set && r.set.length > 1 && <span className="setcount">{r.set.length} 張</span>}{r.image ? <img src={r.src} alt="" loading="lazy" /> : r.poster ? <img src={r.poster} alt="" loading="lazy" /> : <video src={r.src + '#t=1'} preload="metadata" muted tabIndex={-1} />}<span>{r.title}</span></button>)}</div>}
   </div>
 }
 

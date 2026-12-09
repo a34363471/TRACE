@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Tabs, useTab } from './tabs'
 import { VoicePick, VoiceSetup, type VoiceInfo } from './voice'
-import { isStickerJob, Reveal, type ToolWork } from './gallery'
+import { imageTitle, isStickerJob, Reveal, type ToolWork } from './gallery'
 import { QueueNote } from './queue'
 import { HowButton } from './worknotes'
 import { Popup } from './popup'
@@ -63,7 +63,7 @@ function PictureShelf({ list, say, del }: { list: Job[]; say: (t: string) => voi
   const open = done.find((j) => j.id === openId)
   if (!done.length) return null
   const pics = (j: Job) => ((j.files?.length ? j.files : [j.file]).filter(Boolean) as string[])
-  const title = (j: Job) => j.brief.prompt || '圖片'
+  const title = (j: Job) => imageTitle(j.brief.prompt || '')
   return <>
     <h4>你在這裡畫過的圖<small className="hint">（共 {done.length} 次，新的在前面；一次畫好幾張的，封面右上角會寫張數。點一張打開。貼圖在「貼圖工作室」）</small></h4>
     <div className="covers">{done.map((j) => <button type="button" key={j.id} className="cover" title={title(j)} onClick={() => setOpenId(j.id)}>
