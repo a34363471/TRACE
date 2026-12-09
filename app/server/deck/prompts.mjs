@@ -52,7 +52,7 @@ export const CONTENT = (b, cards = [], outline = null, recent = []) => `${GUIDE}
 主題：${b.topic}
 給誰看：${b.audience || '（未指定，依主題判斷）'}
 目的：${b.purpose || '（未指定）'}
-頁數：${b.pages || 10} 頁左右（第 1 頁必須是 cover，最後一頁必須是 closing）
+頁數：正好 ${b.pages || 10} 頁（使用者指定的，連封面和結語一起算；第 1 頁必須是 cover，最後一頁必須是 closing。內容多就合併，內容少就展開，不要多也不要少）
 使用者提供的內容與數據（只有這些可以當成事實）：
 ${b.must?.trim() || '（沒有提供，所以不要寫任何真實數據，只寫觀點、提案與目標）'}
 ${cards.length ? `\n要套用的做法（來自使用者的知識庫，請在內容或結構上用上它們）：\n${cards.map((c) => `- ${c.title}：${c.rule}`).join('\n')}\n` : ''}

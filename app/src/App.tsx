@@ -109,7 +109,8 @@ export default function App() {
 
   const working = !!state?.running || sending
   const t = state?.today
-  const status = working ? ['TRACE 在電腦前工作', state?.running?.task || '想一想你說的話…'] : dark ? ['TRACE 在夜晚的客廳', '點她聊聊天，或點房間裡的東西'] : ['TRACE 在客廳', '點她聊聊天，或點房間裡的東西']
+  const queued = state?.waiting || []
+  const status = working ? ['TRACE 在電腦前工作', (state?.running?.task || '想一想你說的話…') + (queued.length ? `（排隊中：${queued.map((w) => `「${w.task}」`).join('、')}在等它做完）` : '')] : dark ? ['TRACE 在夜晚的客廳', '點她聊聊天，或點房間裡的東西'] : ['TRACE 在客廳', '點她聊聊天，或點房間裡的東西']
   const ctx = { state, refresh, say, close: () => setPage(null), open: (p: PageKey) => openPage(p), setTheme, setAtDesk }
 
   return (
@@ -124,6 +125,8 @@ export default function App() {
           <div className="logo paper in"><div className="mark"><img src="/art/logo.png" alt="" /></div><div><b>TRACE</b><small>你的創作小屋</small></div></div>
           <div className="hud paper in">
             <div><div className="time">{now.toTimeString().slice(0, 5)}</div><div className="day">{now.toLocaleDateString(lang === 'en' ? 'en-US' : 'zh-TW', { month: 'long', day: 'numeric', weekday: 'short' })}</div></div>
+            {/* the left card with 今天的 AI 用量 is covered while a page is open: the same numbers, small, up here */}
+            {page && <button className="usage-mini" onClick={() => openPage('today')} title="今天的 AI 用量（CLI 回報的數字）。按這裡看用量帳本。">今天 AI：{t?.calls ? `${fmt(t.total)} tokens・${t.calls} 次` : '還沒用'}</button>}
             <button className="theme" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label="切換白天／夜晚" title="切換白天／夜晚">{dark ? '🌙' : '☀️'}</button>
             <Bgm started={opened} />
             <button className="theme" onClick={() => openPage('guide')} aria-label="使用說明" title="使用說明">？</button>
@@ -148,7 +151,7 @@ export default function App() {
           </section>
           <section className="card paper in"><span className="tape blue" />
             <h3 className="t">今日任務</h3>
-            {working ? <div className="empty"><img src="/art/icons/slides.png" alt="" /><div><b>{state?.running?.task || '回覆你的訊息'}</b><br />進行中…</div></div>
+            {working ? <div className="empty"><img src="/art/icons/slides.png" alt="" /><div><b>{state?.running?.task || '回覆你的訊息'}</b><br />進行中…{queued.map((w) => <small key={w.task + w.since} className="queued"><br />⏳ 排隊中：{w.task}（在等前一件做完）</small>)}</div></div>
               : <div className="empty"><img src="/art/icons/report.png" alt="" /><div>{state?.counts.outputs ? <>已經做好 {state.counts.outputs} 份成果～<br /><button className="link" onClick={() => openPage('today')}>看今日總結</button></> : <>還沒有任務～</>}</div></div>}
           </section>
         </aside>

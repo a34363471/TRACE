@@ -173,7 +173,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     // 'reproduce' uses the prompt and seed this sticker was made with; with no saved seed a new one is drawn
     const reproduce = mode === 'reproduce' && it.seed !== null
     const prompt = reproduce && it.madePrompt ? it.madePrompt : it.prompt
-    const brief = { prompt, size: RECIPE.size, count: 1 }
+    const brief = { prompt, size: RECIPE.size, count: 1, sticker: { char: c.id, id } } // marked so 成果展示 lists it under 貼圖, not 圖片
     if (reproduce) brief.seed = it.seed
     // one job at a time on this PC: wait while another tool is working
     let r = null

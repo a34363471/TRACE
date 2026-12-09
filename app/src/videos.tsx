@@ -14,7 +14,7 @@ import { FootageJobs } from './footage'
 export type Video = { id: string; title: string; style: string; duration: number | null; width: number | null; height: number | null; size: number | null; source: string; note: string; addedAt: string | null; poster: boolean; redo?: boolean }
 type Facts = { duration: number; width: number; height: number; fps: number; orientation: string; hasAudio: boolean; cuts: number; avgShot: number | null; palette?: string[]; tempoGuess?: number; loudnessSpread?: number; lines?: number; avgLine?: number; speechRatio?: number; charsPerSec?: number }
 type StyleCard = { id: string; title: string; status: 'running' | 'ready' | 'error'; step: string | null; error: string | null; facts: Facts | null; transcript: { t: number; text: string }[]; rhythm: string[]; unknown: string[]; sheet: boolean
-  method?: string | null; kind?: 'stage' | 'promo' | 'news' | 'host' | null; demo?: string | null; demoVideo?: string | null; fromVideo?: string | null; aiState?: string | null; aiError?: string | null
+  method?: string | null; kind?: 'stage' | 'promo' | 'news' | 'host' | null; demo?: string | null; demoVideo?: string | null; demoPoster?: boolean; fromVideo?: string | null; aiState?: string | null; aiError?: string | null
   ai: { pro?: { aspect: string; seen: string; guess: string; improve: string }[]; makePrompt?: string; name: string; oneLine: string; observed: string[]; inferred: string[]; rules: string[]; components: string[]; goodFor: string[] } | null }
 const vsrc = (v: Video, f: string) => `/videos/${encodeURIComponent(v.id)}/${f}`
 const ssrc = (s: StyleCard, f: string) => `/styles/${encodeURIComponent(s.id)}/${f}`
@@ -83,7 +83,9 @@ function StyleView({ s, onChange, say, provider, onStart }: { s: StyleCard; onCh
       {s.status === 'running' && <ol className="steps">{STEPS.map((x, i) => { const at = STEPS.indexOf(s.step || ''); return <li key={x} className={i < at ? 'done' : i === at ? 'now' : 'todo'}><i />{x}</li> })}</ol>}
       {s.status === 'error' && <div className="row"><p className="err">{s.error}</p><button className="btn small" onClick={retry}>重試</button></div>}
       {s.status === 'ready' && s.kind && <>
-        {s.demoVideo && <video controls preload="metadata" style={{ maxWidth: "100%", maxHeight: 360 }} poster={`/videos/${encodeURIComponent(s.demoVideo)}/poster.jpg`} src={`/videos/${encodeURIComponent(s.demoVideo)}/video.mp4`} />}
+        {/* no poster: #t=0.5 makes the player show a real frame instead of a black box */}
+        {s.demoVideo ? <video controls preload="metadata" style={{ maxWidth: "100%", maxHeight: 360 }} poster={s.demoPoster ? `/videos/${encodeURIComponent(s.demoVideo)}/poster.jpg` : undefined} src={`/videos/${encodeURIComponent(s.demoVideo)}/video.mp4${s.demoPoster ? '' : '#t=0.5'}`} />
+          : <div className="demo-empty"><b>🎬 這裡會放範例影片</b><small>這個剪法還沒有範例影片。在下面打一句主題、按「用這個剪法做一支」，做好的影片會放在「成果展示 → 影片」，可以先看那支當範例。</small></div>}
         <div className="row"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="打一句主題，例如：社團招新" style={{ flex: 1 }} /><label className="field" style={{ minWidth: 0 }}>大約多長（秒）<input type="number" min={10} max={300} step={5} value={secs} onChange={(e) => setSecs(Number(e.target.value))} style={{ width: 90 }} /></label><button className="btn small" onClick={make} disabled={busy || !topic.trim()}>{busy ? '開始中…' : '用這個剪法做一支'}</button></div>
       </>}
       {/* a cut learned from a dropped-in video has only this PC's numbers until the user asks the AI to turn them into rules */}

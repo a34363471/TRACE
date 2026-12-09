@@ -159,10 +159,10 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
         {anim
           ? (animExample
             ? <figure className="demo"><video key={animExample} controls muted playsInline preload="metadata" src={archiveSrc(animExample) + '#t=2'} /><figcaption className="hint">範例：頭頂上的鳥巢（74 秒），用這個方法一個鏡頭一個鏡頭畫出來的</figcaption></figure>
-            : <p className="hint demo-none">這台電腦還沒有畫過動畫片，畫好第一支之後就看得到。</p>)
+            : <div className="demo-empty demo-none"><b>🎬 這裡會放範例動畫片</b><small>這台電腦還沒有畫過動畫片。畫好第一支之後，這裡會播放它，讓你知道做出來大概的樣子。</small></div>)
           : demo
           ? <figure className="demo"><video key={demo} controls autoPlay muted loop playsInline poster={`/videos/${encodeURIComponent(demo)}/poster.jpg`} src={`/videos/${encodeURIComponent(demo)}/video.mp4`} /><figcaption className="hint">這個剪法做出來的樣子（靜音播放，可以打開聲音）</figcaption></figure>
-          : <p className="hint demo-none">這個剪法在這台電腦還沒有做過影片，做第一支之後預覽會出現在這裡。</p>}
+          : <div className="demo-empty demo-none"><b>🎬 這裡會放範例影片</b><small>這個剪法在這台電腦還沒有做過影片，所以還沒有範例可以看。用這個剪法做好第一支之後，這裡會播放它，讓你知道做出來大概的樣子。</small></div>}
         <details><summary className="hint">更多設定（不改也可以）</summary>
           <div className="grid2">
             {anim && <label className="field">大約多長（秒，10～300，想要多長自己打）<input type="number" min={10} max={300} step={5} value={animSeconds} onChange={(e) => setAnimSeconds(Number(e.target.value))} /></label>}

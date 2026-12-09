@@ -7,7 +7,7 @@ import { HowButton } from './worknotes'
 import { Popup } from './popup'
 import './workpage.css'
 
-type Item = { id: string; name: string; group: string; custom?: boolean; action?: string; at: string; seed: number | null; status: 'todo' | 'running' | 'ready' | 'error'; error: string }
+type Item = { id: string; name: string; group: string; custom?: boolean; action?: string; meaning?: string | null; mood?: string; source?: string; at: string; seed: number | null; status: 'todo' | 'running' | 'ready' | 'error'; error: string }
 type Data = {
   recipe: { opening: string; reference: string; referenceOk: boolean; character: string }
   character: string
@@ -19,6 +19,11 @@ const SET = /^TRACE貼圖第(.+)彈$/
 const archiveUrl = (p: string) => `/archive/${p.split('/').map(encodeURIComponent).join('/')}`
 const picUrl = (char: string, it: Item) => `/stickers/${char === 'trace' ? '' : char + '__'}${it.id}.png?v=${it.seed ?? 'legacy'}-${it.at}`
 const nameOf = (file: string) => file.replace(/\.\w+$/, '').replace(/^\d+_/, '')
+
+// what a meme means, for its tooltip and (for one- or two-character names like 淹、挺) a short note beside it.
+// The meaning is shown only when it is written in the list; an unconfirmed one falls back to the mood, never a guess.
+const shortHint = (it: Item) => ((it.meaning || it.mood || '').split(/[、，,]/).find((p) => p.trim() && p.trim() !== it.name) || '').trim().slice(0, 6)
+const hintOf = (it: Item) => [it.meaning ? `意思：${it.meaning}` : '意思：未確認', it.mood && `情緒：${it.mood}`, it.action && `動作：${it.action}`, it.source && `來源：${it.source}`].filter(Boolean).join(String.fromCharCode(10))
 
 export function StickerWorkshop() {
   const [data, setData] = useState<Data | null>(null)
@@ -142,9 +147,9 @@ export function StickerWorkshop() {
         <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 4 }}><small className="hint">已選 {want.length} / {items.length}</small>
           <button type="button" className="link" style={{ fontSize: 12 }} onClick={() => setWant(want.length === items.length ? [] : items.map((x) => x.id))}>{want.length === items.length ? '全部取消' : '全選'}</button></div>
         <div className="chips">{items.map((it) => <span key={it.id} className={'chip pickable' + (want.includes(it.id) ? ' on' : '')} style={{ display: 'inline-flex', gap: 4 }}>
-          <button type="button" className="link" onClick={() => toggle(it.id)} aria-pressed={want.includes(it.id)}>{want.includes(it.id) ? '✓ ' : ''}{it.name}{it.status === 'ready' ? ' ●' : ''}</button>
+          <button type="button" className="link" onClick={() => toggle(it.id)} aria-pressed={want.includes(it.id)} title={hintOf(it)}>{want.includes(it.id) ? '✓ ' : ''}{it.name}{it.name.length <= 2 && shortHint(it) ? <small className="muted">（{shortHint(it)}）</small> : null}{it.status === 'ready' ? <small className="chip ok" style={{ marginLeft: 4, padding: '0 6px' }}>已畫</small> : null}</button>
           {it.custom && <button type="button" className="link danger" aria-label={`刪掉 ${it.name}`} onClick={() => dropMine(it)}>×</button>}</span>)}</div>
-        <small className="hint">● 代表這個角色已經畫過這個梗。</small>
+        <small className="hint">「已畫」代表這個角色已經畫過這個梗。滑鼠停在梗上面，可以看它的意思。</small>
       </div>
       <details className="field"><summary className="link">＋ 加我自己的梗（寫一個名字和一個動作就可以）</summary>
         <div className="row wrap" style={{ gap: 8, marginTop: 6 }}>

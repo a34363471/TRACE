@@ -1849,5 +1849,21 @@
  "沒有帳號也能先用：小工具（錄音、配樂、生圖、語音轉文字）都在這台電腦做；聊天固定用這台電腦的本機 AI，不用帳號。": "You can start without an account: the tools (recording, music, pictures, speech to text) run on this PC, and chat always uses the local AI on this PC, no account needed.",
  "本機模型（Ollama 回報的，已下載在這台電腦）": "Local model (as reported by Ollama, downloaded on this PC)",
  "檢查這台電腦的 Ollama…": "Checking Ollama on this PC…",
- "這一步固定用 Claude（Codex 還不支援）：照分鏡一個鏡頭一個鏡頭畫，約 30～90 分鐘": "This step always uses Claude (Codex is not supported yet): it draws shot by shot from the storyboard, about 30–90 minutes"
+ "這一步固定用 Claude（Codex 還不支援）：照分鏡一個鏡頭一個鏡頭畫，約 30～90 分鐘": "This step always uses Claude (Codex is not supported yet): it draws shot by shot from the storyboard, about 30–90 minutes",
+ "貼圖": "Stickers",
+ "設為主要聲音": "Make primary voice",
+ "存好的聲音": "Saved voices",
+ "▶ 試聽": "▶ Listen",
+ "簡短回答": "Short answer",
+ "查到的事實": "Facts found",
+ "來源": "Sources",
+ "要幾頁（連封面和結語）": "How many pages (cover and closing included)",
+ "唸好的句子和轉好的文字": "Read-aloud lines and transcripts",
+ "去貼圖工作台 →": "Go to the sticker workshop →",
+ "去錄我的聲音 →": "Go to Record my voice →",
+ "🎬 這裡會放範例影片": "🎬 A sample video will show here",
+ "🎬 這裡會放範例動畫片": "🎬 A sample animation will show here",
+ "已畫": "Drawn",
+ "還沒有收成一彈的貼圖。": "No sticker sets yet.",
+ "⚠️ 第一次按「開始畫」會跳出一個黑色視窗": "⚠️ The first time you press 「開始畫」, a black window opens"
 }

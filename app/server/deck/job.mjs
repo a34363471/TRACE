@@ -33,7 +33,8 @@ export function makeDeckJobs({ decksDir, runAI, usageFor, safeName }) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       const used = usageFor(meta(id).calls || []).fresh
       if (used >= JOB_BUDGET) throw new Error(`這份簡報已經用了 ${used.toLocaleString()} tokens，達到每份上限 ${JOB_BUDGET.toLocaleString()}。TRACE 先停下來，不再呼叫 AI。`)
-      const r = await runAI({ task, prompt: attempt === 1 ? prompt : prompt + `\n\n（上一次的輸出無法使用：${parse.lastError}。請只輸出符合格式的 JSON。）`, provider: meta(id).brief.provider, step, timeout: 480000 })
+      const r = await runAI({ task, prompt: attempt === 1 ? prompt : prompt + `\n\n（上一次的輸出無法使用：${parse.lastError}。請只輸出符合格式的 JSON。）`, provider: meta(id).brief.provider, step, timeout: 480000,
+        onWait: (t) => save(id, { progress: t }) }) // 「排隊中：在等前一件…」 on the card while another AI job runs
       if (r.callId) save(id, { calls: [...(meta(id).calls || []), r.callId] })
       if (!r.ok) throw new Error(r.error)
       const out = parse(extractJSON(r.text))
@@ -89,7 +90,7 @@ export function makeDeckJobs({ decksDir, runAI, usageFor, safeName }) {
         if (!fs.existsSync(outlineFile)) {
           save(id, { status: 'running', step: 'outline', error: null })
           const b = briefWithRefs(id)
-          const brief = `主題：${b.topic}\n給誰看：${b.audience || '（未指定）'}\n目的：${b.purpose || '（未指定）'}\n頁數：${b.pages || 10} 頁左右（points 不含封面和結語，約 ${(b.pages || 10) - 2} 個）\n使用者提供的內容與數據（只有這些是事實）：${b.must?.trim() || '（沒有提供）'}`
+          const brief = `主題：${b.topic}\n給誰看：${b.audience || '（未指定）'}\n目的：${b.purpose || '（未指定）'}\n頁數：正好 ${b.pages || 10} 頁（使用者指定的；points 不含封面和結語，正好 ${(b.pages || 10) - 2} 個）\n使用者提供的內容與數據（只有這些是事實）：${b.must?.trim() || '（沒有提供）'}`
           const parse = (raw) => cleanOutline(raw) || ((parse.lastError = '缺少 hook、points 或 closing'), null)
           parse.lastError = '格式不對'
           writeJSON(outlineFile, await aiStep(id, '簡報：寫大綱', OUTLINE({ kind: '簡報', brief, cards: m.cards || [], skeleton: b.skeleton }), parse, 'deck_outline'))

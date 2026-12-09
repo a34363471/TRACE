@@ -17,6 +17,31 @@ export function VoicePick({ voices, value, onChange }: { voices: SavedVoice[]; v
     </select></label>
 }
 // the sentence a new user reads aloud; it doubles as the transcript the voice model needs
+/** 成果展示 → 聲音: every saved voice (data/voice and data/voices/*), each with a player. Loaded only when 試聽 is pressed. */
+export function SavedVoiceList({ voices, onRecord }: { voices: SavedVoice[] | null; onRecord: () => void }) {
+  const [urls, setUrls] = useState<Record<string, string>>({})
+  const [err, setErr] = useState('')
+  const play = async (id: string) => {
+    setErr('')
+    const r = await fetch(`/api/voice/${id}/audio`, { headers: { 'x-trace': '1' } }).catch(() => null)
+    if (!r || !r.ok || !(r.headers.get('content-type') || '').startsWith('audio')) return setErr('這個聲音的錄音檔讀不到，可能被移走了。')
+    const u = URL.createObjectURL(await r.blob())
+    setUrls((x) => ({ ...x, [id]: u }))
+  }
+  if (!voices) return <p className="hint">讀取中…</p>
+  return <div className="voicebox">
+    <h4 className="sec">存好的聲音<small>（{voices.length}）</small></h4>
+    {!voices.length ? <p className="hint">還沒有存任何聲音。<button className="link" onClick={onRecord}>去錄我的聲音 →</button></p> : <ul className="takes">{voices.map((v) => (
+      <li key={v.id} className={v.primary ? 'on' : ''}>
+        <span>🎙️ <b>{v.name}</b>・{v.seconds} 秒{v.at ? `・${String(v.at).slice(0, 10)} 存的` : ''}</span>
+        {v.primary && <span className="chip ok">主要聲音</span>}
+        {urls[v.id] ? <audio controls autoPlay src={urls[v.id]} /> : <button className="btn small ghost" onClick={() => play(v.id)}>▶ 試聽</button>}
+      </li>))}</ul>}
+    {err && <p className="err">{err}</p>}
+    {!!voices.length && <p className="hint">這些是你錄下來、拿來唸旁白的聲音，只存在這台電腦。要改名字、換主要聲音或刪掉，到「小工具 → 錄我的聲音」。<button className="link" onClick={onRecord}>去錄我的聲音 →</button></p>}
+  </div>
+}
+
 export const READ_ALOUD = '大家好，這是我自己錄的一段聲音。接下來你聽到的旁白，就是 AI 用我的聲音唸出來的。請多多指教。'
 const MAX_TAKES = 5, MAX_SEC = 30
 type Take = { id: number; blob: Blob; url: string; dur: number; peaks: number[] }
@@ -163,7 +188,7 @@ export function VoiceSetup({ info, onChange }: { info: VoiceInfo | null; onChang
         <ul className="takes">{voices.map((v) => (
           <li key={v.id} className={v.primary ? 'on' : ''}>
             <span>🎙️ {v.name}・{v.seconds} 秒</span>
-            {v.primary ? <span className="chip ok">主要聲音</span> : <button className="btn small ghost" onClick={() => makePrimary(v)}>設為主要</button>}
+            {v.primary ? <span className="chip ok">主要聲音</span> : <button className="btn small ghost" onClick={() => makePrimary(v)}>設為主要聲音</button>}
             <button className="link" onClick={() => listen(v.id)}>聽聽看</button>
             <button className="link" onClick={() => rename(v)}>改名字</button>
             <button className="link danger" onClick={() => removeSaved(v)}>丟到回收筒</button>

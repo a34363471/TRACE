@@ -73,7 +73,7 @@ export function makeToolJobs({ toolsDir, voiceProfile, pronFile = '', ttsDir = (
 
   async function image(id, dir, b) {
     if (!(await comfyUp())) {
-      save(id, { progress: '啟動 ComfyUI（第一次大約 1 分鐘；會多開一個黑色視窗，做完可以關掉）' })
+      save(id, { progress: '啟動 ComfyUI（第一次大約 1 分鐘；會跳出一個黑色視窗，那是生圖程式，畫圖時不要關）' })
       const bat = path.join(comfyDir(), 'run_nvidia_gpu.bat')
       if (!fs.existsSync(bat)) throw new Error('找不到 ComfyUI 的啟動檔。')
       spawn('cmd.exe', ['/c', 'start', '"ComfyUI"', '/min', bat], { cwd: comfyDir(), detached: true, stdio: 'ignore', windowsHide: false, windowsVerbatimArguments: true }).unref()

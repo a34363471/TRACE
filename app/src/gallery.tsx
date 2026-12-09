@@ -13,7 +13,11 @@ import { HowButton } from './worknotes'
 import './scenes.css'
 
 export type ToolWork = { id: string; kind: 'music' | 'image' | 'speak' | 'transcribe'; status: string; file?: string; files?: string[]; raw?: string[]; seeds?: number[]; text?: string; at: string; seconds?: number; heard?: string | null; match?: number | null; missing?: boolean
-  brief: { prompt?: string; seconds?: number; text?: string; file?: string; voiceId?: string; voiceName?: string; size?: string; count?: number; seed?: number; inputs?: string[] } }
+  brief: { prompt?: string; seconds?: number; text?: string; file?: string; voiceId?: string; voiceName?: string; size?: string; count?: number; seed?: number; inputs?: string[]; sticker?: { char: string; id: string } } }
+/** A picture the 貼圖工作台 drew. Older ones have no mark, but their prompt always carries the sticker's direction sentence. */
+export const isStickerJob = (j: ToolWork) => j.kind === 'image' && (!!j.brief?.sticker || (j.brief?.prompt || '').includes('（以下是這張的方向，不要把文字畫進圖裡）'))
+/** A folder of finished stickers in 4_做好的作品 (TRACE貼圖第一彈, TRACE_LINE貼圖_2025迷因40…). */
+export const isStickerGroup = (g: string) => /貼圖/.test(g)
 
 export function Reveal({ kind, id, say }: { kind: 'tool' | 'video' | 'deck' | 'output'; id: string | number; say?: (t: string) => void }) {
   const open = async () => {

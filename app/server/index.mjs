@@ -25,7 +25,7 @@ import { LOCAL_RULES, LOCAL_SCHEMA, localFileIntent, localMkdir, readLocalReply 
 import { makeFilmJobs, STORYBOARD as ANIM_STORYBOARD, cleanBoard as animCleanBoard, productionPrompt as animProductionPrompt, engineReady as animEngineReady } from './animation.mjs'
 import { REF_OK as DECK_REF_OK } from './deck/refs.mjs'
 import { installPack, packGuide, packStatus } from './packs.mjs'
-import { accountStatus, accounts, detect, ledger, ollamaStatus, recoverCalls, runAI, runningTask, stopRunning, todayTokens } from './providers.mjs'
+import { accountStatus, accounts, detect, ledger, ollamaStatus, recoverCalls, runAI, runningTask, stopRunning, todayTokens, waitingTasks } from './providers.mjs'
 import { fileReply, parseFileCommand } from './chat.mjs'
 import { recycle } from './recycle.mjs'
 import { FILE_PROMPT, makeFileOps } from './fileops.mjs'
@@ -204,7 +204,7 @@ function styleList() {
     const d = path.join(STYLES_DIR, e.name), m = styleMeta(e.name), st = readJ(path.join(d, 'style.json'))
     return { id: e.name, title: m.title || e.name, status: m.status || 'ready', step: m.step || null, error: m.error || null, addedAt: m.addedAt || null,
       facts: st?.facts ? { ...st.facts, transcript: undefined, cutTimes: undefined } : null, transcript: st?.facts?.transcript || [], rhythm: st?.rhythm || [], unknown: st?.unknown || [],
-      sheet: fs.existsSync(path.join(d, 'sheet.jpg')), method: m.method || null, kind: m.kind || null, demo: m.demo || null, demoVideo: m.demoVideo || null, fromVideo: m.fromVideo || null, aiState: styleAI.has(e.name) ? 'running' : null, aiError: m.aiError || null, ai: m.ai || null, aiCall: m.aiCall || null }
+      sheet: fs.existsSync(path.join(d, 'sheet.jpg')), method: m.method || null, kind: m.kind || null, demo: m.demo || null, demoVideo: m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'video.mp4') || '') ? m.demoVideo : null, demoPoster: !!m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'poster.jpg') || ''), fromVideo: m.fromVideo || null, aiState: styleAI.has(e.name) ? 'running' : null, aiError: m.aiError || null, ai: m.ai || null, aiCall: m.aiCall || null }
   }).sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')))
 }
 function analyzeStyle(id, then) {
@@ -286,7 +286,7 @@ const routes = []
 const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn })
 
 route('GET', '/api/state', async () => ({
-  settings: getSettings(), today: todayTokens(), running: runningTask(), dataDir: DATA_DIR,
+  settings: getSettings(), today: todayTokens(), running: runningTask(), waiting: waitingTasks(), dataDir: DATA_DIR,
   counts: (() => {
     const c = get(`SELECT (SELECT COUNT(*) FROM refs WHERE deleted=0) refs, (SELECT COUNT(*) FROM knowledge) knowledge, (SELECT COUNT(*) FROM projects) projects, (SELECT COUNT(*) FROM outputs) outputs`)
     const decks = fs.readdirSync(DECKS_DIR, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(DECKS_DIR, e.name, 'final'))).length

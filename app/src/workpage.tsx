@@ -126,11 +126,11 @@ export function DeckWork({ d }: { d: DeckSet }) {
   const b = (d.brief || {}) as { topic?: string; audience?: string; purpose?: string; must?: string; pages?: number }
   const pages = d.pages || []
   const dir = d.dirs.find((x) => x.id === d.picked)
-  const asked = [b.topic && `主題：${b.topic}`, b.audience && `給誰看：${b.audience}`, b.purpose && `目的：${b.purpose}`, b.pages && `頁數：${b.pages}`, b.must && `一定要放的內容：\n${b.must}`].filter(Boolean).join('\n')
+  const asked = [b.topic && `主題：${b.topic}`, b.audience && `給誰看：${b.audience}`, b.purpose && `目的：${b.purpose}`, b.pages && (pages.length && pages.length !== b.pages ? `頁數：要求 ${b.pages} 頁，實際做出 ${pages.length} 頁` : `頁數：${b.pages}`), b.must && `一定要放的內容：\n${b.must}`].filter(Boolean).join('\n')
   return <WorkPage
     title={d.title}
-    chips={[d.recipe?.styleName || dir?.styleName || '', pages.length ? `${pages.length} 頁` : '', d.addedAt ? `做出時間 ${when(d.addedAt)}` : '', d.usage?.calls ? `呼叫 AI ${d.usage.calls} 次` : '']}
-    note={!pages.length ? '這份簡報是放進來的，TRACE 沒有它的大綱和設定。手上有的話，可以在下面補上。' : undefined}
+    chips={[d.recipe?.styleName || dir?.styleName || '', pages.length ? (b.pages && pages.length !== b.pages ? `要求 ${b.pages} 頁・實際 ${pages.length} 頁` : `${pages.length} 頁`) : '', d.addedAt ? `做出時間 ${when(d.addedAt)}` : '', d.usage?.calls ? `呼叫 AI ${d.usage.calls} 次` : '']}
+    note={!pages.length ? '這份簡報是放進來的，TRACE 沒有它的大綱和設定。手上有的話，可以在下面補上。' : b.pages && pages.length !== b.pages ? `頁數和要求不一樣：你要求 ${b.pages} 頁，AI 實際做出 ${pages.length} 頁（AI 沒有完全照頁數寫）。想要剛好的頁數，可以重做一次，或在 PowerPoint 裡刪掉或合併幾頁。` : undefined}
     steps={pages.map((p, i) => ({ key: String(i), no: String(i + 1), title: p.title, text: p.text || undefined, sub: p.note || undefined, tags: [LAYOUT_ZH[p.layout] || p.layout, PACE_ZH[p.pace] || ''].filter(Boolean) }))}
     prompts={[
       ...(asked ? [{ label: '當初填的需求', note: 'TRACE 把這些交給 AI 寫每一頁。', text: asked }] : []),

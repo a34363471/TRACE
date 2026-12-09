@@ -255,7 +255,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
             <label className="field">給誰看<input value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} placeholder="例如：老師和同學" /></label>
             <label className="field">想達成什麼<input value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="例如：說服評審採用這個活動企劃" /></label>
             <div className="grid2">
-              <label className="field">大約幾頁<select value={form.pages} onChange={(e) => setForm({ ...form, pages: Number(e.target.value) })}>{[6, 8, 10, 12, 14, 16].map((n) => <option key={n} value={n}>{n} 頁</option>)}</select></label>
+              <label className="field">要幾頁（連封面和結語）<select value={form.pages} onChange={(e) => setForm({ ...form, pages: Number(e.target.value) })}>{[6, 8, 10, 12, 14, 16].map((n) => <option key={n} value={n}>{n} 頁</option>)}</select></label>
               <label className="field">用哪個 AI<select value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })}><option value="claude">Claude</option><option value="codex">Codex</option></select></label>
             </div>
             <label className="field">一定要放的內容或數據<textarea rows={3} value={form.must} onChange={(e) => setForm({ ...form, must: e.target.value })} maxLength={6000} placeholder="有數據請寫上來源，例如：全台 600 家門市（聯合報 2026/5）。沒寫的數據，TRACE 不會自己編。" /><small className="hint">{form.must.length} / 6000 字{form.must.length > 5500 ? '：快滿了，資料很多可以改成 Word 或 .txt 放進「參考檔案」' : ''}</small></label>
@@ -283,7 +283,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
               <ol className="steps">{stepsFor(s).map(([k, label], i, list) => {
                 const at = list.findIndex(([x]) => x === s.step)
                 const st = i < at ? 'done' : i === at ? (s.status === 'error' ? 'fail' : 'now') : 'todo'
-                return <li key={k} className={st}><i />{label}{st === 'now' && s.status === 'running' && <span className="hint">　進行中…</span>}</li>
+                return <li key={k} className={st}><i />{label}{st === 'now' && s.status === 'running' && <span className="hint">{s.progress?.startsWith('排隊中') ? '　排隊中（還沒開始）' : '　進行中…'}</span>}</li>
               })}</ol>
             )}
             {s.status === 'outline' && s.outline && (

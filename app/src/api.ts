@@ -40,6 +40,8 @@ export type State = {
   settings: Record<string, string>
   today: { input: number; output: number; cacheRead: number; calls: number; total: number }
   running: { task: string; provider: string; startedAt: number } | null
+  /** AI jobs waiting for their turn (one AI call at a time); behind = the job they wait for */
+  waiting?: { task: string; since: number; behind: string | null }[]
   dataDir: string
   counts: { refs: number; knowledge: number; projects: number; outputs: number; texts: number; decks: number; videos: number; skills: number; tools?: number }
 }

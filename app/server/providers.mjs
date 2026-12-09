@@ -114,6 +114,9 @@ function flagsFor(provider, inputTokens, cacheRead) {
 // ---------- calls ----------
 let running = null
 export const runningTask = () => running
+// AI jobs waiting for their turn (one call at a time), oldest first, so the screens can say 「排隊中：在等前一件…」
+const waiting = []
+export const waitingTasks = () => waiting.map((w) => ({ task: w.task, since: w.since, behind: running?.task || null }))
 
 function parseClaude(out) {
   const j = JSON.parse(out.trim().split('\n').filter(Boolean).pop())
@@ -163,7 +166,7 @@ async function runOllama({ system, prompt, format, model, timeout, abort }) {
  * Only ever started by a user action in the UI (TRACE never calls AI in the background).
  */
 const QUEUE_WAIT = Number(process.env.TRACE_AI_QUEUE_MS ?? 600000)
-export async function runAI({ task, prompt, system = '', format = null, provider, model, step, readDirs = [], files = [], timeout = 240000, tools = ['Read'] }) {
+export async function runAI({ task, prompt, system = '', format = null, provider, model, step, readDirs = [], files = [], timeout = 240000, tools = ['Read'], onWait }) {
   const s = getSettings()
   provider = provider || s.provider || 'claude'
   if (!PROVIDERS[provider] && !LOCAL_PROVIDERS[provider]) return { ok: false, error: '不認得這個 AI 服務。' }
@@ -178,7 +181,19 @@ export async function runAI({ task, prompt, system = '', format = null, provider
   }
   // one AI call at a time: a second job waits its turn (up to 10 minutes) instead of failing at once.
   // Found 2026-12-10: a deck and a 創作室 post started together, and the deck failed halfway with this message.
-  for (const t0 = Date.now(); running && Date.now() - t0 < QUEUE_WAIT;) await new Promise((r) => setTimeout(r, 1000))
+  // While it waits it is listed in waitingTasks() and onWait(text) tells the job's own screen (e.g. a deck card) who it waits for.
+  if (running) {
+    const me = { task, since: Date.now() }
+    waiting.push(me)
+    try {
+      let last = ''
+      for (const t0 = Date.now(); running && Date.now() - t0 < QUEUE_WAIT;) {
+        const t = `排隊中：在等前一件「${running.task}」做完`
+        if (t !== last) { last = t; try { onWait?.(t) } catch {} }
+        await new Promise((r) => setTimeout(r, 1000))
+      }
+    } finally { waiting.splice(waiting.indexOf(me), 1); try { onWait?.(null) } catch {} }
+  }
   if (running) return { ok: false, error: `TRACE 正在做「${running.task}」，等了 10 分鐘還沒做完，請等它完成再試。` }
   const acc = activeAccount(provider)
   // the call is written to the ledger BEFORE it starts, so a crash or forced close still leaves a trace

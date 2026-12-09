@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Tabs, useTab } from './tabs'
 import { VoicePick, VoiceSetup, type VoiceInfo } from './voice'
-import { Reveal, type ToolWork } from './gallery'
+import { isStickerJob, Reveal, type ToolWork } from './gallery'
+import { QueueNote } from './queue'
 import { HowButton } from './worknotes'
 import { Popup } from './popup'
 import { ImageWork, MusicWork, SpeakWork } from './workpage'
@@ -76,7 +77,8 @@ function PictureShelf({ list, say, del }: { list: Job[]; say: (t: string) => voi
 }
 
 function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reload: () => void; say: (t: string) => void }) {
-  const list = jobs.filter((j) => j.kind === kind)
+  // the 貼圖工作台's pictures are kept there (the hint above says so), not in this list
+  const list = jobs.filter((j) => j.kind === kind && !(kind === 'image' && isStickerJob(j as unknown as ToolWork)))
   if (!list.length) return null
   const del = async (j: Job) => { if (!confirm('要把這個結果丟到資源回收筒嗎？')) return; const r = await api('/tools/' + encodeURIComponent(j.id), { method: 'DELETE' }); if (!r.ok) alert(r.error); reload() }
   const stop = async () => { await api('/tools/stop', { body: {} }); reload() }
@@ -109,15 +111,26 @@ const ASK_IDEAS = [
   ['報告找資料', '台灣 2026 年手搖飲市場規模有多大？有哪些可以引用的數據？'],
 ]
 // 問答 answer: plain text for a question, or a ready image / music prompt
+// a long answer is cut into short paragraphs (two sentences each) so it is not one wall of text; the words are not changed
+const paras = (t: string) => {
+  if (!t.trim()) return ['（沒有回答）']
+  return t.split(/[\r\n]+/).flatMap((line) => {
+    const ss = line.match(/[^。！？!?]+[。！？!?]*/g) || [line]
+    if (line.length < 60) return [line]
+    const out: string[] = []
+    for (let i = 0; i < ss.length; i += 2) out.push(ss.slice(i, i + 2).join(''))
+    return out
+  }).filter((x) => x.trim())
+}
 function AskResultView({ r, useImage, useMusic }: { r: AskResult; useImage: (p: string) => void; useMusic: (p: string, sec: number) => void }) {
   return (
     <div className="askres">
       <div className="row wrap"><b>{r.mode === 'image' ? '生圖提示詞' : r.mode === 'music' ? '音樂提示詞' : '查到的資訊'}</b><small className="hint">{r.provider}{r.mode !== 'answer' ? '' : r.webSearched ? '・有上網查' : '・這次沒有查到網路來源，只用它原本的知識，請小心使用'}</small></div>
       {r.mode === 'answer' && <>
-        <p className="askans">{r.answer || '（沒有回答）'}</p>
-        {r.facts.length > 0 && <><small className="hint">查到的事實</small><ul>{r.facts.map((f) => <li key={f}>{f}</li>)}</ul></>}
-        {r.guesses.length > 0 && <><small className="hint">推測（不是查到的，請自己判斷）</small><ul>{r.guesses.map((g) => <li key={g}>{g}</li>)}</ul></>}
-        {r.sources.length > 0 && <><small className="hint">來源</small><ul>{r.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>{s.date ? `（${s.date}）` : ''}</li>)}</ul></>}
+        <div className="askblock"><b className="askhead">簡短回答</b>{paras(r.answer).map((p, i) => <p key={i} className="askans">{p}</p>)}</div>
+        {r.facts.length > 0 && <details className="askblock ask-fact" open><summary><b>查到的事實</b><small>（{r.facts.length} 條・點一下收合）</small></summary><ul>{r.facts.map((f) => <li key={f}>{f}</li>)}</ul></details>}
+        {r.guesses.length > 0 && <details className="askblock ask-guess" open><summary><b>推測</b><small>（{r.guesses.length} 條・不是查到的，請自己判斷）</small></summary><ul>{r.guesses.map((g) => <li key={g}>{g}</li>)}</ul></details>}
+        {r.sources.length > 0 && <details className="askblock ask-src"><summary><b>來源</b><small>（{r.sources.length} 個網址・點一下展開）</small></summary><ul>{r.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>{s.date ? `（${s.date}）` : ''}</li>)}</ul></details>}
       </>}
       {r.mode !== 'answer' && ((r.mode === 'image' ? r.imagePrompt : r.musicPrompt)
         ? <><textarea className="doc" rows={5} readOnly value={r.mode === 'image' ? r.imagePrompt : r.musicPrompt} />
@@ -219,6 +232,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
           <label className="field">你想知道什麼？或不知道圖、音樂的提示詞怎麼下？<textarea rows={3} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="例如：輝達今天的股價多少？／我要做期末發表會海報，生圖提示詞怎麼下？" /></label>
           <div className="chips">{ASK_IDEAS.map(([l, q]) => <button key={l} type="button" className={'chip pickable' + (ask === q ? ' on' : '')} onClick={() => setAsk(q)}>{l}</button>)}</div>
           <div className="row"><button className="btn" disabled={asking || ask.trim().length < 2} onClick={runAsk}>{asking ? '上網查詢中…（大約半分鐘到兩分鐘）' : '送出'}</button></div>
+          <QueueNote on={asking} match={/^問答$/} />
           <p className="hint">查資訊會先上網找，附上來源和日期，並分開標出「查到的事實」和「推測」，拿去寫報告比較放心。問提示詞會直接寫好，一鍵帶到生圖或配樂。每送出一次，會用一次 AI。</p>
         </div>
         {askRes && <AskResultView r={askRes} useImage={(p) => { setImg({ ...img, prompt: p }); setTab('image') }} useMusic={(p, sec) => { setFreeMusic(true); setMusic({ prompt: p, seconds: sec }); setTab('music') }} />}
@@ -237,7 +251,8 @@ export function Tools({ say }: { say: (t: string) => void }) {
           <div className="row"><label className="field">尺寸<select value={img.size} onChange={(e) => setImg({ ...img, size: e.target.value })}><option value="square">方形 1:1</option><option value="wide">橫的 16:9</option><option value="tall">直的 9:16</option></select></label>
             <label className="field">一次畫幾張（你自己填，一張一張慢慢生）<input type="number" min={1} step={1} value={img.count} onChange={(e) => { const v = Math.floor(Number(e.target.value)); setImg({ ...img, count: Number.isFinite(v) && v >= 1 ? v : 1 }) }} /></label>
             <button className="btn" disabled={running || !can('image')?.ok || !img.prompt.trim()} onClick={() => start('image', { ...img, upload: imgFiles.length ? imgUp : null }, () => { setImgFiles([]); setImgUp(newUpload()) })}>開始畫</button></div>
-          <p className="hint">TRACE 會自己開 ComfyUI（多一個黑色視窗，做完可以關）。第一張要載入模型，大約 1～2 分鐘；之後每張幾十秒。一次可以畫 1～4 張，一張接一張畫（模型只載入一次）；每張都不一樣。不滿意就再按一次。</p>
+          <div className="notice"><b>⚠️ 第一次按「開始畫」會跳出一個黑色視窗</b><small>那是本機生圖程式 ComfyUI 在工作，不是當機，也不是病毒。畫圖時不要關掉它（會縮在工作列）；今天不畫了再關，下次 TRACE 會自己再開。</small></div>
+          <p className="hint">第一張要載入模型，大約 1～2 分鐘；之後每張幾十秒。一次可以畫 1～4 張，一張接一張畫（模型只載入一次）；每張都不一樣。不滿意就再按一次。</p>
         </div>
         {data && <Results jobs={data.jobs} kind="image" reload={load} say={say} />}
       </>}
