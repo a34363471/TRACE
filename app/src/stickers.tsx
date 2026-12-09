@@ -24,6 +24,9 @@ const archiveUrl = (p: string) => `/archive/${p.split('/').map(encodeURIComponen
 export const stickerUrl = (char: string, id: string, v: string = '') => `/stickers/${char === 'trace' ? '' : char + '__'}${id}.png${v ? '?v=' + encodeURIComponent(v) : ''}`
 const picUrl = (char: string, it: Item) => stickerUrl(char, it.id, `${it.seed ?? 'legacy'}-${it.at}`)
 export const faceUrl = (c: Chara) => (c.pics[0] ? stickerUrl(c.id, c.pics[0].id, c.pics[0].at) : c.referenceOk ? `/stickers/ref-${c.id}` : '')
+/** an older TRACE server (not restarted after an update) sends characters without pictures: fill the gaps */
+const fixChara = (c: Partial<Chara> & { id: string; name: string }): Chara => ({ builtin: c.id === 'trace' || c.id === 'black', look: '', style: 'pixel', referenceOk: !!c.referenceOk, reference: '', count: 0, last: '', ...c, pics: Array.isArray(c.pics) ? c.pics : [] })
+const RESTART = 'TRACE 剛更新過，請把 TRACE 關掉再重新打開，貼圖工作室才會用新版。'
 const refUrl = (id: string, v = '') => `/stickers/ref-${id}${v ? '?v=' + v : ''}`
 const nameOf = (file: string) => file.replace(/\.\w+$/, '').replace(/^\d+_/, '')
 const prefixOf = (c: { id: string; name: string }) => (c.id === 'trace' ? 'TRACE' : c.name.replace(/[\\/:*?"<>|.\s]/g, '') || '角色')
@@ -58,14 +61,20 @@ export function StickerWorkshop() {
   const [onePath, setOnePath] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
-  const load = () => api<Data>('/stickers?char=' + char).then((d) => { setData(d); if (d.character !== char) setChar(d.character) }).catch(() => {})
+  const [old, setOld] = useState(false)
+  const load = () => api<Data>('/stickers?char=' + char).then((d) => {
+    if (!d || !Array.isArray(d.items) || !Array.isArray(d.characters)) { setOld(true); return }
+    const fresh = d.characters.every((c) => Array.isArray(c.pics))
+    setOld(!fresh)
+    setData({ ...d, characters: d.characters.map(fixChara) }); if (d.character !== char) setChar(d.character)
+  }).catch(() => setOld(true))
   const loadSets = () => api<Archive>('/archive').then(setArchive).catch(() => {})
   useEffect(() => { load(); setPicked([]); setOpenItem(''); setOpenSet('') }, [char]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadSets() }, [])
   // while pictures are being made, look again every 3 seconds so the wall fills in
   useEffect(() => { if (!data?.run.running) return; const t = setInterval(load, 3000); return () => clearInterval(t) }, [data?.run.running, char]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!data) return <p className="muted">讀取中…</p>
+  if (!data) return old ? <p className="err">{RESTART}</p> : <p className="muted">讀取中…</p>
   const { recipe, items, run, characters } = data
   const me = characters.find((c) => c.id === char) || characters[0]
   const runningHere = run.running && run.char === char
@@ -126,6 +135,7 @@ export function StickerWorkshop() {
     </aside>
 
     <section className="sboard">
+      {old && <p className="err">{RESTART}</p>}
       <div className="shead">
         {faceUrl(me) ? <img src={faceUrl(me)} alt="" /> : <span className="noface">?</span>}
         <div><h3>{me.name}</h3><small className="hint">{readyN} 張{me.last ? `・最近一張 ${shortDate(me.last)}` : ''}</small>
@@ -337,8 +347,10 @@ function SetPicPop({ set, path, onClose, reload, setPath }: { set: Set; path: st
 export function StickerShowcase({ toStudio }: { toStudio: () => void }) {
   const [list, setList] = useState<Chara[] | null>(null)
   const [open, setOpen] = useState('')
-  useEffect(() => { api<Chara[]>('/stickers/characters').then(setList).catch(() => setList([])) }, [])
+  const [old, setOld] = useState(false)
+  useEffect(() => { api<Chara[]>('/stickers/characters').then((d) => { if (Array.isArray(d)) setList(d.map(fixChara)); else { setOld(true); setList([]) } }).catch(() => { setOld(true); setList([]) }) }, [])
   if (!list) return <p className="hint">讀取中…</p>
+  if (old) return <p className="err">{RESTART}</p>
   const withPics = list.filter((c) => c.count)
   const c = withPics.find((x) => x.id === open)
   return <>

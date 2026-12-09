@@ -290,7 +290,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   const plain = works && works.filter((j) => !isStickerJob(j))
   const count = (...k: ToolWork['kind'][]) => plain?.filter((j) => k.includes(j.kind) && j.status === 'ready').length
   const [charas, setCharas] = useState<Chara[] | null>(null)
-  useEffect(() => { api<Chara[]>('/stickers/characters').then(setCharas).catch(() => setCharas([])) }, [])
+  useEffect(() => { api<Chara[]>('/stickers/characters').then((d) => setCharas(Array.isArray(d) ? d : [])).catch(() => setCharas([])) }, [])
   const [voiceList, setVoiceList] = useState<SavedVoice[] | null>(null)
   useEffect(() => { api<VoiceInfo>('/voice').then((v) => setVoiceList(v.voices || [])).catch(() => setVoiceList([])) }, [])
   const toTool = (tab: string) => { try { localStorage.setItem('tab:tools', tab) } catch { /* private window */ } ctx.open('tools') }
@@ -328,7 +328,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
     <div>
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'decks', label: '簡報', count: (decks ? decks.filter((d) => d.finals.length).length : 0) + n(slidesArc) },
         { key: 'videos', label: '影片', count: (videos?.length ?? 0) + n(vidArc) }, { key: 'films', label: '動畫片', count: archive ? films(archive).length : undefined },
-        { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) + TRACKS.length + SAMPLE_COUNT }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'stickers', label: '貼圖', count: charas ? charas.reduce((k, c) => k + c.count, 0) : undefined }, { key: 'materials', label: '素材', count: n(matArc) },
+        { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) + TRACKS.length + SAMPLE_COUNT }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'stickers', label: '貼圖', count: charas ? charas.reduce((k, c) => k + (c.count || 0), 0) : undefined }, { key: 'materials', label: '素材', count: n(matArc) },
         { key: 'voices', label: '聲音', count: (voiceList?.length ?? 0) + (count('speak', 'transcribe') ?? 0) },
         { key: 'text', label: '報告與文字', count: list.length + n(textArc) }]} />
       {tab === 'decks' && (decks ? <DeckGallery ctx={ctx} decks={decks} /> : <p className="hint">讀取中…</p>)}
