@@ -97,7 +97,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
   const saveCharData = (d) => { fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(charFile, JSON.stringify(d, null, 2)) }
   const BUILTIN = [
     { id: 'trace', name: 'TRACE 小助手', opening, ref: path.join(myDir, ...REFERENCE_DIR, REFERENCE_NAME), refLabel: path.join(...REFERENCE_DIR, REFERENCE_NAME), dir: root, legacy: true, builtin: true },
-    { id: 'black', name: '黑髮男生', opening: BLACK_OPENING, ref: path.join(myDir, PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), refLabel: path.join(PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), dir: path.join(root, 'black'), legacy: false, builtin: true },
+    { id: 'black', name: '小黑', opening: BLACK_OPENING, ref: path.join(myDir, PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), refLabel: path.join(PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), dir: path.join(root, 'black'), legacy: false, builtin: true },
   ]
   const ownOpening = (k) => `請畫附圖裡的同一個角色，不要改設計${k.look ? '：' + k.look : ''}。畫風：${k.style === 'own' ? '和附圖一模一樣的畫風' : '清楚方形像素風，格子大、深色清楚外框、平塗加少量高光'}。全身、置中、單一角色、純淺薄荷綠背景（#cdeed9）、腳下不要影子、畫面不要有文字、頭上不要有任何符號、背景不要有任何場景。這次的動作和表情是：`
   const chars = () => {
