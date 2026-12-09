@@ -1,6 +1,6 @@
 // 小工具: record my voice, music, pictures, speech-to-text — everything that used to hide under 「能做什麼」.
 // All four run on this computer; nothing is sent to an AI service and no tokens are used.
-import { BuiltinMusic, MusicSamples } from './bgm'
+import { BuiltinMusic, PRESETS } from './bgm'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Tabs, useTab } from './tabs'
@@ -14,19 +14,14 @@ import { StickerWorkshop } from './stickers'
 type Ready = Record<string, { ok: boolean; why?: string; note?: string }>
 type Job = { id: string; kind: string; status: 'running' | 'ready' | 'error'; progress?: string | null; error?: string; file?: string; files?: string[]; text?: string; seconds?: number; at: string; match?: number | null; heard?: string | null
   brief: { prompt?: string; seconds?: number; text?: string; file?: string; inputs?: string[]; count?: number } }
-const MUSIC = [
-  ['輕快教學', 'light upbeat background music, soft claps, ukulele, friendly, positive, simple'],
-  ['溫暖鋼琴', 'warm gentle piano, soft strings, calm and hopeful, cinematic background'],
-  ['Lofi 生活', 'chill lofi hip hop, boom bap beat, warm piano chords, vinyl crackle, relaxed'],
-  ['科技宣傳', 'futuristic tech product launch, pulsing synth arpeggios, steady kick, cinematic build'],
-  ['可愛 8-bit', 'cute chiptune 8-bit, bouncy square wave melody, playful, happy video game'],
-  ['熱血電子', 'energetic electronic, four-on-the-floor kick, punchy drums, heavy bass, hype'],
-]
+const MUSIC = PRESETS.map(([, l, c]) => [l, c])
 // one-click ideas (tested on this PC 2026-12-02: Chinese instructions work; drawing from words alone works too)
 const DRAW = [
-  ['珍珠奶茶插畫', '一杯放在木桌上的珍珠奶茶，旁邊有一本打開的課本，日系插畫，溫暖的午後陽光'],
-  ['簡報封面背景', '乾淨的淺色抽象背景，柔和的幾何形狀和光影，留出中間的空白放標題，16:9'],
-  ['校園插畫', '傍晚的大學校園，學生在草地上聊天，溫暖的水彩插畫風格'],
+  ['電影海報', '一個女孩撐著透明雨傘站在夜晚的台北街頭，霓虹招牌倒映在濕亮的地面，電影海報構圖，青藍與粉紅色調，景深模糊，細緻寫實插畫'],
+  ['IG 限動封面', '俯視角度的書桌，筆電、拿鐵、便利貼和一盆小植物，奶油色系，柔和自然光，乾淨留白，適合放標題的扁平插畫，直式構圖'],
+  ['像素小房間', '等角視角的像素風小房間，木地板、窗外下著雨、書架和暖黃檯燈，一隻貓睡在床上，溫暖舒服的配色，細緻的像素畫'],
+  ['產品廣告', '一瓶透明玻璃瓶的氣泡飲料，周圍有飛濺的水花和切片檸檬，亮黃色背景，攝影棚燈光，商業廣告攝影風格，高清晰度'],
+  ['奇幻場景', '漂浮在雲上的小島，上面有一座發光的圖書館，瀑布從島邊流下，黃昏的金色光線，吉卜力風格的手繪動畫背景'],
 ]
 const EDITS = [
   ['水彩繪本', '改畫成日系水彩繪本風格，人物和動作不要變'],
@@ -68,7 +63,7 @@ function PictureShelf({ list, say, del }: { list: Job[]; say: (t: string) => voi
   const pics = (j: Job) => ((j.files?.length ? j.files : [j.file]).filter(Boolean) as string[])
   const title = (j: Job) => j.brief.prompt || '圖片'
   return <>
-    <h4>做好的圖片<small className="hint">（{done.length} 次，新的在前面。點一張打開）</small></h4>
+    <h4>你在這裡畫過的圖<small className="hint">（共 {done.length} 次，新的在前面；一次畫好幾張的，封面右上角會寫張數。點一張打開。貼圖在「貼圖工作台」）</small></h4>
     <div className="covers">{done.map((j) => <button type="button" key={j.id} className="cover" title={title(j)} onClick={() => setOpenId(j.id)}>
       <img src={url(j, false, pics(j)[0])} alt={title(j)} loading="lazy" />{pics(j).length > 1 && <span className="badge">{pics(j).length} 張</span>}<small>{j.at.slice(5, 10).replace('-', '/')}</small></button>)}</div>
     {open && <Popup title="做好的圖片" onClose={() => setOpenId('')}>
@@ -105,22 +100,30 @@ function Results({ jobs, kind, reload, say }: { jobs: Job[]; kind: string; reloa
     </div>
   )
 }
-type AskResult = { question: string; mode: 'answer' | 'image'; answer: string; facts: string[]; guesses: string[]; sources: { title: string; url: string; date: string }[]; imagePrompt: string; provider: string; webSearched: boolean }
-// 問答・找梗 answer: plain text for a question, or a ready image prompt for a picture request
-function AskResultView({ r, useImage }: { r: AskResult; useImage: (p: string) => void }) {
+type AskResult = { question: string; mode: 'answer' | 'image' | 'music'; answer: string; facts: string[]; guesses: string[]; sources: { title: string; url: string; date: string }[]; imagePrompt: string; musicPrompt: string; seconds: number; tips: string[]; provider: string; webSearched: boolean }
+// 問答 examples: real information, an image prompt, a music prompt
+const ASK_IDEAS = [
+  ['查最新資訊', '輝達（NVIDIA）今天的股價多少？最近為什麼漲跌？'],
+  ['生圖提示詞', '我要做一張「期末成果發表會」的 IG 海報，提示詞要怎麼下？'],
+  ['音樂提示詞', '我想要適合讀書、下雨天的輕音樂，音樂提示詞怎麼寫？'],
+  ['報告找資料', '台灣 2026 年手搖飲市場規模有多大？有哪些可以引用的數據？'],
+]
+// 問答 answer: plain text for a question, or a ready image / music prompt
+function AskResultView({ r, useImage, useMusic }: { r: AskResult; useImage: (p: string) => void; useMusic: (p: string, sec: number) => void }) {
   return (
     <div className="askres">
-      <div className="row wrap"><b>{r.mode === 'image' ? '整理成生圖提示詞' : '知識問答'}</b><small className="hint">{r.provider}{r.webSearched ? '・有上網查' : '・這次沒有上網查，只用它原本的知識'}</small></div>
+      <div className="row wrap"><b>{r.mode === 'image' ? '生圖提示詞' : r.mode === 'music' ? '音樂提示詞' : '查到的資訊'}</b><small className="hint">{r.provider}{r.mode !== 'answer' ? '' : r.webSearched ? '・有上網查' : '・這次沒有查到網路來源，只用它原本的知識，請小心使用'}</small></div>
       {r.mode === 'answer' && <>
         <p className="askans">{r.answer || '（沒有回答）'}</p>
         {r.facts.length > 0 && <><small className="hint">查到的事實</small><ul>{r.facts.map((f) => <li key={f}>{f}</li>)}</ul></>}
         {r.guesses.length > 0 && <><small className="hint">推測（不是查到的，請自己判斷）</small><ul>{r.guesses.map((g) => <li key={g}>{g}</li>)}</ul></>}
         {r.sources.length > 0 && <><small className="hint">來源</small><ul>{r.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>{s.date ? `（${s.date}）` : ''}</li>)}</ul></>}
       </>}
-      {r.mode === 'image' && (r.imagePrompt
-        ? <><textarea className="doc" rows={5} readOnly value={r.imagePrompt} />
-            <div className="row"><button className="btn small" onClick={() => useImage(r.imagePrompt)}>帶到生圖・改圖</button></div></>
-        : <p className="askans">這次沒有整理出動作，請換個說法再問一次。</p>)}
+      {r.mode !== 'answer' && ((r.mode === 'image' ? r.imagePrompt : r.musicPrompt)
+        ? <><textarea className="doc" rows={5} readOnly value={r.mode === 'image' ? r.imagePrompt : r.musicPrompt} />
+            {r.tips.length > 0 && <><small className="hint">想改效果，可以換這些地方</small><ul>{r.tips.map((t) => <li key={t}>{t}</li>)}</ul></>}
+            <div className="row">{r.mode === 'image' ? <button className="btn small" onClick={() => useImage(r.imagePrompt)}>帶到生圖・改圖</button> : <button className="btn small" onClick={() => useMusic(r.musicPrompt, r.seconds)}>帶到 AI 配樂（{r.seconds} 秒）</button>}</div></>
+        : <p className="askans">這次沒有整理出提示詞，請換個說法再問一次。</p>)}
     </div>
   )
 }
@@ -141,7 +144,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
   // 常用提示詞: kept in this browser (localStorage), so they come back next time the app opens
   const [favs, setFavs] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem('trace:favPrompts') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [] } catch { return [] } })
   const saveFavs = (next: string[]) => { setFavs(next); try { localStorage.setItem('trace:favPrompts', JSON.stringify(next)) } catch { /* private window: keep it for this visit only */ } }
-  // 問答・找梗: each question is sent when the user presses 送出, and only then is AI used
+  // 問答: each question is sent when the user presses 送出, and only then is AI used
   const [ask, setAsk] = useState(''), [askRes, setAskRes] = useState<AskResult | null>(null), [asking, setAsking] = useState(false)
   const runAsk = async () => {
     const q = ask.trim(); if (q.length < 2) return
@@ -205,31 +208,32 @@ export function Tools({ say }: { say: (t: string) => void }) {
               placeholder={'例如：下雨天的咖啡廳，慢慢的爵士鋼琴和輕刷的鼓\n或：epic orchestral trailer, big drums, rising strings'} /></label>
           <div className="row"><label className="field">長度（秒，5～240，想要多長自己打）<input type="number" min={5} max={240} step={1} value={music.seconds} onChange={(e) => setMusic({ ...music, seconds: Number(e.target.value) })} /></label>
             <button className="btn" disabled={running || !can('music')?.ok || !music.prompt.trim()} onClick={() => start('music', music)}>做配樂</button></div>
+          {!freeMusic && (() => { const p = PRESETS.find(([, , c]) => c === music.prompt); return p ? <div className="row"><small className="hint">「{p[1]}」做出來大概像這樣（用這個按鈕的描述真的做過一次，每次做都會不一樣）：</small><audio key={p[0]} controls preload="none" src={`/music-samples/${p[0]}.mp3`} /></div> : null })()}
           <p className="hint">純音樂、沒有歌詞。30 秒大約要 1 分鐘（第一次要載入模型）。做出來的可以下載，拿去影片或簡報用。</p>
         </div>
         {data && <Results jobs={data.jobs} kind="music" reload={load} say={say} />}
-        <MusicSamples />
         <BuiltinMusic />
       </>}
       {tab === 'ask' && <>
         <div className="toolform">
-          <label className="field">你想問什麼？或想做什麼圖？<textarea rows={3} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="例如：不沾鍋能不能用菜瓜布刷？會怎樣" /></label>
-          <div className="row"><button className="btn" disabled={asking || ask.trim().length < 2} onClick={runAsk}>{asking ? '查詢中…' : '送出'}</button></div>
-          <p className="hint">問知識就回文字（會附來源，並分開標出查到的事實和推測）；要做圖就整理成生圖提示詞。每送出一次，會用一次 AI。</p>
+          <label className="field">你想知道什麼？或不知道圖、音樂的提示詞怎麼下？<textarea rows={3} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="例如：輝達今天的股價多少？／我要做期末發表會海報，生圖提示詞怎麼下？" /></label>
+          <div className="chips">{ASK_IDEAS.map(([l, q]) => <button key={l} type="button" className={'chip pickable' + (ask === q ? ' on' : '')} onClick={() => setAsk(q)}>{l}</button>)}</div>
+          <div className="row"><button className="btn" disabled={asking || ask.trim().length < 2} onClick={runAsk}>{asking ? '上網查詢中…（大約半分鐘到兩分鐘）' : '送出'}</button></div>
+          <p className="hint">查資訊會先上網找，附上來源和日期，並分開標出「查到的事實」和「推測」，拿去寫報告比較放心。問提示詞會直接寫好，一鍵帶到生圖或配樂。每送出一次，會用一次 AI。</p>
         </div>
-        {askRes && <AskResultView r={askRes} useImage={(p) => { setImg({ ...img, prompt: p }); setTab('image') }} />}
+        {askRes && <AskResultView r={askRes} useImage={(p) => { setImg({ ...img, prompt: p }); setTab('image') }} useMusic={(p, sec) => { setFreeMusic(true); setMusic({ prompt: p, seconds: sec }); setTab('music') }} />}
       </>}
       {tab === 'image' && <>
         <div className="toolform">
           <Blocked k="image" />
-          <div className="field">要改的圖 <small>（可以不放：不放就從文字畫一張新的。最多 3 張，放兩張可以「把 A 的人放進 B 的場景」）</small>
+          <div className="field">要改的圖 <small>（可以不放：不放就從文字畫一張新的。最多 3 張。放兩張可以試「把 A 的人放進 B 的場景」，這種合成比較不穩，常要多畫幾次）</small>
             <Files accept="image/*" max={3} files={imgFiles} setFiles={setImgFiles} upload={imgUp} label="把圖片拖進來，或點這裡選" /></div>
           <div className="chips">{(imgFiles.length ? EDITS : DRAW).map(([l, t]) => <button key={l} type="button" className={'chip pickable' + (img.prompt === t ? ' on' : '')} onClick={() => setImg({ ...img, prompt: t })}>{l}</button>)}</div>
           <label className="field">{imgFiles.length ? '要怎麼改' : '要畫什麼'}（點上面的例子，或自己寫一句）<textarea rows={3} value={img.prompt} onChange={(e) => setImg({ ...img, prompt: e.target.value })} placeholder={imgFiles.length ? "例如：讓她圍一條紅色圍巾，畫風不要變" : "例如：夜晚的夜市，霓虹燈招牌，人潮，日系插畫"} /></label>
-          <div className="row wrap"><span className="hint">常用：</span>{favs.map((p) => <span key={p} className="chip pickable">
+          <div className="row wrap"><span className="hint">{favs.length ? '我的常用提示詞（點一下就填進去）：' : '喜歡的提示詞可以存起來，下次點一下就能用：'}</span>{favs.map((p) => <span key={p} className="chip pickable">
             <button type="button" className="link" onClick={() => setImg({ ...img, prompt: p })}>{p.length > 24 ? p.slice(0, 24) + '…' : p}</button>
             <button type="button" className="link danger" aria-label="移除這句" onClick={() => saveFavs(favs.filter((x) => x !== p))}>×</button></span>)}
-            <button type="button" className="btn small ghost" disabled={!img.prompt.trim()} onClick={addFav}>把這句存成常用</button></div>
+            <button type="button" className="btn small ghost" disabled={!img.prompt.trim()} onClick={addFav}>把上面這句存成常用</button></div>
           <div className="row"><label className="field">尺寸<select value={img.size} onChange={(e) => setImg({ ...img, size: e.target.value })}><option value="square">方形 1:1</option><option value="wide">橫的 16:9</option><option value="tall">直的 9:16</option></select></label>
             <label className="field">一次畫幾張（你自己填，一張一張慢慢生）<input type="number" min={1} step={1} value={img.count} onChange={(e) => { const v = Math.floor(Number(e.target.value)); setImg({ ...img, count: Number.isFinite(v) && v >= 1 ? v : 1 }) }} /></label>
             <button className="btn" disabled={running || !can('image')?.ok || !img.prompt.trim()} onClick={() => start('image', { ...img, upload: imgFiles.length ? imgUp : null }, () => { setImgFiles([]); setImgUp(newUpload()) })}>開始畫</button></div>
@@ -241,8 +245,9 @@ export function Tools({ say }: { say: (t: string) => void }) {
       {tab === 'transcribe' && <>
         <div className="toolform">
           <Files accept="audio/*,video/*" max={1} files={txtFiles} setFiles={setTxtFiles} upload={txtUp} label="把錄音或影片拖進來，或點這裡選" />
-          <button className="btn" disabled={running || !txtFiles.length} onClick={() => start('transcribe', { upload: txtUp }, () => { setTxtFiles([]); setTxtUp(newUpload()) })}>轉成文字</button>
-          <p className="hint">訪談、上課錄音、自己講的稿子都可以。同音字可能打錯，用之前看一遍。文字可以貼到「做報告」或「做簡報」。</p>
+          <div className="row"><button className="btn" disabled={running || !txtFiles.length} onClick={() => start('transcribe', { upload: txtUp }, () => { setTxtFiles([]); setTxtUp(newUpload()) })}>轉成文字</button>
+            <span className="hint">{txtFiles.length ? '準備好了，按下去就開始' : '先放一個錄音或影片，按鈕才會亮'}</span></div>
+          <p className="hint">訪談、上課錄音、自己講的稿子都可以（mp3、m4a、wav、mp4…）。同音字可能打錯，用之前看一遍。文字可以貼到「創作室」或「做簡報」。</p>
         </div>
         {data && <Results jobs={data.jobs} kind="transcribe" reload={load} say={say} />}
       </>}

@@ -69,13 +69,14 @@ function PronFixes() {
   const save = async () => {
     const fixes = text.split('\n').map((l) => l.split(/[=＝]/)).filter((p) => p.length === 2).map(([from, to]) => ({ from, to }))
     const r = await api('/voice/pron', { method: 'PUT', body: { fixes } })
-    setMsg(r.ok ? `存好了（${r.fixes.length} 組）。下次配音就照這樣唸。` : r.error)
+    setMsg(r.ok ? `存好了（${r.fixes.length} 組）。之後所有配音（影片旁白、試聽）都會先照這樣換掉再唸。` : r.error)
   }
   return (
     <details className="pron">
       <summary>某個字一直唸錯？</summary>
-      <label className="field">一行一組：原本的字=改唸成（例如 告=誥）。只改聲音，字幕還是原本的字。
-        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
+      <p className="hint">TRACE 已經自動處理大部分唸錯：配音前會先把繁體字轉成簡體字再給聲音模型（以前「報告」唸成「報誥」、「網站」唸成「羊展」，就是這樣解決的），所以這裡一開始是空的。以前做影片時改過的唸法（例如「量」），是寫在那支影片自己的配音稿裡，沒有存到這裡。</p>
+      <label className="field">還是唸錯的，一行一組：原本的詞=改唸成。只改聲音，字幕還是原本的字。一個字有兩種唸法（像「量」）時，要寫整個詞，不要只寫一個字，例如：<br />量測=涼測　（ㄌㄧㄤˊ）<br />重量=重亮　（ㄌㄧㄤˋ）
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={'量測=涼測\n重量=重亮'} /></label>
       <div className="row"><button type="button" className="btn small ghost" onClick={save}>儲存唸法</button><span className="hint">{msg}</span></div>
     </details>
   )

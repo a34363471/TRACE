@@ -1,4 +1,4 @@
-import { BuiltinMusic, TRACKS } from './bgm'
+import { BuiltinMusic, MusicSamples, SAMPLE_COUNT, TRACKS } from './bgm'
 import { NO_SOURCES, NO_WORD, ReportFromWord, ReportSources, sourceBrief, wordBrief, type Sources, type WordSpec } from './report'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, fmt, upload, type Provider, type State } from './api'
@@ -26,7 +26,7 @@ const TITLE: Record<PageKey, [string, string]> = {
   guide: ['使用說明', '第一次用、要準備什麼、每個功能怎麼用'],
   videos: ['做影片', '做好的影片都在這裡，可以播放和下載'],
   decks: ['做簡報', '輸入主題、挑一個風格，做出可以播放的簡報和 PPTX'],
-  studio: ['創作室', '寫報告、文章、影片腳本和貼文，可以下載 Word、PDF 或純文字'], outputs: ['成果展示', '簡報、影片、動畫片、音樂、圖片、聲音和文字，做好的作品都在這裡'],
+  studio: ['創作室', '寫報告、簡報大綱、影片腳本和社群貼文；寫好後要 Word、PDF 還是純文字，按哪個就下載哪個'], outputs: ['成果展示', '簡報、影片、動畫片、音樂、圖片、聲音和文字，做好的作品都在這裡'],
   tools: ['小工具', '錄自己的聲音、做配樂、生圖、語音轉文字，都在這台電腦做'], today: ['今日總結', '今天做了什麼、用了多少 AI'],
   settings: ['帳號與設定', 'AI 服務、用量上限與資料位置'], chat: ['聊天紀錄', '在沙發上跟 TRACE 聊聊天'], look: ['外觀與主題', '換成你喜歡的樣子'],
 }
@@ -183,6 +183,13 @@ function Refs({ ctx }: { ctx: Ctx }) {
 /* ---------- 創作室 ---------- */
 const DRAFT = 'trace-outline-draft' // an outline costs a call, so it survives leaving the page
 const readDraft = (): { outline: Outline; kind: string; brief: string } | null => { try { return JSON.parse(sessionStorage.getItem(DRAFT) || 'null') } catch { return null } }
+// what each kind in 創作室 really gives back (the writer prompt has a format per kind: server/prompts.mjs KIND_FORMAT)
+const KIND_HINT: Record<string, string> = {
+  報告: '寫成一篇有標題和章節的文章，可以套學校的 Word 樣板、附截圖；也可以選「簡單作答」只回答題目。',
+  簡報大綱: '一頁一個標題、2～4 個短重點，加上版面建議。是給你自己排投影片的草稿，不是做好的簡報。',
+  影片腳本: '一場一段，每場分成「畫面／旁白／字幕音效」三行，標好秒數，可以直接照著拍或錄旁白。',
+  社群貼文: '150～300 字的手機短文：第一行抓眼球、短段落、行動邀請、hashtag，再附一句配圖建議。',
+}
 function Studio({ ctx }: { ctx: Ctx }) {
   const [f, setF] = useState({ kind: (() => { try { const k = sessionStorage.getItem('trace-studio-kind'); sessionStorage.removeItem('trace-studio-kind'); return k || readDraft()?.kind || '簡報大綱' } catch { return '簡報大綱' } })(), title: '', brief: readDraft()?.brief || '', provider: ctx.state?.settings.provider || 'claude' })
   const [busy, setBusy] = useState(false)
@@ -217,6 +224,7 @@ function Studio({ ctx }: { ctx: Ctx }) {
     <div className="form">
       <div className="field">要做什麼
         <div className="seg">{[['報告', '作業／報告'], ['簡報大綱', '簡報大綱'], ['影片腳本', '影片腳本'], ['社群貼文', '社群貼文']].map(([k, l]) => <button key={k} type="button" className={f.kind === k ? 'on' : ''} onClick={() => setF({ ...f, kind: k })}>{l}</button>)}</div>
+        <small className="hint">{KIND_HINT[f.kind] || ''}</small>
       </div>
       {f.kind === '報告' && <div className="field">寫法
         <div className="seg">{([[false, '完整報告'], [true, '簡單作答（只回答題目）']] as const).map(([v, l]) => <button key={l} type="button" className={plain === v ? 'on' : ''} onClick={() => { setPlain(v); setOutline(null) }}>{l}</button>)}</div>
@@ -231,7 +239,7 @@ function Studio({ ctx }: { ctx: Ctx }) {
           : <><button className="btn" onClick={go} disabled={!ready || !outlineReady(outline)}>照這個大綱寫全文</button><button className="link" onClick={() => setOutline(null)}>丟掉大綱</button></>}</div>
       <Err text={err} />
       <p className="hint">會呼叫 AI 兩次：先寫大綱給你看，同意後才寫全文。</p>
-      <p className="hint">這裡產出的是文字（可以下載 .md 或 Word）。要做有設計的簡報請到「做簡報」。</p>
+      <p className="hint">寫好後會打開「成果展示」。要哪種檔案就按哪個：下載 Word、下載 PDF、下載純文字，不用先決定，也可以三種都下載。要做有設計的投影片請到「做簡報」。</p>
     </div>
   )
 }
@@ -307,7 +315,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
     <div>
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'decks', label: '簡報', count: (decks ? decks.filter((d) => d.finals.length).length : 0) + n(slidesArc) },
         { key: 'videos', label: '影片', count: (videos?.length ?? 0) + n(vidArc) }, { key: 'films', label: '動畫片', count: archive ? films(archive).length : undefined },
-        { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) + TRACKS.length }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'voices', label: '聲音', count: count('speak', 'transcribe') },
+        { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) + TRACKS.length + SAMPLE_COUNT }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'voices', label: '聲音', count: count('speak', 'transcribe') },
         { key: 'text', label: '報告與文字', count: list.length + n(textArc) }]} />
       {tab === 'decks' && (decks ? <DeckGallery ctx={ctx} decks={decks} /> : <p className="hint">讀取中…</p>)}
       {tab === 'decks' && n(slidesArc) > 0 && <ArchiveList data={slidesArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
@@ -322,6 +330,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
       {tab === 'films' && <AnimBoards say={ctx.say} tick={0} />}
       {tab === 'music' && <ToolGallery jobs={works} kinds={['music']} reload={loadWorks} empty="還沒有做好的音樂。" onMake={() => toTool('music')} say={ctx.say} />}
       {tab === 'music' && <BuiltinMusic />}
+      {tab === 'music' && <MusicSamples />}
       {tab === 'music' && n(musArc) > 0 && <ArchiveList data={musArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'images' && (!!count('image') || !n(imgArc)) && <ToolGallery jobs={works} kinds={['image']} reload={loadWorks} empty="還沒有做好的圖片。" onMake={() => toTool('image')} say={ctx.say} />}
       {tab === 'images' && n(imgArc) > 0 && <ArchiveList data={imgArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
@@ -336,7 +345,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
         <div className="row wrap">
           <a className="btn small" href={`/export-docx/${sel.id}`}>下載 Word</a>
           <a className="btn ghost small" href={`/export-pdf/${sel.id}`}>下載 PDF</a>
-          <a className="btn ghost small" href={`/export/${sel.id}`}>下載 .md</a>
+          <a className="btn ghost small" href={`/export/${sel.id}`}>下載純文字</a>
           <select className="savepick" value="" aria-label="存到作品資料夾並打開位置" onChange={(e) => { if (e.target.value) saveFile(e.target.value) }}><option value="">打開位置…</option><option value="docx">存成 Word 並打開</option><option value="pdf">存成 PDF 並打開</option></select>
           {editing ? <button className="btn small" onClick={saveEdit}>儲存</button> : <button className="btn ghost small" onClick={() => setEditing(true)}>修改</button>}
           <button className="btn ghost small" onClick={del}>刪除</button>

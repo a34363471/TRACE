@@ -994,7 +994,7 @@ route('POST', '/api/tools/file', async (req) => { // a picture to change, or a r
   return { ok: true, name: file }
 })
 route('POST', '/api/tools/stop', async () => ({ ok: toolJobs.stop() }))
-// 問答・找梗: one question in, a plain-text answer or an image prompt out (one AI call, started by the user)
+// 問答: one question in, a plain-text answer or an image / music prompt out (one AI call, started by the user)
 route('POST', '/api/ask', async (req) => askOnce((await json(req)).question))
 // 「全部下載」: every picture of one picture job, packed into one zip file (only files kept inside the job's own folder).
 // Served under /tools/ (a plain link cannot send the x-trace header that /api/ needs).

@@ -12,7 +12,7 @@ export type DeckDir = { id: string; base: string; slides: string[]; name?: strin
 export type DeckSet = { id: string; title: string; picked: string | null; pickedAt: string | null; addedAt: string | null; dirs: DeckDir[]; finals: string[]
   generated: boolean; status: 'running' | 'outline' | 'ready' | 'error'; step: string | null; error: string | null; warnings: string[]; missing?: string[]
   usage: { calls: number; input: number; output: number; cacheRead: number; total: number; reported: boolean }
-  brief?: { audience?: string; purpose?: string; style?: string } | null
+  brief?: { topic?: string; audience?: string; purpose?: string; style?: string; must?: string; pages?: number } | null
   recipe: { text: string; styleName: string; pages: number; skeleton: string } | null
   pages?: { layout: string; pace: string; title: string; text: string; note: string }[]
   outline?: Outline | null; progress?: string | null
@@ -193,6 +193,14 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
     document.querySelector('.decks')?.closest('.page-body')?.scrollTo({ top: 0, behavior: 'smooth' })
     say('好，照這份做，告訴我新主題～')
   }
+  // the deck said what data it lacked: open a new deck with the same topic, and the missing items listed for the user to fill in
+  const fillMissing = (s: DeckSet) => {
+    setSameAs(null); setShowForm(true); setErr(null)
+    const asks = (s.missing || []).map((m) => `${m}：`).join('\n')
+    setForm({ ...form, topic: s.brief?.topic || s.title, audience: s.brief?.audience || '', purpose: s.brief?.purpose || '', pages: s.brief?.pages || form.pages, must: [s.brief?.must?.trim(), asks].filter(Boolean).join('\n') })
+    document.querySelector('.decks')?.closest('.page-body')?.scrollTo({ top: 0, behavior: 'smooth' })
+    say('把冒號後面填上，再按做簡報～')
+  }
   const retry = async (s: DeckSet, provider?: string) => { const r = await api('/decks/' + encodeURIComponent(s.id) + '/retry', { body: provider ? { provider } : {} }); if (!r.ok) setErr(r.error); else if (provider) say(`改用 ${provider === 'claude' ? 'Claude' : 'Codex'} 接著做～`); load() }
   // TRACE walks to the desk first, then opens the big screen
   const openPicker = (s: DeckSet) => {
@@ -326,7 +334,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
             {s.generated && s.usage.calls > 0 && (
               <p className="hint">AI 用量：{s.usage.reported ? `${fmtN(s.usage.total)} tokens（輸入 ${fmtN(s.usage.input)}，其中快取 ${fmtN(s.usage.cacheRead)}；輸出 ${fmtN(s.usage.output)}）` : '服務商沒有回報部分數字'}・{s.usage.calls} 次呼叫・CLI 回報</p>
             )}
-            {(s.missing?.length || 0) > 0 && <p className="hint">📝 TRACE 覺得還缺這些資料（投影片上沒有放占位字，只是寫得比較籠統）：{s.missing!.join('、')}。補在「一定要放的內容或數據」再做一次，會更具體。</p>}
+            {(s.missing?.length || 0) > 0 && <p className="hint">📝 TRACE 覺得還缺這些資料（投影片上沒有放占位字，只是寫得比較籠統）：{s.missing!.join('、')}。這不會自動補：TRACE 不知道真實的資料，要你告訴它。<button className="link" onClick={() => fillMissing(s)} disabled={running}>補上這些資料再做一次 →</button></p>}
             {s.warnings.length > 0 && <details className="hint"><summary>{s.warnings.length} 個自動檢查提醒</summary>{s.warnings.map((w, i) => <div key={i}>・{w}</div>)}</details>}
           </section>
         )

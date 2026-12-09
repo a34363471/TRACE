@@ -192,7 +192,7 @@ export async function runAI({ task, prompt, system = '', format = null, provider
     } else if (provider === 'ollama') {
       ({ r, parsed, error } = await runOllama({ system, prompt, format, model, timeout, abort: (fn) => (running.abort = fn) }))
     } else {
-      // --search is a top-level codex option (before exec); live web search for 問答・找梗
+      // --search is a top-level codex option (before exec); live web search for 問答
       const args = [...(tools.includes('WebSearch') ? ['--search'] : []), 'exec', '--json', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check', '-C', WORK_DIR, '-s', 'read-only']
       if (model) args.push('-m', model)
       args.push('-')

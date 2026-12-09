@@ -9,13 +9,25 @@ export const TRACKS = [
   { k: 'pixel', label: '像素小鎮', sub: '可愛的遊戲風' },
 ]
 
-// 30-second samples made on this PC with ACE-Step 1.5 (the same music model as 做配樂), one per kind of video they were made for
+// 30-second samples made on this PC with ACE-Step 1.5 (the same music model as 做配樂).
+// PRESETS: one per style button in 小工具 → AI 配樂, made from that button's exact prompt (seed 7) on 2026-12-10.
+export const PRESETS: [string, string, string][] = [
+  ['p1', '輕快教學', 'light upbeat background music, soft claps, ukulele, friendly, positive, simple'],
+  ['p2', '溫暖鋼琴', 'warm gentle piano, soft strings, calm and hopeful, cinematic background'],
+  ['p3', 'Lofi 生活', 'chill lofi hip hop, boom bap beat, warm piano chords, vinyl crackle, relaxed'],
+  ['p4', '科技宣傳', 'futuristic tech product launch, pulsing synth arpeggios, steady kick, cinematic build'],
+  ['p5', '可愛 8-bit', 'cute chiptune 8-bit, bouncy square wave melody, playful, happy video game'],
+  ['p6', '熱血電子', 'energetic electronic, four-on-the-floor kick, punchy drums, heavy bass, hype'],
+]
+// more samples, one per kind of video 做影片 cuts to music
 const SAMPLES = [['01', '遊戲卡點・電子'], ['02', '遊戲卡點・Phonk'], ['03', '教學片・輕快'], ['04', '宣傳片・未來感'], ['05', '生活 vlog・Lofi'], ['06', '可愛・像素']]
+export const SAMPLE_COUNT = PRESETS.length + SAMPLES.length
+/** every sample, for 成果展示 → 音樂 */
 export function MusicSamples() {
   return <>
-    <h4>先聽聽看<small className="hint">（用這個工具做出來的 30 秒範例，每個是不同的風格）</small></h4>
-    <ul className="takes">{SAMPLES.map(([k, label]) => <li key={k}><b>{label}</b><audio controls preload="none" src={`/music-samples/${k}.mp3`} /></li>)}</ul>
-    <small className="hint">這些是做好的範例，不是下面那幾個按鈕剛好做出來的結果；每次按「做配樂」都會做出新的一首。</small>
+    <h4>配樂範例<small className="hint">（{SAMPLE_COUNT} 首，都是這台電腦用「AI 配樂」做的 30 秒範例）</small></h4>
+    <ul className="takes">{PRESETS.map(([k, label]) => <li key={k}><b>{label}</b><small className="hint">小工具的風格按鈕</small><audio controls preload="none" src={`/music-samples/${k}.mp3`} /></li>)}
+      {SAMPLES.map(([k, label]) => <li key={k}><b>{label}</b><small className="hint">做影片的配樂</small><audio controls preload="none" src={`/music-samples/${k}.mp3`} /></li>)}</ul>
   </>
 }
 
