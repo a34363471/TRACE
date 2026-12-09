@@ -162,6 +162,7 @@ async function runOllama({ system, prompt, format, model, timeout, abort }) {
  * runAI({ task, prompt, provider?, model?, readDirs?, files? }) -> { ok, text, call }
  * Only ever started by a user action in the UI (TRACE never calls AI in the background).
  */
+const QUEUE_WAIT = Number(process.env.TRACE_AI_QUEUE_MS ?? 600000)
 export async function runAI({ task, prompt, system = '', format = null, provider, model, step, readDirs = [], files = [], timeout = 240000, tools = ['Read'] }) {
   const s = getSettings()
   provider = provider || s.provider || 'claude'
@@ -175,7 +176,10 @@ export async function runAI({ task, prompt, system = '', format = null, provider
     const info = run(`INSERT INTO calls(task, provider, model, status, error, prompt_hash, flags) VALUES(?,?,?,?,?,?,?)`, task, provider, model || null, 'blocked', blocked, hash, JSON.stringify(['已暫停']))
     return { ok: false, error: blocked, callId: Number(info.lastInsertRowid) }
   }
-  if (running) return { ok: false, error: `TRACE 正在做「${running.task}」，請等它完成。` }
+  // one AI call at a time: a second job waits its turn (up to 10 minutes) instead of failing at once.
+  // Found 2026-12-10: a deck and a 創作室 post started together, and the deck failed halfway with this message.
+  for (const t0 = Date.now(); running && Date.now() - t0 < QUEUE_WAIT;) await new Promise((r) => setTimeout(r, 1000))
+  if (running) return { ok: false, error: `TRACE 正在做「${running.task}」，等了 10 分鐘還沒做完，請等它完成再試。` }
   const acc = activeAccount(provider)
   // the call is written to the ledger BEFORE it starts, so a crash or forced close still leaves a trace
   const callId = Number(run(`INSERT INTO calls(task, provider, account, model, status, prompt_hash, files) VALUES(?,?,?,?,?,?,?)`, task, provider, acc ? acc.label : LOCAL_PROVIDERS[provider] ? '這台電腦' : '預設帳號', model || null, 'running', hash, JSON.stringify(files)).lastInsertRowid)

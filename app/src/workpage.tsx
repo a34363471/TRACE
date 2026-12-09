@@ -118,6 +118,9 @@ export function SpeakWork({ j }: { j: ToolWork }) {
   />
 }
 
+// the page layouts and pace the deck engine uses, in words a user understands (they were shown as cover, tree, snappy…)
+const LAYOUT_ZH: Record<string, string> = { cover: '封面', statement: '一句重點', quote: '引言', photo: '照片', closing: '結尾', bars: '長條圖', dots: '比例點陣', pillars: '並列重點', timeline: '時間軸', kpis: '大數字', list: '條列', agenda: '目錄', table: '表格', gantt: '甘特圖', tree: '架構圖', cards: '卡片' }
+const PACE_ZH: Record<string, string> = { slow: '停久一點', snappy: '快速帶過' }
 /** A made deck: what was asked for, each page in order with its layout, and the prompt to make one like it. */
 export function DeckWork({ d }: { d: DeckSet }) {
   const b = (d.brief || {}) as { topic?: string; audience?: string; purpose?: string; must?: string; pages?: number }
@@ -128,7 +131,7 @@ export function DeckWork({ d }: { d: DeckSet }) {
     title={d.title}
     chips={[d.recipe?.styleName || dir?.styleName || '', pages.length ? `${pages.length} 頁` : '', d.addedAt ? `做出時間 ${when(d.addedAt)}` : '', d.usage?.calls ? `呼叫 AI ${d.usage.calls} 次` : '']}
     note={!pages.length ? '這份簡報是放進來的，TRACE 沒有它的大綱和設定。手上有的話，可以在下面補上。' : undefined}
-    steps={pages.map((p, i) => ({ key: String(i), no: String(i + 1), title: p.title, text: p.text || undefined, sub: p.note || undefined, tags: [p.layout, p.pace].filter(Boolean) }))}
+    steps={pages.map((p, i) => ({ key: String(i), no: String(i + 1), title: p.title, text: p.text || undefined, sub: p.note || undefined, tags: [LAYOUT_ZH[p.layout] || p.layout, PACE_ZH[p.pace] || ''].filter(Boolean) }))}
     prompts={[
       ...(asked ? [{ label: '當初填的需求', note: 'TRACE 把這些交給 AI 寫每一頁。', text: asked }] : []),
       ...(d.recipe ? [{ label: '做一樣的簡報用的提示詞', text: d.recipe.text }] : []),

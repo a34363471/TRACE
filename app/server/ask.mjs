@@ -57,7 +57,7 @@ export async function askOnce(question) {
   // 問答 is only for the two online AIs; the local model is for chat and is not used to search
   if (!['claude', 'codex'].includes(provider)) return { ok: false, error: '問答要用 Claude 或 Codex。請到「帳號與設定」改選其中一個。' }
   const r = await runAI({
-    task: 'ask', provider, system: SYSTEM, prompt: `使用者的話：${q}`,
+    task: '問答', provider, system: SYSTEM, prompt: `使用者的話：${q}`,
     tools: ['WebSearch', 'WebFetch', 'Read'], // Claude: these tools; Codex: --search
     timeout: 240000,
   })

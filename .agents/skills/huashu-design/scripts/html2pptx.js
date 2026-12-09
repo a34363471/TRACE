@@ -804,7 +804,10 @@ function extractPageDataInBrowser() {
 // ============================================================================
 
 function stripFileProtocol(p) {
-  return p.replace(/^file:\/\//, '');
+  // file:///C:/x/%E6%88%91.png -> C:/x/我.png on Windows (the leading slash and %-escapes broke every image there)
+  if (!/^file:\/\//.test(p)) return p;
+  const s = decodeURIComponent(p.replace(/^file:\/\//, ''));
+  return /^\/[A-Za-z]:\//.test(s) ? s.slice(1) : s;
 }
 
 function previewTextOf(el) {

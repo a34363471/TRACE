@@ -208,7 +208,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
               placeholder={'例如：下雨天的咖啡廳，慢慢的爵士鋼琴和輕刷的鼓\n或：epic orchestral trailer, big drums, rising strings'} /></label>
           <div className="row"><label className="field">長度（秒，5～240，想要多長自己打）<input type="number" min={5} max={240} step={1} value={music.seconds} onChange={(e) => setMusic({ ...music, seconds: Number(e.target.value) })} /></label>
             <button className="btn" disabled={running || !can('music')?.ok || !music.prompt.trim()} onClick={() => start('music', music)}>做配樂</button></div>
-          {!freeMusic && (() => { const p = PRESETS.find(([, , c]) => c === music.prompt); return p ? <div className="row"><small className="hint">「{p[1]}」做出來大概像這樣（用這個按鈕的描述真的做過一次，每次做都會不一樣）：</small><audio key={p[0]} controls preload="none" src={`/music-samples/${p[0]}.mp3`} /></div> : null })()}
+          {!freeMusic && (() => { const p = PRESETS.find(([, , c]) => c === music.prompt); return p ? <div className="row"><small className="hint">「{p[1]}」做出來大概像這樣（用這個按鈕的描述真的做過一次，每次做都會不一樣）：</small><audio key={p[0]} controls preload="metadata" src={`/music-samples/${p[0]}.mp3`} /></div> : null })()}
           <p className="hint">純音樂、沒有歌詞。30 秒大約要 1 分鐘（第一次要載入模型）。做出來的可以下載，拿去影片或簡報用。</p>
         </div>
         {data && <Results jobs={data.jobs} kind="music" reload={load} say={say} />}
