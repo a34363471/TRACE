@@ -50,6 +50,7 @@
 .wp-doc h5{font-size:16px;margin:14px 0 4px;color:var(--wp-tx)}
 .wp-doc p{margin:2px 0}
 .wp-doc li{margin-left:20px}
+.wp-doc code{font-family:Consolas,monospace;font-size:.92em;background:#0000003a;border-radius:5px;padding:0 5px;color:#ffe08a}
 .wp-edit label{display:block;font-size:14px;color:var(--wp-mut);margin-bottom:10px}
 .wp-edit textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;background:#0a0f1c;color:var(--wp-tx);border:1px solid var(--wp-line);border-radius:10px;padding:10px 12px;font:inherit;line-height:1.7}
 .wp-actions .btn.ghost{color:var(--wp-tx)}

@@ -35,6 +35,7 @@ const TRACE_FACTS = `TRACE 的真實功能（主題提到 TRACE 時，只能照�
 - 其他：Skill 圖鑑、用量帳本（記錄每次 AI 呼叫的 tokens）、可以放好幾個 Claude／Codex 帳號、搬家（匯出匯入資料）。TRACE 不會自己在背景呼叫 AI。`
 
 export function SCRIPT_PROMPT(brief, n, voice) {
+  const dialog = !!voice?.dialog && brief.style !== 'promo'
   const promo = brief.style === 'promo', vert = brief.style === 'news' || brief.style === 'host'
   return `你是短影音編劇。請替下面的主題寫一支${promo ? `直式、跟著 120 BPM 節拍剪的宣傳短片（約 ${brief.seconds} 秒，沒有旁白，只有大標題和畫面）` : `${brief.style === 'news' ? '直式資訊解說短片' : brief.style === 'host' ? '直式、由主持人角色帶著講的短片（先給成果，再教怎麼做，結尾只給一個動作）' : '橫式教學片'}（約 ${brief.seconds} 秒，${voice ? '有旁白，一句一句唸' : '沒有旁白，只有字幕'}）`}的逐${promo ? '段' : '句'}稿。
 
@@ -48,6 +49,7 @@ ${brief.audience ? `給誰看：${brief.audience}\n` : ''}${/trace/i.test(brief.
 5. 不可以編造數字、統計、引用或品牌說法。counter 只能用「使用者提供」的數字，並把來源寫在 source；使用者沒提供數字就不要用 counter。
 6. ${promo ? '' : '大約每 40～60 秒放一句 chapter（章節卡）；30 秒的片可以只在開頭後放一次。'}文字要口語、短、有節奏，用繁體中文。
 ${vert ? '另外：每一句可以加 "head"（段落標題，最多 10 個字，用 {} 標重點）；同一段的下一句不用重寫，大約 2～3 句換一個。\n' : ''}${brief.style === 'host' ? '另外：主持人要佔滿畫面時用 big；只看成果畫面時，那一句加 "full": true。\n' : ''}7. accent：從「${Object.keys(ACCENTS).join('、')}」挑一個最適合主題的顏色。
+${dialog ? '8. 這是一問一答的影片：有旁白的每一句都要加 "who"，"ask" 是觀眾（使用者）會問的問題，"answer" 是設計這個工具的人的回答。第一句一定是 ask；ask 和 answer 大致輪流，每個 ask 後面接一個 answer，不要連續三句都是同一個人。ask 要像真的會問的話（例如「這個要怎麼開始？」），answer 只回答有依據的內容。\n' : ''}
 
 act 可以用的種類（欄位照寫）：
 - {"type":"big","text":"重點句，可以用 {}","sub":"一行補充（可省略）"}
@@ -64,7 +66,7 @@ act 可以用的種類（欄位照寫）：
 - {"type":"end","title":"片名或一句收尾（最多 12 字）","sub":"一行小字"}
 
 只輸出 JSON，不要其他文字：
-{"title":"影片名稱（最多 16 字）","accent":"金色","${promo ? 'sections' : 'lines'}":[{${promo ? '"zh":"…","en":"…","bars":2' : '"say":"…","zh":"…","en":"…"'},"act":{…}}]}`
+{"title":"影片名稱（最多 16 字）","accent":"金色","${promo ? 'sections' : 'lines'}":[{${promo ? '"zh":"…","en":"…","bars":2' : '"say":"…","zh":"…","en":"…"' + (dialog ? ',"who":"ask"' : '')},"act":{…}}]}`
 }
 
 /** Clean the AI's script into beats. Returns { script } or { problems }. */
@@ -90,7 +92,7 @@ export function checkVideoScript(raw, style) {
     if (act.items && act.items.length < 2) { act.type = 'big'; act.text = str(b.zh, 30); delete act.items }
     if (act.type === 'counter' && !act.to) { act.type = 'big'; act.text = str(b.zh, 30) }
     const zh = str(b.zh, style === 'promo' ? 16 : 22) || str(act.text || act.title, 16)
-    return { zh, say: style === 'promo' ? '' : str(b.say || PLAIN(zh), 40), en: str(b.en, 70), bars: style === 'promo' ? (Number(b.bars) === 1 ? 1 : 2) : undefined, head: str(b.head, 16) || undefined, full: b.full === true || undefined, act }
+    return { zh, say: style === 'promo' ? '' : str(b.say || PLAIN(zh), 40), en: str(b.en, 70), bars: style === 'promo' ? (Number(b.bars) === 1 ? 1 : 2) : undefined, head: str(b.head, 16) || undefined, full: b.full === true || undefined, who: b.who === 'ask' ? 'ask' : b.who === 'answer' ? 'answer' : undefined, act }
   }).filter((b) => b.zh)
   if (beats.length < 3) return { problems: ['逐句稿太短'] }
   if (beats.at(-1).act.type !== 'end') beats.push({ zh: str(raw.title, 16) || 'THE END', say: '', en: '', bars: 2, act: { type: 'end', title: str(raw.title, 18), sub: '' } })
@@ -110,12 +112,14 @@ export function proc(cmd, args, { cwd, env = {}, timeout = 1200000, onChild = ()
 
 // the user's own voice, cloned on this PC (Qwen3-TTS), the clearest take of each line picked by speech recognition.
 // Writes <dir>/vo/voice.wav and <dir>/timing.json.
-export async function speak(dir, says, { voiceProfile, voiceTools, progress, stopped, onChild }) {
+export async function speak(dir, says, { voiceProfile, voiceProfile2, whos, voiceTools, progress, stopped, onChild }) {
   const vp = voiceProfile()
   if (!vp) throw new Error('選的聲音找不到了（可能已丟到資源回收筒）。')
+  const vp2 = whos && voiceProfile2 ? voiceProfile2() : null // the second voice of a question-and-answer video
+  if (whos && voiceProfile2 && !vp2) throw new Error('選的第二個聲音找不到了（可能已丟到資源回收筒）。')
   fs.mkdirSync(path.join(dir, 'vo'), { recursive: true })
   // tts.py / pick.py read script.json in the folder
-  writeJSON(path.join(dir, 'script.json'), { voice: { ref: vp.ref, refText: vp.text }, lines: says.map((say) => ({ say })) })
+  writeJSON(path.join(dir, 'script.json'), { voice: { ref: vp.ref, refText: vp.text }, ...(vp2 ? { voice2: { ref: vp2.ref, refText: vp2.text } } : {}), lines: says.map((say, i) => ({ say, ...(vp2 && whos[i] === 'ask' ? { who: 'b' } : {}) })) })
   const py = path.join(voiceTools().ttsDir, 'venv', 'Scripts', 'python.exe')
   const opts = { onChild, env: { TRACE_TTS_DIR: voiceTools().ttsDir }, timeout: 300000 + says.length * 90000 } // long scripts take long
   await proc('python', [path.join(HERE, 'say.py'), dir, voiceTools().pron || ''], opts)
@@ -169,8 +173,9 @@ export function makeTopicJobs({ videosDir, runAI, usageFor, voiceProfile, voiceT
   }
 
   async function makeVoice(id, script) {
-    return speak(path.join(videosDir, id), script.beats.filter((x) => x.say).map((x) => x.say),
-      { voiceProfile: () => voiceProfile(meta(id).job.voice?.id), voiceTools, progress: (p) => job(id, { step: 'voice', progress: p }), stopped: () => stopFlag, onChild: (c) => (child = c) })
+    const spoken = script.beats.filter((x) => x.say), dlg = !!meta(id).job.voice?.dialog && !!meta(id).job.voice?.id2
+    return speak(path.join(videosDir, id), spoken.map((x) => x.say),
+      { voiceProfile: () => voiceProfile(meta(id).job.voice?.id), voiceProfile2: dlg ? () => voiceProfile(meta(id).job.voice?.id2) : null, whos: dlg ? spoken.map((x) => x.who) : null, voiceTools, progress: (p) => job(id, { step: 'voice', progress: p }), stopped: () => stopFlag, onChild: (c) => (child = c) })
   }
 
   function timeline(id, script) {

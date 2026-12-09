@@ -3,8 +3,9 @@ import { Composer } from './composer'
 import { useEffect, useRef, useState } from 'react'
 import { api, uploadVideo } from './api'
 import { VoiceSetup, type VoiceInfo } from './voice'
-import { AnimBoards } from './anim'
-import { MyFilms } from './gallery'
+import { AnimBoards, archiveSrc } from './anim'
+import { FilmGallery, films } from './gallery'
+import type { Archive } from './archive'
 import { HowButton } from './worknotes'
 import { VideoWork } from './workpage'
 import { Tabs, useTab } from './tabs'
@@ -28,8 +29,7 @@ async function uploadStyle(file: File, title: string) {
 // finished videos are filed by the cut that made them (the label saved with each video), not by what they talk about
 const GROUPS: [string, string[]][] = [['🎬 一句一畫面講解', ['舞台教學片', '舞台型教學片（學自 Claude in Chrome）']], ['👾 節拍卡點宣傳', ['像素宣傳短片']], ['📰 直式資訊解說', ['直式資訊解說']], ['🎤 主持人卡片', ['主持人卡片']],
   ['🗣️ 講話精華', ['講話／螢幕錄影']], ['🎮 遊戲卡點', ['遊戲擊殺卡點']], ['📚 課程需求', ['課程需求']], ['📝 照腳本做的', ['宣傳片', '操作教學']], ['📁 自己放進來的', []]]
-const KNOWN = GROUPS.flatMap((g) => g[1])
-const grouped = (list: Video[]) => GROUPS.map(([name, labels]) => ({ name, items: list.filter((v) => (labels.length ? labels.includes(v.style) : !KNOWN.includes(v.style))) })).filter((g) => g.items.length)
+const kindOf = (v: Video) => (GROUPS.find(([, labels]) => labels.includes(v.style)) || GROUPS[GROUPS.length - 1])[0].replace(/^\S+\s/, '')
 
 export function VideoCard({ v, onDelete, onLearn, learned }: { v: Video; onDelete?: () => void; onLearn?: () => void; learned?: boolean }) {
   return (
@@ -232,6 +232,9 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
   const [list, setList] = useState<Video[] | null>(null)
   const [styles, setStyles] = useState<StyleCard[]>([])
   const [busy, setBusy] = useState('')
+  const [arc, setArc] = useState<Archive | null>(null)
+  const loadArc = () => api<Archive>('/archive').then(setArc).catch(() => {})
+  useEffect(() => { loadArc() }, [])
   const [open, setOpen] = useState('') // which finished video is shown full size
   const [err, setErr] = useState<string | null>(null)
   const addVideo = useRef<HTMLInputElement>(null)
@@ -276,6 +279,11 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
       <iframe title="剪輯手法手冊" src={'/handbook/index.html?theme=' + (document.documentElement.dataset.theme || 'light')} style={{ width: '100%', height: 'max(420px, calc(100vh - 300px))', border: 0, display: 'block', borderRadius: 14 }} />
     </div>
   )
+  // everything finished on one shelf: made or added videos, then animation films
+  const shelf: { key: string; title: string; tag: string; secs: string; src: string; v?: Video }[] = [
+    ...(list || []).map((v) => ({ key: v.id, title: v.title, tag: kindOf(v), secs: v.duration ? secs(v.duration) : '', src: '', v })),
+    ...films(arc).map((f) => ({ key: f.path, title: f.name.replace(/\.mp4$/i, ''), tag: '動畫片', secs: '', src: archiveSrc(f.path) })),
+  ]
   return (
     <div className="videos">
       <div className="row wrap" style={{ justifyContent: 'flex-end' }}>
@@ -290,21 +298,18 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
       {jobs.map((j) => <JobCard key={j.id} j={j} onChange={load} say={say} />)}
       {edits.map((j) => <EditJobCard key={j.id} j={j} onChange={load} say={say} />)}
       <AnimBoards say={say} tick={tick} />
-      <MyFilms />
       {busy && <p className="hint">{busy}</p>}
       {err && <p className="err">{err}</p>}
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'made', label: '做好的影片', count: list?.length ?? 0 }, { key: 'styles', label: '學到的風格', count: styles.length }]}
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'made', label: '做好的影片', count: shelf.length }, { key: 'styles', label: '學到的風格', count: styles.length }]}
         right={tab === 'made' && <button className="link" onClick={() => addVideo.current?.click()} disabled={!!busy}>＋ 放進做好的影片</button>} />
       {tab === 'styles'
         ? (!styles.length ? <p className="hint">還沒有。在「做好的影片」按「學成風格＋專業分析」，或在上面按「學新的剪法」放一支別的影片。</p> : styles.map((s) => <StyleView key={s.id} s={s} onChange={load} say={say} provider={provider} onStart={composed} />))
-        : (list === null ? <p className="hint">讀取中…</p> : !list.length ? <p className="hint">還沒有影片。在上面打一句話做一支，或放進一支做好的影片。</p> : <>
-          {grouped(list).map((g) => <div key={g.name}>
-            <h4 className="sec">{g.name}<small>（{g.items.length}）</small></h4>
-            {g.items.filter((v) => v.id === open).map((v) => <VideoCard key={v.id} v={v} onDelete={() => removeVideo(v)} onLearn={() => learnVideo(v)} learned={styles.some((s) => s.fromVideo === v.id)} />)}
-            <div className="vgrid">{g.items.map((v) => <button key={v.id} type="button" className={'vthumb' + (v.id === open ? ' on' : '')} aria-expanded={v.id === open} onClick={() => setOpen(v.id === open ? '' : v.id)}>
-              {v.poster ? <img src={vsrc(v, 'poster.jpg')} alt="" loading="lazy" /> : <span className="noimg">🎬</span>}
-              <b>{v.title}</b><small>{secs(v.duration)}</small></button>)}</div>
-          </div>)}
+        : (list === null ? <p className="hint">讀取中…</p> : !shelf.length ? <p className="hint">還沒有影片。在上面打一句話做一支，或放進一支做好的影片。</p> : <>
+          {/* one shelf for everything finished: videos TRACE made or you added, and animation films, each tile tagged with its kind */}
+          {shelf.filter((t) => t.key === open).map((t) => t.v ? <VideoCard key={t.key} v={t.v} onDelete={() => removeVideo(t.v!)} onLearn={() => learnVideo(t.v!)} learned={styles.some((s) => s.fromVideo === t.v!.id)} /> : <FilmGallery key={t.key} data={arc} only={t.key} reload={loadArc} />)}
+          <div className="vgrid">{shelf.map((t) => <button key={t.key} type="button" className={'vthumb' + (t.key === open ? ' on' : '')} aria-expanded={t.key === open} onClick={() => setOpen(t.key === open ? '' : t.key)}>
+            {t.v ? (t.v.poster ? <img src={vsrc(t.v, 'poster.jpg')} alt="" loading="lazy" /> : <span className="noimg">🎬</span>) : <span className="noimg"><video src={t.src + '#t=1'} preload="metadata" muted tabIndex={-1} /></span>}
+            <b>{t.title}</b><small>{t.tag}{t.secs ? `・${t.secs}` : ''}</small></button>)}</div>
         </>)}
     </div>
   )

@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { HowButton } from './worknotes'
+import { DeckWork } from './workpage'
 import { api } from './api'
 import { OutlineEditor, guessSkeleton, outlineReady, type Outline } from './story'
 
@@ -13,6 +14,7 @@ export type DeckSet = { id: string; title: string; picked: string | null; picked
   usage: { calls: number; input: number; output: number; cacheRead: number; total: number; reported: boolean }
   brief?: { audience?: string; purpose?: string; style?: string } | null
   recipe: { text: string; styleName: string; pages: number; skeleton: string } | null
+  pages?: { layout: string; pace: string; title: string; text: string; note: string }[]
   outline?: Outline | null; progress?: string | null
   style?: { id: string; name: string } | null
   refs?: { photos: number; texts: string[]; skipped: string[] } | null
@@ -296,7 +298,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
             )}
             {!legacy && html && s.status === 'ready' && <button className="deckcover" onClick={() => play(s, html)} title="播放完整簡報"><Slide url={src(s, html) + '?static=1&slide=1'} /></button>}
             <div className="finals">
-              {s.finals.length > 0 && <HowButton k={'deck:' + s.id} title={s.title} />}
+              {s.finals.length > 0 && <HowButton k={'deck:' + s.id} title={s.title}><DeckWork d={s} /></HowButton>}
               {s.finals.map((f) => /\.pptx$/i.test(f)
                 ? <a key={f} className="btn small ghost" href={src(s, f)} download>下載 PPTX</a>
                 : <button key={f} className="btn small ghost" onClick={() => play(s, f)}>播放完整簡報</button>)}
@@ -318,8 +320,6 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
               <div className="row wrap">
                 <button className="btn small" onClick={() => makeSame(s)} disabled={running}>做一樣的</button>
                 <span className="hint">做好時自動記下：{s.recipe.pages} 頁・{s.recipe.styleName}</span>
-              <details style={{ marginTop: 6 }}><summary className="link">提示詞（做一樣的用）</summary>
-                <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 13, lineHeight: 1.7, userSelect: 'text', maxHeight: 360, overflow: 'auto', background: '#0a0f1c', color: '#e3e9f7', borderRadius: 10, padding: '10px 12px' }}>{s.recipe.text}</pre></details>
               </div>
             )}
             {s.refs && <p className="hint">參考檔：{[s.refs.photos ? `${s.refs.photos} 張照片` : '', ...s.refs.texts].filter(Boolean).join('、') || '沒有讀到內容'}{s.refs.skipped.length > 0 && `；沒用到：${s.refs.skipped.join('、')}`}</p>}

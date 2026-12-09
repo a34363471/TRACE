@@ -16,6 +16,9 @@ const KIND: Record<string, { label: string; page: PageKey }> = {
   outputs: { label: '文字作品', page: 'outputs' }, archive: { label: '之前的成果（只能看）', page: 'outputs' },
 }
 
+// the local model sometimes writes a literal "<br>" for a line break; show it as a real line break (as text nodes, never as HTML)
+const lines = (s: string) => s.split(/<br\s*\/?>|\n/i).flatMap((x, i) => (i ? [<br key={'b' + i} />, x] : [x]))
+
 function ItemCard({ it, onOpenPage, onChanged }: { it: Item; onOpenPage: (p: PageKey) => void; onChanged: () => void }) {
   const [asking, setAsking] = useState(false)
   const [err, setErr] = useState('')
@@ -130,13 +133,13 @@ export function ChatDrawer({ conv, setConv, msg, setMsg, send, sending, pending,
         </select>
       )}
       <div className="clog">
-        {!list.length && !waiting && <p className="chint">你打的話會傳給雲端 AI，檔案清單和內容不會。動到檔案前會先請你確認。</p>}
+        {!list.length && !waiting && <p className="chint">聊天用這台電腦裡的 AI，你打的話不會傳到雲端。動到檔案前會先請你確認。</p>}
         {list.map((m) => {
           const d = m.created_at.slice(0, 10), head = d !== day; day = d
           return (
             <div key={m.id} className="cwrap">
               {head && <div className="cday">{d}</div>}
-              <div className={'cmsg ' + (m.role === 'trace' ? 'bot' : 'me')}><p data-noi18n>{m.text}</p><small>{m.created_at.slice(11, 16)}</small></div>
+              <div className={'cmsg ' + (m.role === 'trace' ? 'bot' : 'me')}><p data-noi18n>{lines(m.text)}</p><small>{m.created_at.slice(11, 16)}</small></div>
               {m.plan && <PlanCard id={m.id} plan={m.plan} onChanged={changed} />}
               {m.items?.map((it) => <ItemCard key={it.kind + it.id} it={it} onOpenPage={onOpenPage} onChanged={changed} />)}
             </div>

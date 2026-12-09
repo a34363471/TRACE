@@ -10,9 +10,9 @@ export function useTab(page: string, first: string) {
   return [v, set] as const
 }
 
-export function Tabs({ tabs, value, onChange, right }: { tabs: Tab[]; value: string; onChange: (k: string) => void; right?: ReactNode }) {
+export function Tabs({ tabs, value, onChange, right, className = '' }: { tabs: Tab[]; value: string; onChange: (k: string) => void; right?: ReactNode; className?: string }) {
   return (
-    <div className="tabs" role="tablist">
+    <div className={'tabs ' + className} role="tablist">
       {tabs.map((t) => (
         <button key={t.key} role="tab" aria-selected={value === t.key} className={'tab' + (value === t.key ? ' on' : '')} onClick={() => onChange(t.key)}>
           {t.icon && <span className="ticon">{t.icon}</span>}{t.label}{t.count != null && <em>{t.count}</em>}

@@ -116,7 +116,6 @@ ok('liking twice keeps one card, filed by skeleton', cards.length === 1 && cards
 ok('like without an outline is refused', (await call('/api/outputs/999999/like', 'POST', {})).ok === false)
 ok('outline needs a brief', (await call('/api/outline', 'POST', { brief: ' ' })).ok === false)
 db.exec(`DELETE FROM knowledge WHERE title='喜歡的寫法：喜歡測試'; DELETE FROM outputs WHERE title='喜歡測試';`)
-ok('evaluating a missing output is refused', (await call('/api/outputs/999999/evaluate', 'POST', {})).ok === false)
 db.exec(`DELETE FROM knowledge WHERE title='搬家測試卡'; DELETE FROM outputs WHERE title='Word 測試';`)
 db.close()
 

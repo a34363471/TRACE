@@ -40,16 +40,32 @@ ${cardLines(cards)}
 輸出格式：
 {"hook":"","points":["",""],"closing":""}`
 
+/** 作業的「簡單作答」：沒有開場、收尾和故事線，只照題目一題一題回答。 */
+export const PLAIN_RULES = `寫法是「簡單作答」：
+- 照題目的順序，一題一個標題（用題目原文），只回答那一題問的事。
+- 不要開場白、前言、結語、總結，也不要加題目沒問的內容（額外示範、延伸網站、背景知識）。
+- 不要寫製作過程的說明（怎麼整理、用了什麼工具）。
+- 白話、精簡。資料沒給的事實和經歷不要編：心得、感想類的題目直接根據課堂內容寫完整，不需要另外的個人經歷；沒給的細節就直接不寫，不要另外列欄位或加註記；只有整一題完全沒有資料時，那一題寫【待補】。（這一條優先於前面關於【待補】的規定）`
+export const PLAIN_OUTLINE = ({ brief }) => `請先列出作答大綱，之後會照它寫全文。需求：${brief}
+${PLAIN_RULES}
+points 每一行是一題：題號、題目重點、打算回答什麼（≤80 字），不可以多出題目沒有的行。
+只輸出 JSON：
+{"points":["",""]}`
+
 /** What the AI or the user gave back, trimmed to a usable outline; null when a part is missing. */
 export function cleanOutline(raw) {
   const line = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : '')
   const hook = line(raw?.hook), closing = line(raw?.closing)
   const points = (Array.isArray(raw?.points) ? raw.points : []).map(line).filter(Boolean).slice(0, 16)
+  if (raw?.plain) return points.length ? { plain: true, hook: '', points, closing: '' } : null
   return hook && closing && points.length >= 2 ? { hook, points, closing } : null
 }
 
 /** The part of a full-text prompt that carries the story: rules, skeleton, the approved outline and the self-check. */
 export function storyBlock({ kind, skeleton, outline }) {
+  if (outline?.plain) return `${PLAIN_RULES}
+使用者看過並同意的作答大綱（照這個順序寫，不要多加章節）：
+${outline.points.map((p, i) => `${i + 1}. ${p}`).join('\n')}`
   const approved = outline
     ? `使用者看過並同意的大綱（照這個順序和重點寫，不要換主線；大綱裡的句子可以改得更好）：\n開場鉤子：${outline.hook}\n${outline.points.map((p, i) => `${i + 1}. ${p}`).join('\n')}\n收尾呼應：${outline.closing}`
     : skeletonText(skeleton, kind)

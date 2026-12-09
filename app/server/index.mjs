@@ -68,6 +68,14 @@ const insideDecks = (...parts) => { const f = path.resolve(DECKS_DIR, ...parts);
 const walk = (dir, depth = 0) => (depth > 4 || !fs.existsSync(dir) ? [] : fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   const f = path.join(dir, e.name); return e.isDirectory() ? walk(f, depth + 1) : [f]
 }))
+// what each page of a made deck says, read from the script TRACE wrote for it (for its 做法 page)
+function deckPages(root) {
+  let slides = []
+  try { slides = JSON.parse(fs.readFileSync(path.join(root, 'script.json'), 'utf8')).script.slides } catch { return [] }
+  const plain = (t) => String(t ?? '').replace(/[{}]/g, '').replace(/\n/g, ' ')
+  return (slides || []).map((s) => ({ layout: s.layout, pace: s.pace || '', title: plain(s.title || (s.lines || []).join(' ') || s.quote || s.layout),
+    text: plain(s.subtitle || s.conclusion || (s.items || []).map((x) => x.title || x.label || x).filter((x) => typeof x === 'string').join('、')), note: plain(s.note) }))
+}
 function deckSet(id) {
   const root = insideDecks(id)
   if (!root || !fs.existsSync(root)) return null
@@ -83,7 +91,7 @@ function deckSet(id) {
   let dirInfo = []
   try { dirInfo = JSON.parse(fs.readFileSync(path.join(root, 'directions.json'), 'utf8')).directions } catch {}
   dirs.forEach((d) => { const x = dirInfo[Number(d.id.slice(4)) - 1]; if (x) Object.assign(d, { name: x.name, idea: x.idea, styleName: x.styleName, family: x.family }) })
-  return { id, title: meta.title || id, picked: meta.picked || null, pickedAt: meta.pickedAt || null, addedAt: meta.addedAt || null, dirs, finals,
+  return { id, title: meta.title || id, pages: deckPages(root), picked: meta.picked || null, pickedAt: meta.pickedAt || null, addedAt: meta.addedAt || null, dirs, finals,
     generated: !!meta.generated, status: meta.status || 'ready', step: meta.step || null, error: meta.error || null, brief: meta.brief || null,
     warnings: [...(meta.warnings || []), ...(meta.finalWarnings || [])], missing: meta.missing || [], usage: usageFor(meta.calls || []), qa: meta.qa || null, recipe: (() => { const r = recipeOf(root); return r && { text: r.text, styleName: r.styleName, pages: r.pages, skeleton: r.skeleton } })(), cards: (meta.cards || []).map((c) => c.title),
     outline: readJ(path.join(root, 'outline.json'), null), liked: !!meta.liked, progress: meta.progress || null,
@@ -269,8 +277,8 @@ async function pptxText(file) {
   return out.join('\n')
 }
 
-import { ANALYZE, APP_FACTS, APP_GUIDE, GO_KEYS, CHAT_LIMITS, CHAT_PERSONA, CREATE, EVALUATE, PERSONA, REQUIREMENTS } from './prompts.mjs'
-import { OUTLINE, cleanOutline, likedCard, skeletonKey } from './story.mjs'
+import { ANALYZE, APP_FACTS, APP_GUIDE, GO_KEYS, CHAT_LIMITS, CHAT_PERSONA, CREATE, PERSONA, REQUIREMENTS } from './prompts.mjs'
+import { OUTLINE, PLAIN_OUTLINE, cleanOutline, likedCard, skeletonKey } from './story.mjs'
 const ANALYZE_VERSION = crypto.createHash('sha256').update(ANALYZE.toString() + PERSONA).digest('hex').slice(0, 12) // prompt changes invalidate the cache
 
 // ---------- routes ----------
@@ -506,7 +514,7 @@ route('POST', '/api/knowledge', async (req) => { const b = await json(req); if (
 route('PUT', '/api/knowledge/:id', async (req, p) => { const b = await json(req); run(`UPDATE knowledge SET title=?, category=?, rule=?, notes=?, updated_at=datetime('now','localtime') WHERE id=?`, b.title, b.category || '', b.rule || '', b.notes || '', p.id); return { ok: true } })
 route('DELETE', '/api/knowledge/:id', async (req, p) => { run(`DELETE FROM knowledge WHERE id=?`, p.id); return { ok: true } })
 
-// creation studio + outputs + evaluation
+// creation studio + outputs
 route('GET', '/api/decks', async () => fs.readdirSync(DECKS_DIR, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => deckSet(e.name)).filter(Boolean)
   .sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || ''))))
 route('POST', '/api/decks/upload', async (req) => { // one file per request; x-set = set name, x-path = path inside the set
@@ -951,9 +959,12 @@ async function voiceReady() {
   return { use: true }
 }
 // the narration choice saved with a video job: which saved voice, so a retry later uses the same one
-async function voiceFor(id) {
+async function voiceFor(id, id2) {
   const ready = await voiceReady(), v = voiceProfile(voices.read(id) ? id : null)
-  return ready.use && v ? { ...ready, id: v.id, name: v.name } : ready
+  if (!(ready.use && v)) return ready
+  // 一問一答: a second voice asks the questions, the main voice answers
+  const v2 = id2 && id2 !== v.id ? voices.read(id2) : null
+  return { ...ready, id: v.id, name: v.name, ...(v2 ? { dialog: true, id2: v2.id, name2: v2.name } : {}) }
 }
 const topicJobs = makeTopicJobs({ videosDir: VIDEOS_DIR, runAI, usageFor: (ids) => usageFor(ids), voiceProfile, voiceTools,
   hostPng: path.join(ROOT, '..', 'public', 'art', 'trace.png'), probe: probeVideo })
@@ -961,15 +972,17 @@ setTimeout(() => topicJobs.recover(), 0)
 // 小工具: music, pictures, my-voice reading, speech-to-text — all on this PC, one at a time, started only by the user's button
 const toolJobs = makeToolJobs({ toolsDir: path.join(DATA_DIR, 'tools'), voiceProfile, pronFile: PRON_FILE, ttsDir: () => TTS_DIR })
 const stickers = makeStickers({ dataDir: DATA_DIR, myDir: MY_DIR, toolJobs, opening: CHARACTER_OPENING })
-route('GET', '/api/stickers', async () => stickers.list())
-route('POST', '/api/stickers/one', async (req) => { const b = await json(req); return stickers.one(String(b.id || ''), b.mode === 'new' ? 'new' : 'reproduce') })
-route('POST', '/api/stickers/all', async (req) => { const b = await json(req); return stickers.all(b.mode === 'new' ? 'new' : 'reproduce', b.which === 'all' ? 'all' : 'unfinished') })
+route('GET', '/api/stickers', async (req, p, url) => stickers.list(url.searchParams.get('char') || 'trace'))
+route('POST', '/api/stickers/one', async (req) => { const b = await json(req); return stickers.one(String(b.char || 'trace'), String(b.id || ''), b.mode === 'new' ? 'new' : 'reproduce') })
+route('POST', '/api/stickers/all', async (req) => { const b = await json(req); return stickers.all(String(b.char || 'trace'), b.mode === 'new' ? 'new' : 'reproduce', b.which === 'all' ? 'all' : 'unfinished', Array.isArray(b.ids) ? b.ids.map(String) : null) })
 route('POST', '/api/stickers/stop', async () => ({ ok: stickers.stop() }))
 route('POST', '/api/stickers/item', async (req) => { const b = await json(req); return stickers.direction(String(b.id || ''), b) })
-route('GET', '/api/stickers/export', async () => ({ ok: true, markdown: stickers.markdown() }))
+route('GET', '/api/stickers/export', async (req, p, url) => ({ ok: true, markdown: stickers.markdown(url.searchParams.get('char') || 'trace') }))
+route('POST', '/api/stickers/custom', async (req) => stickers.addCustom(await json(req)))
+route('POST', '/api/stickers/custom/remove', async (req) => stickers.removeCustom(String((await json(req)).id || '')))
 // rename or cover a picture of a set; a renamed picture's old file goes to the Recycle Bin
 route('POST', '/api/stickers/set', async (req) => { const { old, ...r } = stickers.setEdit(await json(req)); if (old) await recycle(old); return r })
-route('POST', '/api/stickers/pack', async (req) => { const b = await json(req); return stickers.exportPack(Array.isArray(b.ids) ? b.ids.map(String) : []) })
+route('POST', '/api/stickers/pack', async (req) => { const b = await json(req); return stickers.exportPack(String(b.char || 'trace'), Array.isArray(b.ids) ? b.ids.map(String) : []) })
 setTimeout(() => toolJobs.recover(), 0)
 const TOOL_UPLOADS = path.join(DATA_DIR, 'tool-uploads')
 route('GET', '/api/tools', async () => ({ ready: toolJobs.ready(), running: toolJobs.active, jobs: toolJobs.list() }))
@@ -1108,7 +1121,7 @@ route('POST', '/api/videos/make', async (req) => {
   const style = ['promo', 'news', 'host'].includes(b.style) ? b.style : 'stage'
   const seconds = Math.min(300, Math.max(10, Math.round(Number(b.seconds)) || 30)) // any length the user types
   const provider = ['claude', 'codex'].includes(b.provider) ? b.provider : getSettings().provider || 'claude'
-  const voice = style !== 'promo' ? await voiceFor(b.voiceId) : { use: false, why: '宣傳短片不用旁白' }
+  const voice = style !== 'promo' ? await voiceFor(b.voiceId, b.dialog ? b.voiceId2 : '') : { use: false, why: '宣傳短片不用旁白' }
   return topicJobs.start({ topic, audience: String(b.audience || '').trim().slice(0, 80), facts: String(b.facts || '').trim().slice(0, 1500), seconds, style, provider }, voice)
 })
 route('POST', '/api/videos/jobs/:id/retry', async (req, p) => { const b = await json(req); return topicJobs.retry(decodeURIComponent(p.id), ['claude', 'codex'].includes(b.provider) ? b.provider : undefined) })
@@ -1215,6 +1228,19 @@ route('POST', '/api/report/read', async (req) => {
   const { text, ...rest } = info
   return { ok: true, id: reports.save(buf), name, chars: text.length, ...rest }
 })
+route('POST', '/api/report/ref', async (req) => { // 作業材料: read the text on this PC; it is only sent with the writing request
+  const name = decodeURIComponent(req.headers['x-filename'] || '')
+  if (!/\.(docx|txt|md)$/i.test(name)) return { ok: false, error: '參考資料目前只能放 .docx、.txt、.md（其他的請把文字貼到筆記欄）。' }
+  const buf = await readBody(req)
+  const text = /\.docx$/i.test(name) ? (await readDocx(buf))?.text : buf.toString('utf8')
+  if (!text?.trim()) return { ok: false, error: '讀不到文字（圖片或掃描檔目前讀不到）。' }
+  if (text.includes('\uFFFD')) return { ok: false, error: '這個文字檔不是 UTF-8，請用記事本另存成 UTF-8。' }
+  return { ok: true, name, text: text.slice(0, 20000), cut: text.length > 20000 }
+})
+route('POST', '/api/report/image', async (req) => {
+  const id = reports.saveImage(await readBody(req))
+  return id ? { ok: true, id } : { ok: false, error: '只能放 PNG 或 JPG 圖片。' }
+})
 route('POST', '/api/report/requirements', async (req) => {
   const b = await json(req)
   const buf = reports.load(b.id)
@@ -1232,9 +1258,9 @@ route('POST', '/api/outline', async (req) => { // step 1 of 創作室: one AI ca
   const ids = (b.knowledgeIds || []).map(Number)
   const cards = ids.length ? all(`SELECT title, category, rule FROM knowledge WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) : []
   const kind = b.kind || '簡報大綱'
-  const r = await runAI({ task: `大綱：${kind}`, prompt: OUTLINE({ kind, brief: b.brief, cards, skeleton: b.skeleton }), provider: b.provider })
+  const r = await runAI({ task: `大綱：${kind}`, prompt: b.plain ? PLAIN_OUTLINE({ brief: b.brief }) : OUTLINE({ kind, brief: b.brief, cards, skeleton: b.skeleton }), provider: b.provider })
   if (!r.ok) return r
-  let outline = null; try { outline = cleanOutline(JSON.parse(r.text.match(/\{[\s\S]*\}/)[0])) } catch {}
+  let outline = null; try { outline = cleanOutline({ ...JSON.parse(r.text.match(/\{[\s\S]*\}/)[0]), plain: !!b.plain }) } catch {}
   return outline ? { ok: true, outline } : { ok: false, error: 'AI 沒有給出可以用的大綱，可以再按一次。' }
 })
 route('POST', '/api/create', async (req) => {
@@ -1251,8 +1277,8 @@ route('POST', '/api/create', async (req) => {
   if (kind === '報告' && b.word) reports.attach(i.lastInsertRowid, b.word)
   return { ok: true, id: Number(i.lastInsertRowid) }
 })
-route('GET', '/api/outputs', async () => all(`SELECT o.id, o.title, o.kind, o.project_id, o.created_at, o.evaluation IS NOT NULL evaluated, p.name project FROM outputs o LEFT JOIN projects p ON p.id=o.project_id ORDER BY o.id DESC`))
-route('GET', '/api/outputs/:id', async (req, p) => { const o = get(`SELECT * FROM outputs WHERE id=?`, p.id); if (o?.evaluation) o.evaluation = JSON.parse(o.evaluation); return o })
+route('GET', '/api/outputs', async () => all(`SELECT o.id, o.title, o.kind, o.project_id, o.created_at, p.name project FROM outputs o LEFT JOIN projects p ON p.id=o.project_id ORDER BY o.id DESC`))
+route('GET', '/api/outputs/:id', async (req, p) => { return get(`SELECT * FROM outputs WHERE id=?`, p.id) })
 route('PUT', '/api/outputs/:id', async (req, p) => { const b = await json(req); run(`UPDATE outputs SET title=COALESCE(?,title), content=COALESCE(?,content) WHERE id=?`, b.title ?? null, b.content ?? null, p.id); return { ok: true } })
 route('DELETE', '/api/outputs/:id', async (req, p) => {
   const o = get(`SELECT title, content FROM outputs WHERE id=?`, p.id)
@@ -1261,17 +1287,6 @@ route('DELETE', '/api/outputs/:id', async (req, p) => {
     fs.writeFileSync(f, o.content || ''); await recycle(f)
   }
   run(`DELETE FROM outputs WHERE id=?`, p.id); reports.remove(p.id); return { ok: true }
-})
-route('POST', '/api/outputs/:id/evaluate', async (req, p) => {
-  const b = await json(req)
-  const o = get(`SELECT * FROM outputs WHERE id=?`, p.id)
-  if (!o) return { ok: false, error: '找不到這份成果。' }
-  const r = await runAI({ task: `評估：${o.title}`, prompt: EVALUATE(o), provider: b.provider })
-  if (!r.ok) return r
-  let ev; try { ev = extractJSON(r.text) } catch { ev = null }
-  if (!ev) ev = { score: null, must: [], should: [{ where: '', issue: r.text.slice(0, 500), fix: '' }], could: [] }
-  run(`UPDATE outputs SET evaluation=? WHERE id=?`, JSON.stringify(ev), p.id)
-  return { ok: true, evaluation: ev }
 })
 
 // ---------- server ----------
@@ -1293,6 +1308,10 @@ const server = http.createServer(async (req, res) => {
         }
       }
       return send(res, 404, { error: 'not found' })
+    }
+    if (url.pathname.startsWith('/report-shot/')) { // 作業截圖的小圖（<img> 不能帶 x-trace，所以不放在 /api 下）
+      const buf = reports.loadImage(url.pathname.split('/')[2])
+      return buf ? send(res, 200, buf, buf[0] === 0xff ? 'image/jpeg' : 'image/png') : send(res, 404, 'not found', 'text/plain')
     }
     if (url.pathname.startsWith('/files/')) { // stored reference files (thumbnails, previews)
       const r = get(`SELECT stored, name FROM refs WHERE id=?`, url.pathname.split('/')[2])

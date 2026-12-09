@@ -1,5 +1,5 @@
 // Story skeleton picker and outline editor, shared by 做簡報 and 創作室 (the AI-facing rules live in server/story.mjs).
-export type Outline = { hook: string; points: string[]; closing: string }
+export type Outline = { hook: string; points: string[]; closing: string; plain?: boolean }
 export const SKELETONS: [string, string][] = [['pitch', '提案說服'], ['teach', '教學說明'], ['report', '匯報成果'], ['story', '故事／短片'], ['social', '社群貼文']]
 const BY_KIND: Record<string, string> = { 簡報: 'teach', 簡報大綱: 'teach', 報告: 'report', 影片腳本: 'story', 社群貼文: 'social' }
 const WORDS: [string, RegExp][] = [['teach', /教學|教會|說明|步驟|怎麼做|入門|課程/], ['report', /匯報|報告成果|成果|檢討|進度|總結|結案/],
@@ -21,10 +21,10 @@ export function SkeletonPick({ value, onChange }: { value: string; onChange: (v:
 // points are edited as one text box, one line per point: the simplest way to add, remove and reorder
 export function OutlineEditor({ value, onChange }: { value: Outline; onChange: (v: Outline) => void }) {
   return <div className="outline">
-    <label className="field">開場鉤子<input value={value.hook} onChange={(e) => onChange({ ...value, hook: e.target.value })} /></label>
-    <label className="field">每段重點 <small>（一行一個，可以改、刪、換順序）</small>
+    {!value.plain && <label className="field">開場鉤子<input value={value.hook} onChange={(e) => onChange({ ...value, hook: e.target.value })} /></label>}
+    <label className="field">{value.plain ? '每一題要寫什麼' : '每段重點'} <small>（一行一個，可以改、刪、換順序）</small>
       <textarea rows={Math.min(14, value.points.length + 1)} value={value.points.join('\n')} onChange={(e) => onChange({ ...value, points: e.target.value.split('\n') })} /></label>
-    <label className="field">收尾呼應<input value={value.closing} onChange={(e) => onChange({ ...value, closing: e.target.value })} /></label>
+    {!value.plain && <label className="field">收尾呼應<input value={value.closing} onChange={(e) => onChange({ ...value, closing: e.target.value })} /></label>}
   </div>
 }
-export const outlineReady = (o: Outline) => !!o.hook.trim() && !!o.closing.trim() && o.points.filter((p) => p.trim()).length >= 2
+export const outlineReady = (o: Outline) => o.plain ? o.points.some((p) => p.trim()) : !!o.hook.trim() && !!o.closing.trim() && o.points.filter((p) => p.trim()).length >= 2

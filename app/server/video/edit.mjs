@@ -139,13 +139,15 @@ const assTime = (t) => { const h = Math.floor(t / 3600), m = Math.floor((t % 360
 function writeASS(file, caps, W, H) {
   const size = Math.round(Math.min(W, H) * 0.062)
   const wrap = (t) => { // two lines at most, broken near the middle, never inside an English word or number
-    const s = t.replace(/\s+/g, ' ').trim(), a = [...s], max = W > H ? 20 : 12
+    const tidy = (x) => x.trim().replace(/^[，、。；：]+|[，、。；：]+$/g, '').trim() // no punctuation hanging at a line's edge
+    const s = tidy(t.replace(/\s+/g, ' ').replace(/,(?!\d)|[﹐﹑]/g, '，')), a = [...s], max = W > H ? 20 : 12
     if (a.length <= max) return s
     const word = /[A-Za-z0-9]/, ok = (i) => i > 0 && i < a.length && !(word.test(a[i - 1]) && word.test(a[i]))
-    const m = Math.ceil(a.length / 2)
+    const m = Math.ceil(a.length / 2), after = (i) => ok(i) && /[，、。！？；：]/.test(a[i - 1])
     let best = m
     for (let d = 0; d < a.length; d++) { if (ok(m + d)) { best = m + d; break } if (ok(m - d)) { best = m - d; break } }
-    return a.slice(0, best).join('').trim() + '\\N' + a.slice(best).join('').trim()
+    for (let d = 0; d <= a.length / 4; d++) { if (after(m + d)) { best = m + d; break } if (after(m - d)) { best = m - d; break } }
+    return tidy(a.slice(0, best).join('')) + '\\N' + tidy(a.slice(best).join(''))
   }
   const lines = caps.filter((c) => c.t1 > c.t0).map((c) => `Dialogue: 0,${assTime(c.t0)},${assTime(c.t1)},Cap,,0,0,0,,${wrap(c.text).replace(/[{}]/g, '')}`)
   fs.writeFileSync(file, `﻿[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Cap,Microsoft JhengHei,${size},&H00FFFFFF,&H00FFFFFF,&H00101010,&H64000000,1,0,0,0,100,100,1,0,1,${Math.round(size * 0.09)},2,2,60,60,${Math.round(H * 0.07)},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${lines.join('\n')}\n`)

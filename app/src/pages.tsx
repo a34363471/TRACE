@@ -1,4 +1,5 @@
-import { NO_WORD, ReportFromWord, wordBrief, type WordSpec } from './report'
+import { BuiltinMusic, TRACKS } from './bgm'
+import { NO_SOURCES, NO_WORD, ReportFromWord, ReportSources, sourceBrief, wordBrief, type Sources, type WordSpec } from './report'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, fmt, upload, type Provider, type State } from './api'
 import type { PageKey } from './Scene'
@@ -14,6 +15,7 @@ import { Guide } from './guide'
 import { Videos, type Video } from './videos'
 import { ArchiveList, type Archive } from './archive'
 import { HowButton } from './worknotes'
+import { DeckWork } from './workpage'
 import { Tools } from './tools'
 
 type Ctx = { state: State | null; refresh: () => void; say: (t: string) => void; close: () => void; open: (p: PageKey) => void; setTheme: (t: string) => void; setAtDesk: (v: boolean) => void }
@@ -73,9 +75,23 @@ function Confirm({ title, children, ok, onOk, onCancel }: { title: string; child
 }
 export function Md({ text }: { text: string }) {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  const html = esc(text)
-    .replace(/^### (.*)$/gm, '<h5>$1</h5>').replace(/^## (.*)$/gm, '<h4>$1</h4>').replace(/^# (.*)$/gm, '<h3>$1</h3>')
-    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^\s*[-*] (.*)$/gm, '<li>$1</li>').replace(/\n{2,}/g, '<br/>')
+  const inline = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+  const cells = (l: string) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => inline(c.trim()))
+  const lines = text.replace(/\r/g, '').split('\n')
+  let html = '', m: RegExpExecArray | null
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]
+    if (/^\s*\|.*\|\s*$/.test(l)) { // table: header row, |---| row, body rows
+      const rows: string[] = []
+      for (; i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i]); i++) if (!/^\s*\|[\s:|-]+\|\s*$/.test(lines[i])) rows.push(lines[i])
+      i--
+      html += '<table>' + rows.map((r, k) => '<tr>' + cells(r).map((c) => (k ? `<td>${c}</td>` : `<th>${c}</th>`)).join('') + '</tr>').join('') + '</table>'
+    } else if ((m = /^(#{1,4}) (.*)$/.exec(l))) { const h = ['h3', 'h4', 'h5', 'h5'][m[1].length - 1]; html += `<${h}>${inline(m[2])}</${h}>` }
+    else if ((m = /^\s*[-*] (.*)$/.exec(l))) html += `<li>${inline(m[1])}</li>`
+    else if ((m = /^\s*(\d+)[.)] (.*)$/.exec(l))) html += `<div class="num">${m[1]}. ${inline(m[2])}</div>`
+    else if (/^\s*---+\s*$/.test(l)) html += '<hr/>'
+    else if (l.trim()) html += `<p>${inline(l)}</p>`
+  }
   return <div className="md" dangerouslySetInnerHTML={{ __html: html }} />
 }
 
@@ -175,8 +191,10 @@ function Studio({ ctx }: { ctx: Ctx }) {
   const skel = guessSkeleton(f.kind, f.brief) // picked automatically; nothing to choose on this form
   useEffect(() => { try { outline ? sessionStorage.setItem(DRAFT, JSON.stringify({ outline, kind: f.kind, brief: f.brief })) : sessionStorage.removeItem(DRAFT) } catch { /* private window */ } }, [outline, f.kind, f.brief])
   const [word, setWord] = useState<WordSpec>(NO_WORD)
-  const body = () => (f.kind === '報告' ? { ...f, brief: [f.brief, wordBrief(word)].filter(Boolean).join('\n\n'), word: { templateId: word.template?.id, format: word.format }, skeleton: skel } : { ...f, skeleton: skel })
-  const ready = !!f.brief.trim() || (f.kind === '報告' && !!wordBrief(word))
+  const [src, setSrc] = useState<Sources>(NO_SOURCES)
+  const [plain, setPlain] = useState(() => !!readDraft()?.outline.plain)
+  const body = () => (f.kind === '報告' ? { ...f, plain, brief: [f.brief, wordBrief(word), sourceBrief(src, plain)].filter(Boolean).join('\n\n'), word: { templateId: word.template?.id, format: word.format, images: src.shots.map(({ id, caption }) => ({ id, caption })) }, skeleton: skel } : { ...f, skeleton: skel })
+  const ready = !!f.brief.trim() || (f.kind === '報告' && !!(wordBrief(word) || sourceBrief(src)))
   const draft = async () => {
     setBusy(true); setErr(null); ctx.refresh()
     const r = await api('/outline', { body: body() })
@@ -197,12 +215,16 @@ function Studio({ ctx }: { ctx: Ctx }) {
   }
   return (
     <div className="form">
-      <div className="grid2">
-        <label className="field">要做什麼<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{['簡報大綱', '報告', '影片腳本', '社群貼文'].map((k) => <option key={k}>{k}</option>)}</select></label>
+      <div className="field">要做什麼
+        <div className="seg">{[['報告', '作業／報告'], ['簡報大綱', '簡報大綱'], ['影片腳本', '影片腳本'], ['社群貼文', '社群貼文']].map(([k, l]) => <button key={k} type="button" className={f.kind === k ? 'on' : ''} onClick={() => setF({ ...f, kind: k })}>{l}</button>)}</div>
       </div>
+      {f.kind === '報告' && <div className="field">寫法
+        <div className="seg">{([[false, '完整報告'], [true, '簡單作答（只回答題目）']] as const).map(([v, l]) => <button key={l} type="button" className={plain === v ? 'on' : ''} onClick={() => { setPlain(v); setOutline(null) }}>{l}</button>)}</div>
+      </div>}
       <label className="field">標題（可以不填）<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="例如：2026 手搖飲產業趨勢" /></label>
       <label className="field">需求<textarea rows={4} value={f.brief} onChange={(e) => setF({ ...f, brief: e.target.value })} placeholder="想做給誰看？要講哪些重點？大概幾頁？風格？" /></label>
       {f.kind === '報告' && <ReportFromWord value={word} onChange={setWord} provider={f.provider} />}
+      {f.kind === '報告' && <ReportSources value={src} onChange={setSrc} />}
       {outline && <OutlineEditor value={outline} onChange={setOutline} />}
       <div className="row"><ProviderPick value={f.provider} onChange={(v) => setF({ ...f, provider: v })} />
         {busy ? <Busy text="TRACE 在電腦前努力創作中…" /> : !outline ? <button className="btn" onClick={draft} disabled={!ready}>先寫大綱</button>
@@ -235,7 +257,7 @@ function DeckGallery({ ctx, decks }: { ctx: Ctx; decks: DeckSet[] }) {
         {html && <button className="btn" onClick={() => setViewing({ title: d.title, url: src(d, html) })}>播放</button>}</header>
       {dir ? <div className="minis">{dir.slides.slice(0, 3).map((x) => <div key={x} className="mini"><Slide url={src(d, x)} /></div>)}</div>
         : html && <div className="minis">{[1, 2, 3].map((n) => <div key={n} className="mini"><Slide url={src(d, html) + `?static=1&slide=${n}`} /></div>)}</div>}
-      <div className="finals">{pptx && <a className="btn small ghost" href={src(d, pptx)}>下載 PPTX</a>}<HowButton k={'deck:' + d.id} title={d.title} /><Reveal kind="deck" id={d.id} say={ctx.say} /><button className="link danger" onClick={() => remove(d)}>丟到回收筒</button></div>
+      <div className="finals">{pptx && <a className="btn small ghost" href={src(d, pptx)}>下載 PPTX</a>}<HowButton k={'deck:' + d.id} title={d.title}><DeckWork d={d} /></HowButton><Reveal kind="deck" id={d.id} say={ctx.say} /><button className="link danger" onClick={() => remove(d)}>丟到回收筒</button></div>
     </section>
   })}{viewing && <DeckViewer {...viewing} onClose={() => setViewing(null)} />}</div>
 }
@@ -244,9 +266,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   const [list, setList] = useState<any[]>([])
   const [sel, setSel] = useState<any>(null)
   const [editing, setEditing] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const [provider, setProvider] = useState(ctx.state?.settings.provider || 'claude')
   const [decks, setDecks] = useState<DeckSet[] | null>(null)
   const [videos, setVideos] = useState<Video[] | null>(null)
   const [saved, setTab] = useTab('outputs', 'decks')
@@ -270,16 +290,8 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   })
   const openOut = (id: number) => api(`/outputs/${id}`).then((o) => { setSel(o); setEditing(false); setErr(null) })
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const evaluate = async () => {
-    setBusy(true); setErr(null); ctx.refresh()
-    const r = await api(`/outputs/${sel.id}/evaluate`, { body: { provider } })
-    setBusy(false); ctx.refresh()
-    if (!r.ok) return setErr(r.error)
-    openOut(sel.id); ctx.say('評估好了～')
-  }
   const saveEdit = async () => { await api(`/outputs/${sel.id}`, { method: 'PUT', body: { content: sel.content, title: sel.title } }); setEditing(false); load() }
   const del = async () => { if (!confirm(`要把「${sel.title}」丟到資源回收筒嗎？（清空回收筒前都找得回來）`)) return; await api(`/outputs/${sel.id}`, { method: 'DELETE' }); setSel(null); load(); ctx.refresh() }
-  const ev = sel?.evaluation
   // every finished file goes to the tab for its kind automatically
   const isFilmGroup = (g: string) => /^(動畫|ClaudeAnimationBase)/.test(g)
   const pick = (kinds: string[], groupOk: (g: string) => boolean = () => true): Archive | null => archive && {
@@ -295,7 +307,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
     <div>
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'decks', label: '簡報', count: (decks ? decks.filter((d) => d.finals.length).length : 0) + n(slidesArc) },
         { key: 'videos', label: '影片', count: (videos?.length ?? 0) + n(vidArc) }, { key: 'films', label: '動畫片', count: archive ? films(archive).length : undefined },
-        { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'voices', label: '聲音', count: count('speak', 'transcribe') },
+        { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) + TRACKS.length }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'voices', label: '聲音', count: count('speak', 'transcribe') },
         { key: 'text', label: '報告與文字', count: list.length + n(textArc) }]} />
       {tab === 'decks' && (decks ? <DeckGallery ctx={ctx} decks={decks} /> : <p className="hint">讀取中…</p>)}
       {tab === 'decks' && n(slidesArc) > 0 && <ArchiveList data={slidesArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
@@ -309,6 +321,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
       {/* the storyboards behind the films: 先寫劇本/分鏡 again, 畫成動畫 again, copy the production prompt */}
       {tab === 'films' && <AnimBoards say={ctx.say} tick={0} />}
       {tab === 'music' && <ToolGallery jobs={works} kinds={['music']} reload={loadWorks} empty="還沒有做好的音樂。" onMake={() => toTool('music')} say={ctx.say} />}
+      {tab === 'music' && <BuiltinMusic />}
       {tab === 'music' && n(musArc) > 0 && <ArchiveList data={musArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
       {tab === 'images' && (!!count('image') || !n(imgArc)) && <ToolGallery jobs={works} kinds={['image']} reload={loadWorks} empty="還沒有做好的圖片。" onMake={() => toTool('image')} say={ctx.say} />}
       {tab === 'images' && n(imgArc) > 0 && <ArchiveList data={imgArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
@@ -316,7 +329,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
       {tab === 'text' && !list.length && !n(textArc) && <Empty icon="slides">還沒有報告或文字成果。<button className="link" onClick={() => ctx.open('studio')}>去創作室 →</button></Empty>}
       {tab === 'text' && n(textArc) > 0 && <ArchiveList data={textArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
     {tab === 'text' && !!list.length && <div className="desk"><div className="split">
-      <div className="list">{list.map((o) => <button key={o.id} className={sel?.id === o.id ? 'li on' : 'li'} onClick={() => openOut(o.id)}><b>{o.title}</b><small>{o.kind}·{o.created_at.slice(5, 16)}{o.evaluated ? '·已評估' : ''}</small></button>)}</div>
+      <div className="list">{list.map((o) => <button key={o.id} className={sel?.id === o.id ? 'li on' : 'li'} onClick={() => openOut(o.id)}><b>{o.title}</b><small>{o.kind}·{o.created_at.slice(5, 16)}</small></button>)}</div>
       {sel && <div className="grow">
         {/* the title gets its own line: beside seven buttons a long title was squeezed to one character per line */}
         {editing ? <input className="search" value={sel.title} onChange={(e) => setSel({ ...sel, title: e.target.value })} /> : <h3 className="otitle">{sel.title}</h3>}
@@ -330,15 +343,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
           <HowButton key={sel.id} k={'output:' + sel.id} title={sel.title} />
         </div>
         {editing ? <textarea className="doc" value={sel.content} onChange={(e) => setSel({ ...sel, content: e.target.value })} /> : <div className="doc"><Md text={sel.content} /></div>}
-        <div className="row">{busy ? <Busy text="TRACE 正在仔細檢查…" /> : <><ProviderPick value={provider} onChange={setProvider} /><button className="btn" onClick={evaluate}>{ev ? '重新評估' : '請 AI 評估'}</button></>}</div>
         <Err text={err} />
-        {ev && <div className="eval">
-          {ev.score != null && <div className="score">{ev.score}<small>/ 100</small></div>}
-          {([['must', '必修', 'unk'], ['should', '建議', 'guess'], ['could', '可選', 'ok']] as const).map(([k, l, c]) => !!ev[k]?.length && (
-            <div key={k}><h4 className="sec"><span className={'chip ' + c}>{l}（{ev[k].length}）</span></h4>
-              <ul className="facts">{ev[k].map((x: any, i: number) => <li key={i}>{x.issue}{x.fix && <><br /><b>怎麼改：</b>{x.fix}</>}<small>{x.where}</small></li>)}</ul></div>
-          ))}
-        </div>}
       </div>}
     </div></div>}
     </div>

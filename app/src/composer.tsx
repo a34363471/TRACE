@@ -46,6 +46,8 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
   const [files, setFiles] = useState<File[]>([])
   const [cut, setCut] = useState<Cut>(goCut)
   const [voiceId, setVoiceId] = useState('')
+  const [dialog, setDialog] = useState(false) // 一問一答: a second voice asks, the main voice answers
+  const [voiceId2, setVoiceId2] = useState('')
   const [animExample, setAnimExample] = useState<string | null>(null)
   const [animSeconds, setAnimSeconds] = useState(45)
   useEffect(() => { try { sessionStorage.removeItem('trace-go-cut') } catch { /* private window */ } }, [])
@@ -73,6 +75,10 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
     if (!editing && !isScript) setCut('talk')
   }
   // what is missing, said before the button is pressed
+  // the second voice: any saved voice other than the main one (the picked one, or the primary)
+  const mainId = voiceId || voice?.voices.find((v) => v.primary)?.id || ''
+  const others = (voice?.voices || []).filter((v) => v.id !== mainId)
+  const second = others.some((v) => v.id === voiceId2) ? voiceId2 : others[0]?.id || ''
   const missing = anim
     ? (files.length ? '動畫片不用素材，請按「清掉」。' : text.trim().length < 4 ? '先在第 1 步打一句故事點子。' : '')
     : way === 'topic'
@@ -98,7 +104,7 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
       const [first, ...rest] = text.trim().split('\n')
       if (!confirm(`要做一支「${first.slice(0, 40)}」嗎？\n你打的文字會交給 ${who} 寫逐句稿（呼叫 1 次），畫面和聲音在這台電腦做。`)) return
       setBusy('開始中…')
-      const r = await api('/videos/make', { body: { topic: first.slice(0, 80), facts: [first.length > 80 ? first : '', ...rest].join('\n').trim(), audience: '', style: cut, seconds: o.seconds, provider, voiceId } })
+      const r = await api('/videos/make', { body: { topic: first.slice(0, 80), facts: [first.length > 80 ? first : '', ...rest].join('\n').trim(), audience: '', style: cut, seconds: o.seconds, provider, voiceId, dialog: dialog && !!second, voiceId2: second } })
       if (!r.ok) return fail(r)
       done(); return onStart(r)
     }
@@ -173,6 +179,9 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
           {way === 'script' && <div className="row wrap">
             <label className="accrow"><input type="checkbox" checked={o.voice && !!voice?.ready.use} disabled={!voice?.ready.use} onChange={(e) => set({ voice: e.target.checked })} /> 用錄好的聲音唸旁白</label>
             {check('demoire', '素材是手機拍螢幕的')}</div>}
+          {way === 'topic' && cut !== 'promo' && !anim && voice?.ready.use && others.length > 0 && <div className="row wrap">
+            <label className="accrow"><input type="checkbox" checked={dialog} onChange={(e) => setDialog(e.target.checked)} /> 一問一答（兩個聲音：副聲音發問，主聲音回答）</label>
+            {dialog && <label className="accrow">副聲音（發問的人）<select value={second} onChange={(e) => setVoiceId2(e.target.value)}>{others.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>}</div>}
           {((way === 'script' && o.voice) || (way === 'topic' && cut !== 'promo' && !anim)) && voice?.ready.use && <VoicePick voices={voice.voices} value={voiceId} onChange={setVoiceId} />}
         </details>
       </section>

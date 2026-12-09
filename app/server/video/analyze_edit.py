@@ -125,8 +125,17 @@ for i, c in enumerate([] if MUSIC_ONLY else E['clips']):
             from faster_whisper import WhisperModel
             whisper = WhisperModel('small', device='cpu', compute_type='int8')  # CUDA build crashes the process when cuDNN is missing (not catchable)
         ya, _ = audio(f, 16000)  # decode with ffmpeg: faster-whisper's own decoder breaks with some PyAV versions
-        segs, _ = whisper.transcribe(ya, language=E.get('lang', 'zh'), vad_filter=True, vad_parameters={'min_silence_duration_ms': 400}, initial_prompt=E.get('hint') or '以下是繁體中文的句子，可能會提到 TRACE、Claude、Codex、AI、PowerPoint。')
-        item['speech'] = [{'start': round(s.start, 2), 'end': round(s.end, 2), 'text': s.text.strip()} for s in segs if s.text.strip()]
+        segs, _ = whisper.transcribe(ya, language=E.get('lang', 'zh'), vad_filter=True, vad_parameters={'min_silence_duration_ms': 400}, word_timestamps=True, initial_prompt=E.get('hint') or '以下是繁體中文的句子，可能會提到 TRACE、Claude、Codex、AI、PowerPoint。')
+        # a sentence's own start/end can stretch across a long pause; split on the words so the pause can be cut
+        item['speech'] = []
+        for s in segs:
+            parts = []
+            for w in (s.words or []):
+                if parts and w.start - parts[-1][-1].end < 0.6: parts[-1].append(w)
+                else: parts.append([w])
+            for p in parts:
+                text = ''.join(w.word for w in p).strip()
+                if text: item['speech'].append({'start': round(p[0].start, 2), 'end': round(p[-1].end, 2), 'text': text})
     # thumbnail at the peak (game) or start of the window (vlog) or 1 s (talk)
     os.makedirs(os.path.join(D, 'thumbs'), exist_ok=True)
     tthumb = item['peak'] if MODE == 'game' else item.get('window', [min(1.0, dur / 2)])[0]

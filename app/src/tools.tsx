@@ -1,5 +1,6 @@
 // 小工具: record my voice, music, pictures, speech-to-text — everything that used to hide under 「能做什麼」.
 // All four run on this computer; nothing is sent to an AI service and no tokens are used.
+import { BuiltinMusic, MusicSamples } from './bgm'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { Tabs, useTab } from './tabs'
@@ -175,12 +176,12 @@ export function Tools({ say }: { say: (t: string) => void }) {
   }
   const can = (k: string) => data?.ready[k]
   const Blocked = ({ k }: { k: string }) => (can(k) && !can(k)!.ok ? <p className="hint">⚠️ {can(k)!.why}</p> : null)
-  const tabs = [{ key: 'ask', label: '問答・找梗', icon: '💬' }, { key: 'voice', label: '錄我的聲音', icon: '🎙️' }, { key: 'music', label: 'AI 配樂', icon: '🎵' }, { key: 'image', label: '生圖・改圖', icon: '🖼️' }, { key: 'sticker', label: '貼圖工作台', icon: '🧩' }, { key: 'transcribe', label: '語音轉文字', icon: '📝' }]
+  const tabs = [{ key: 'ask', label: '問答', icon: '💬' }, { key: 'voice', label: '錄我的聲音', icon: '🎙️' }, { key: 'music', label: 'AI 配樂', icon: '🎵' }, { key: 'image', label: '生圖・改圖', icon: '🖼️' }, { key: 'sticker', label: '貼圖工作台', icon: '🧩' }, { key: 'transcribe', label: '語音轉文字', icon: '📝' }]
 
   return (
     <div className="tools">
-      <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      <p className="hint">錄音、配樂、生圖、語音轉文字都在這台電腦上做，不會上傳，也不用 AI 額度。問答・找梗會用你選的 AI（會用額度）。一次做一個。</p>
+      <Tabs tabs={tabs} value={tab} onChange={setTab} className="grid3" />
+      <p className="hint">錄音、配樂、生圖、語音轉文字都在這台電腦上做，不會上傳，也不用 AI 額度。問答會用你選的 AI（會用額度）。一次做一個。</p>
       {err && <p className="err">{err}</p>}
       {tab === 'voice' && <>
         <VoiceSetup info={voice} onChange={() => { loadVoice(); load() }} />
@@ -207,6 +208,8 @@ export function Tools({ say }: { say: (t: string) => void }) {
           <p className="hint">純音樂、沒有歌詞。30 秒大約要 1 分鐘（第一次要載入模型）。做出來的可以下載，拿去影片或簡報用。</p>
         </div>
         {data && <Results jobs={data.jobs} kind="music" reload={load} say={say} />}
+        <MusicSamples />
+        <BuiltinMusic />
       </>}
       {tab === 'ask' && <>
         <div className="toolform">

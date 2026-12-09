@@ -87,7 +87,7 @@
 | 資源包 | 大小 | 裝了可以做 | 用到的程式／模型 |
 |---|---|---|---|
 | ⭐ 基本包（必裝） | 約 0.3 GB | 打開 TRACE、成果展示、Skill 圖鑑、使用說明、整理檔案 | Node.js、TRACE 本身 |
-| 🧠 AI 大腦：Claude | 約 0.3 GB | 做簡報、寫報告、分析參考影片、評估作品、影片腳本、動畫分鏡、畫動畫短片 | [Claude Code](https://www.npmjs.com/package/@anthropic-ai/claude-code)（要 Claude 帳號） |
+| 🧠 AI 大腦：Claude | 約 0.3 GB | 做簡報、寫報告、分析參考影片、影片腳本、動畫分鏡、畫動畫短片 | [Claude Code](https://www.npmjs.com/package/@anthropic-ai/claude-code)（要 Claude 帳號） |
 | 🧠 AI 大腦：Codex | 約 0.5 GB | 同上（動畫短片除外） | [Codex CLI](https://www.npmjs.com/package/@openai/codex)（要 ChatGPT Plus 以上或 OpenAI API Key） |
 | 🎬 剪片工具 | 約 0.7 GB | 做影片、剪片、照腳本做片、自動卡點 | [FFmpeg](https://ffmpeg.org/) |
 | 🌐 瀏覽器 | Windows 內建 | 簡報逐頁自動檢查、主題影片的畫面 | Microsoft Edge（或 Chrome） |

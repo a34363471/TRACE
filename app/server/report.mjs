@@ -221,6 +221,45 @@ export async function fillTemplate(md, title, templateBuf, format) {
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
 
+/** Width and height of a PNG or JPEG, or null when the bytes are neither. */
+export function imageInfo(buf) {
+  if (buf?.length > 24 && buf.readUInt32BE(0) === 0x89504e47) return { ext: 'png', w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }
+  if (buf?.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    for (let i = 2; i + 9 < buf.length;) {
+      if (buf[i] !== 0xff) { i++; continue }
+      const m = buf[i + 1]
+      if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return { ext: 'jpg', w: buf.readUInt16BE(i + 7), h: buf.readUInt16BE(i + 5) }
+      i += m === 0xff ? 1 : 2 + buf.readUInt16BE(i + 2)
+    }
+  }
+  return null
+}
+
+/** The user's screenshots, each with its caption, as an appendix at the end of a finished .docx. */
+export async function appendImages(docx, images) {
+  const zip = await JSZip.loadAsync(docx)
+  const read = (n) => zip.file(n).async('string')
+  let doc = await read('word/document.xml'), rels = await read('word/_rels/document.xml.rels'), types = await read('[Content_Types].xml')
+  const line = (text, ppr, rpr = '') => `<w:p><w:pPr>${ppr}<w:ind w:firstLine="0" w:firstLineChars="0"/></w:pPr><w:r><w:rPr>${rpr}</w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`
+  let body = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + line('附錄：實作截圖', '<w:spacing w:after="240"/>', '<w:b/><w:sz w:val="32"/>')
+  images.forEach(({ buf, caption }, i) => {
+    const info = imageInfo(buf)
+    if (!info) return
+    const n = i + 1, name = `trace-shot-${n}.${info.ext}`, rid = `rIdTraceShot${n}`
+    const scale = Math.min(5400000 / info.w, 7200000 / info.h) // at most 15 cm wide, 20 cm tall (EMU)
+    const cx = Math.round(info.w * scale), cy = Math.round(info.h * scale)
+    zip.file(`word/media/${name}`, buf)
+    rels = rels.replace('</Relationships>', `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/></Relationships>`)
+    if (!new RegExp(`Extension="${info.ext}"`, 'i').test(types)) types = types.replace('</Types>', `<Default Extension="${info.ext}" ContentType="image/${info.ext === 'png' ? 'png' : 'jpeg'}"/></Types>`)
+    body += `<w:p><w:pPr><w:keepNext/><w:spacing w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0" w:firstLineChars="0"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${900 + n}" name="shot ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${900 + n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`
+    body += line(`圖 ${n}　${caption || ''}`, '<w:spacing w:after="240"/><w:jc w:val="center"/>')
+  })
+  const at = doc.lastIndexOf('<w:sectPr')
+  doc = at >= 0 ? doc.slice(0, at) + body + doc.slice(at) : doc.replace('</w:body>', () => body + '</w:body>')
+  zip.file('word/document.xml', doc); zip.file('word/_rels/document.xml.rels', rels); zip.file('[Content_Types].xml', types)
+  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+}
+
 /** Uploaded Word files, and the format each output should be exported with. */
 export function reportFiles(dataDir) {
   const dir = path.join(dataDir, 'report-templates')
@@ -229,15 +268,33 @@ export function reportFiles(dataDir) {
   return {
     save(buf) { fs.mkdirSync(dir, { recursive: true }); const id = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16); fs.writeFileSync(file(`up-${id}.docx`), buf); return id },
     load(id) { return safe(id) && fs.existsSync(file(`up-${id}.docx`)) ? fs.readFileSync(file(`up-${id}.docx`)) : null },
-    attach(outputId, { templateId, format } = {}) {
+    saveImage(buf) {
+      const info = imageInfo(buf)
+      if (!info) return null
+      fs.mkdirSync(dir, { recursive: true })
+      const id = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16)
+      fs.writeFileSync(file(`img-${id}.bin`), buf)
+      return id
+    },
+    loadImage(id) { return safe(id) && fs.existsSync(file(`img-${id}.bin`)) ? fs.readFileSync(file(`img-${id}.bin`)) : null },
+    attach(outputId, { templateId, format, images } = {}) {
       const tpl = this.load(templateId)
+      const shots = (Array.isArray(images) ? images : []).slice(0, 12).filter((x) => this.loadImage(x?.id)).map((x) => ({ id: x.id, caption: String(x.caption || '').slice(0, 300) }))
+      if (shots.length) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file(`out-${Number(outputId)}.shots`), JSON.stringify(shots)) }
       if (!tpl && !Object.values(format || {}).some(Boolean)) return
       fs.mkdirSync(dir, { recursive: true })
       if (tpl) fs.writeFileSync(file(`out-${Number(outputId)}.docx`), tpl)
       fs.writeFileSync(file(`out-${Number(outputId)}.json`), JSON.stringify(format || {}))
     },
-    remove(outputId) { for (const e of ['docx', 'json']) fs.rmSync(file(`out-${Number(outputId)}.${e}`), { force: true }) },
+    remove(outputId) { for (const e of ['docx', 'json', 'shots']) fs.rmSync(file(`out-${Number(outputId)}.${e}`), { force: true }) },
     async exportDocx(outputId, md, title) {
+      const docx = await this.exportText(outputId, md, title)
+      const list = file(`out-${Number(outputId)}.shots`)
+      if (!fs.existsSync(list)) return docx
+      const images = JSON.parse(fs.readFileSync(list, 'utf8')).map((x) => ({ buf: this.loadImage(x.id), caption: x.caption })).filter((x) => x.buf)
+      return images.length ? appendImages(docx, images) : docx
+    },
+    async exportText(outputId, md, title) {
       const json = file(`out-${Number(outputId)}.json`), tpl = file(`out-${Number(outputId)}.docx`)
       const format = fs.existsSync(json) ? JSON.parse(fs.readFileSync(json, 'utf8')) : null
       if (fs.existsSync(tpl)) { const out = await fillTemplate(md, title, fs.readFileSync(tpl), format); if (out) return out }

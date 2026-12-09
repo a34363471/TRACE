@@ -7,36 +7,45 @@ import { HowButton } from './worknotes'
 import { Popup } from './popup'
 import './workpage.css'
 
-type Item = { id: string; name: string; at: string; seed: number | null; status: 'todo' | 'running' | 'ready' | 'error'; error: string }
+type Item = { id: string; name: string; group: string; custom?: boolean; action?: string; at: string; seed: number | null; status: 'todo' | 'running' | 'ready' | 'error'; error: string }
 type Data = {
-  recipe: { opening: string; reference: string; referenceOk: boolean }
+  recipe: { opening: string; reference: string; referenceOk: boolean; character: string }
+  character: string
+  characters: { id: string; name: string; referenceOk: boolean }[]
   items: Item[]
-  run: { running: boolean; total: number; done: number; error: string }
+  run: { running: boolean; char: string; total: number; done: number; current: string; queue?: string[]; error: string }
 }
 const SET = /^TRACE貼圖第(.+)彈$/
 const archiveUrl = (p: string) => `/archive/${p.split('/').map(encodeURIComponent).join('/')}`
-const picUrl = (it: Item) => `/stickers/${it.id}.png?v=${it.seed ?? 'legacy'}-${it.at}`
+const picUrl = (char: string, it: Item) => `/stickers/${char === 'trace' ? '' : char + '__'}${it.id}.png?v=${it.seed ?? 'legacy'}-${it.at}`
 const nameOf = (file: string) => file.replace(/\.\w+$/, '').replace(/^\d+_/, '')
 
 export function StickerWorkshop() {
   const [data, setData] = useState<Data | null>(null)
   const [archive, setArchive] = useState<Archive | null>(null)
   const [view, setView] = useState('') // '' = all sets, 'new' = ticking a new one, else the folder name of a set
-  const [picked, setPicked] = useState<string[]>([])
+  const [char, setChar] = useState('trace') // which character the factory draws
+  const [want, setWant] = useState<string[]>([]) // the memes chosen for this batch
+  const [skip, setSkip] = useState<string[]>([]) // finished ones left out of the set
+  const [mine, setMine] = useState({ name: '', action: '', mood: '', expression: '', meaning: '' })
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [one, setOne] = useState('') // the sticker of the open set that is being looked at
   const [name, setName] = useState('')
   const [oneMsg, setOneMsg] = useState('')
-  const load = () => api<Data>('/stickers').then(setData).catch(() => {})
+  const load = () => api<Data>('/stickers?char=' + char).then(setData).catch(() => {})
   const loadSets = () => api<Archive>('/archive').then(setArchive).catch(() => {})
-  useEffect(() => { load(); loadSets() }, [])
+  useEffect(() => { load() }, [char]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadSets() }, [])
   // while pictures are being made, look again every 3 seconds so the grid fills in
-  useEffect(() => { if (!data?.run.running) return; const t = setInterval(load, 3000); return () => clearInterval(t) }, [data?.run.running])
+  useEffect(() => { if (!data?.run.running) return; const t = setInterval(load, 3000); return () => clearInterval(t) }, [data?.run.running, char]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!data) return <p className="muted">讀取中…</p>
   const { recipe, items, run } = data
-  const missing = items.filter((x) => x.status !== 'ready').length
+  const wanted = items.filter((x) => want.includes(x.id))
+  const todo = wanted.filter((x) => x.status !== 'ready')
+  const picked = wanted.filter((x) => x.status === 'ready' && !skip.includes(x.id)).map((x) => x.id)
+  const mineBusy = run.running && run.char !== char // another character is being drawn
   const sets = (archive?.groups || []).filter((g) => SET.test(g.name))
     .map((g) => ({ name: g.name, title: `第${SET.exec(g.name)![1]}彈`, cover: g.cover, pics: g.files.filter((f) => f.kind === 'image').sort((a, b) => a.name.localeCompare(b.name)) }))
     .filter((x) => x.pics.length).sort((a, b) => a.pics[0].path.localeCompare(b.pics[0].path, 'zh-Hant'))
@@ -61,32 +70,42 @@ export function StickerWorkshop() {
   }
 
   const act = async (path: string, body: object) => { const r = await api(path, { body }); setMsg(r.ok ? '' : r.error); load() }
-  const toggle = (id: string) => setPicked((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id])
+  const toggle = (id: string) => setWant((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id])
+  const toggleSkip = (id: string) => setSkip((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id])
+  const addMine = async () => {
+    const r = await api<{ ok: boolean; error?: string; id?: string }>('/stickers/custom', { body: mine })
+    if (!r.ok) return setMsg(r.error || '沒有加進去。')
+    setMine({ name: '', action: '', mood: '', expression: '', meaning: '' }); setMsg(''); await load(); setWant((w) => [...w, r.id!])
+  }
+  const dropMine = async (it: Item) => {
+    if (!confirm(`要刪掉自己的梗「${it.name}」嗎？（已經畫好的圖也會一起刪掉）`)) return
+    const r = await api('/stickers/custom/remove', { body: { id: it.id } }); setMsg(r.ok ? '' : r.error); setWant((w) => w.filter((x) => x !== it.id)); load()
+  }
   const makeSet = async () => {
     setBusy(true); setMsg('整理中…')
-    const r = await api<{ ok: boolean; error?: string; dir?: string; failed?: string[] }>('/stickers/pack', { body: { ids: picked } })
+    const r = await api<{ ok: boolean; error?: string; dir?: string; failed?: string[] }>('/stickers/pack', { body: { char, ids: picked } })
     setBusy(false)
     if (!r.ok) return setMsg(r.error || '沒有做成。')
     await loadSets()
-    setPicked([]); setView(r.dir!.split(/[\\/]/).pop()!)
+    setWant([]); setSkip([]); setView(r.dir!.split(/[\\/]/).pop()!)
     setMsg(r.failed?.length ? `有 ${r.failed.length} 張沒放進去。` : '')
   }
   const reveal = async (p: string) => { const r = await api('/archive/reveal', { body: { path: p } }); setMsg(r.ok ? '' : r.error) }
   const exportMd = async () => {
-    const r = await api<{ ok: boolean; markdown: string }>('/stickers/export')
+    const r = await api<{ ok: boolean; markdown: string }>('/stickers/export?char=' + char)
     const url = URL.createObjectURL(new Blob([r.markdown], { type: 'text/markdown;charset=utf-8' }))
-    const a = document.createElement('a'); a.href = url; a.download = 'TRACE貼圖配方.md'; a.click()
+    const a = document.createElement('a'); a.href = url; a.download = `TRACE貼圖配方_${recipe.character}.md`; a.click()
     URL.revokeObjectURL(url)
   }
   const recipePage = <div className="wp">
-    <section className="wp-section"><h4>固定開頭<small>每張都一樣，角色才不會跑掉</small></h4><div className="wp-prompt"><pre>{recipe.opening}</pre></div></section>
+    <section className="wp-section"><h4>固定開頭（{recipe.character}）<small>每張都一樣，角色才不會跑掉</small></h4><div className="wp-prompt"><pre>{recipe.opening}</pre></div></section>
     <div className="wp-actions"><button type="button" className="btn small" onClick={exportMd}>下載完整配方（每張的提示詞）</button></div>
   </div>
 
   return <>
     <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
       {view ? <button className="btn small ghost" onClick={() => { setView(''); setMsg('') }}>‹ 回全部</button> : <b>貼圖</b>}
-      <span style={{ flex: 1 }}>{open ? <b>{open.title}</b> : view === 'new' ? <b>勾選要放在一起的貼圖</b> : null}</span>
+      <span style={{ flex: 1 }}>{open ? <b>{open.title}</b> : view === 'new' ? <b>貼圖工廠</b> : null}</span>
       {open ? <><HowButton key={open.name} k={'dir:' + open.name} title={open.title}>{recipePage}</HowButton>
         <button className="btn small ghost" onClick={() => reveal(open.pics[0].path)}>打開資料夾</button></>
         : <HowButton key="all" k="sticker:all" title="貼圖">{recipePage}</HowButton>}
@@ -96,7 +115,7 @@ export function StickerWorkshop() {
     {!view && <div className="covers">
       {sets.map((x) => <button type="button" key={x.name} className="cover" onClick={() => { setView(x.name); setMsg('') }}>
         <img src={archiveUrl(x.cover || x.pics[0].path)} alt="" /><b>{x.title}</b><small>{x.pics.length} 張</small></button>)}
-      <button type="button" className="cover add" onClick={() => { setView('new'); setPicked([]); setMsg('') }}><b>＋ 做新的一彈</b><small>勾幾張，就整理成一組</small></button>
+      <button type="button" className="cover add" onClick={() => { setView('new'); setWant([]); setSkip([]); setMsg('') }}><b>＋ 進貼圖工廠</b><small>選角色、選梗，看它一張張做出來</small></button>
     </div>}
 
     {open && <>
@@ -115,22 +134,50 @@ export function StickerWorkshop() {
     </Popup>}
 
     {view === 'new' && <>
-      {!recipe.referenceOk && <p className="err">找不到參考照片，先把 {recipe.reference} 放進 我的檔案／4_做好的作品／TRACE角色素材。</p>}
-      <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button className="btn" disabled={!picked.length || busy} onClick={makeSet}>做成一彈（已選 {picked.length} 張）</button>
-        {run.running ? <><span className="muted">正在畫第 {Math.min(run.done + 1, run.total)} / {run.total} 張…</span><button className="btn small ghost" onClick={() => act('/stickers/stop', {})}>停止</button></>
-          : missing > 0 && <button className="btn small ghost" disabled={!recipe.referenceOk} onClick={() => act('/stickers/all', { which: 'unfinished' })}>把還沒畫的畫完（{missing} 張）</button>}
-        {!run.running && run.error && <span className="err">{run.error}</span>}
+      <div className="field">1　選角色
+        <div className="chips">{data.characters.map((c) => <button key={c.id} type="button" className={'chip pickable' + (c.id === char ? ' on' : '')} onClick={() => { if (c.id !== char) { setChar(c.id); setWant([]); setSkip([]); setMsg('') } }} disabled={run.running && c.id !== char}>{c.name}{c.referenceOk ? '' : '（找不到參考圖）'}</button>)}</div>
       </div>
-      <div className="covers">{items.map((it) => it.status === 'ready'
-        ? <div key={it.id} style={{ display: 'grid', justifyItems: 'center', alignContent: 'start' }}>
-            <button type="button" className={'cover' + (picked.includes(it.id) ? ' on' : '')} aria-pressed={picked.includes(it.id)} onClick={() => toggle(it.id)} style={{ width: '100%' }}>
-              <img src={picUrl(it)} alt="" loading="lazy" /><small>{picked.includes(it.id) ? '✓ ' : ''}{it.name}</small></button>
-            <button type="button" className="link" style={{ fontSize: 12 }} disabled={run.running || !recipe.referenceOk} onClick={() => act('/stickers/one', { id: it.id, mode: 'new' })}>重畫</button>
-          </div>
-        : <div key={it.id} className="cover add"><small>{it.name}</small>
-            <button type="button" className="btn small" disabled={run.running || !recipe.referenceOk} onClick={() => act('/stickers/one', { id: it.id, mode: 'reproduce' })}>{it.status === 'running' ? '畫畫中…' : '畫這張'}</button>
-            {it.error && <small className="err">{it.error}</small>}</div>)}</div>
+      {!recipe.referenceOk && <p className="err">找不到參考照片，先把 {recipe.reference} 放進 我的檔案。</p>}
+      <div className="field">2　選要做的梗（點一下選取，再點取消）
+        <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 4 }}><small className="hint">已選 {want.length} / {items.length}</small>
+          <button type="button" className="link" style={{ fontSize: 12 }} onClick={() => setWant(want.length === items.length ? [] : items.map((x) => x.id))}>{want.length === items.length ? '全部取消' : '全選'}</button></div>
+        <div className="chips">{items.map((it) => <span key={it.id} className={'chip pickable' + (want.includes(it.id) ? ' on' : '')} style={{ display: 'inline-flex', gap: 4 }}>
+          <button type="button" className="link" onClick={() => toggle(it.id)} aria-pressed={want.includes(it.id)}>{want.includes(it.id) ? '✓ ' : ''}{it.name}{it.status === 'ready' ? ' ●' : ''}</button>
+          {it.custom && <button type="button" className="link danger" aria-label={`刪掉 ${it.name}`} onClick={() => dropMine(it)}>×</button>}</span>)}</div>
+        <small className="hint">● 代表這個角色已經畫過這個梗。</small>
+      </div>
+      <details className="field"><summary className="link">＋ 加我自己的梗（寫一個名字和一個動作就可以）</summary>
+        <div className="row wrap" style={{ gap: 8, marginTop: 6 }}>
+          <input placeholder="梗的名字，例如：下班" maxLength={20} value={mine.name} onChange={(e) => setMine({ ...mine, name: e.target.value })} />
+          <input placeholder="動作，例如：雙手舉高大喊" maxLength={160} value={mine.action} onChange={(e) => setMine({ ...mine, action: e.target.value })} />
+          <input placeholder="表情（可以不填）" maxLength={60} value={mine.expression} onChange={(e) => setMine({ ...mine, expression: e.target.value })} />
+          <input placeholder="情緒（可以不填）" maxLength={60} value={mine.mood} onChange={(e) => setMine({ ...mine, mood: e.target.value })} />
+          <button type="button" className="btn small" onClick={addMine}>加進來</button></div>
+        <small className="hint">不知道意思的梗不用寫意思，提示詞就不會寫（不會亂猜）。</small>
+      </details>
+      <div className="field">3　貼圖工廠
+        <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '6px 0' }}>
+          {run.running ? <><span className="muted">{run.char === char ? `已完成 ${run.done} / ${run.total}，正在畫「${items.find((x) => x.id === run.current)?.name || '…'}」` : '另一個角色正在畫，請等它完成或按停止。'}</span><button className="btn small ghost" onClick={() => act('/stickers/stop', {})}>停止</button></>
+            : <button className="btn" disabled={!todo.length || !recipe.referenceOk || mineBusy} onClick={() => act('/stickers/all', { char, which: 'unfinished', ids: todo.map((x) => x.id) })}>{todo.length ? `開始做（${todo.length} 張）` : wanted.length ? '選的都畫好了' : '先選幾個梗'}</button>}
+          <button className="btn" disabled={!picked.length || busy || run.running} onClick={makeSet}>收成一彈（{picked.length} 張）</button>
+          {!run.running && run.error && <span className="err">{run.error}</span>}
+        </div>
+        {!wanted.length ? <p className="hint">選了梗之後，這裡會出現每一張的進度：完成的馬上顯示，畫中的會標出來，後面的排隊。</p>
+          : <div className="covers">{wanted.map((it) => {
+            const queued = run.running && run.char === char && !!run.queue && run.queue.includes(it.id) && it.status !== 'ready' && it.id !== run.current
+            return it.status === 'ready'
+              ? <div key={it.id} style={{ display: 'grid', justifyItems: 'center', alignContent: 'start' }}>
+                  <button type="button" className={'cover' + (skip.includes(it.id) ? '' : ' on')} aria-pressed={!skip.includes(it.id)} onClick={() => toggleSkip(it.id)} style={{ width: '100%' }}>
+                    <img src={picUrl(char, it)} alt="" loading="lazy" /><small>{skip.includes(it.id) ? '' : '✓ '}{it.name}</small></button>
+                  <button type="button" className="link" style={{ fontSize: 12 }} disabled={run.running || !recipe.referenceOk} onClick={() => act('/stickers/one', { char, id: it.id, mode: 'new' })}>重畫</button>
+                </div>
+              : <div key={it.id} className="cover add"><small>{it.name}</small>
+                  <b style={{ fontSize: 13 }}>{it.status === 'running' || it.id === run.current ? '畫畫中…' : queued ? '排隊中' : it.status === 'error' ? '沒做成' : '還沒畫'}</b>
+                  {!run.running && <button type="button" className="btn small ghost" disabled={!recipe.referenceOk} onClick={() => act('/stickers/one', { char, id: it.id, mode: 'reproduce' })}>只畫這張</button>}
+                  {it.error && <small className="err">{it.error}</small>}</div>
+          })}</div>}
+        <small className="hint">畫好的貼圖打勾就會放進這一彈，不想放的點一下取消。每張會用一次本機生圖，一次畫一張。</small>
+      </div>
     </>}
   </>
 }

@@ -5,6 +5,7 @@ import { api } from './api'
 import { downloadText, recipeMarkdown } from './anim'
 import type { Board } from './anim'
 import type { ToolWork } from './gallery'
+import type { DeckSet } from './decks'
 import './workpage.css'
 
 export type WorkStep = { key: string; no: string; title: string; text?: string; sub?: string; time?: string; tags?: string[]; frame?: string }
@@ -114,6 +115,25 @@ export function SpeakWork({ j }: { j: ToolWork }) {
     ]}
     prompts={[]}
     facts={[['要唸的字', b.text || '沒有記錄'], ['聲音', b.voiceName || '沒有記錄'], ['做出時間', when(j.at)]]}
+  />
+}
+
+/** A made deck: what was asked for, each page in order with its layout, and the prompt to make one like it. */
+export function DeckWork({ d }: { d: DeckSet }) {
+  const b = (d.brief || {}) as { topic?: string; audience?: string; purpose?: string; must?: string; pages?: number }
+  const pages = d.pages || []
+  const dir = d.dirs.find((x) => x.id === d.picked)
+  const asked = [b.topic && `主題：${b.topic}`, b.audience && `給誰看：${b.audience}`, b.purpose && `目的：${b.purpose}`, b.pages && `頁數：${b.pages}`, b.must && `一定要放的內容：\n${b.must}`].filter(Boolean).join('\n')
+  return <WorkPage
+    title={d.title}
+    chips={[d.recipe?.styleName || dir?.styleName || '', pages.length ? `${pages.length} 頁` : '', d.addedAt ? `做出時間 ${when(d.addedAt)}` : '', d.usage?.calls ? `呼叫 AI ${d.usage.calls} 次` : '']}
+    note={!pages.length ? '這份簡報是放進來的，TRACE 沒有它的大綱和設定。手上有的話，可以在下面補上。' : undefined}
+    steps={pages.map((p, i) => ({ key: String(i), no: String(i + 1), title: p.title, text: p.text || undefined, sub: p.note || undefined, tags: [p.layout, p.pace].filter(Boolean) }))}
+    prompts={[
+      ...(asked ? [{ label: '當初填的需求', note: 'TRACE 把這些交給 AI 寫每一頁。', text: asked }] : []),
+      ...(d.recipe ? [{ label: '做一樣的簡報用的提示詞', text: d.recipe.text }] : []),
+    ]}
+    facts={[]}
   />
 }
 

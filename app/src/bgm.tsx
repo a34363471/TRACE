@@ -9,6 +9,24 @@ export const TRACKS = [
   { k: 'pixel', label: '像素小鎮', sub: '可愛的遊戲風' },
 ]
 
+// 30-second samples made on this PC with ACE-Step 1.5 (the same music model as 做配樂), one per kind of video they were made for
+const SAMPLES = [['01', '遊戲卡點・電子'], ['02', '遊戲卡點・Phonk'], ['03', '教學片・輕快'], ['04', '宣傳片・未來感'], ['05', '生活 vlog・Lofi'], ['06', '可愛・像素']]
+export function MusicSamples() {
+  return <>
+    <h4>先聽聽看<small className="hint">（用這個工具做出來的 30 秒範例，每個是不同的風格）</small></h4>
+    <ul className="takes">{SAMPLES.map(([k, label]) => <li key={k}><b>{label}</b><audio controls preload="none" src={`/music-samples/${k}.mp3`} /></li>)}</ul>
+    <small className="hint">這些是做好的範例，不是下面那幾個按鈕剛好做出來的結果；每次按「做配樂」都會做出新的一首。</small>
+  </>
+}
+
+/** The app's own background tracks, playable: they show what the music tool can make (made on this PC with ACE-Step 1.5). */
+export function BuiltinMusic() {
+  return <>
+    <h4>TRACE 內建配樂<small className="hint">（{TRACKS.length} 首，用這台電腦的 ACE-Step 做的，也是 app 的背景音樂）</small></h4>
+    <ul className="takes">{TRACKS.map((t) => <li key={t.k}><b>{t.label}</b><small className="hint">{t.sub}</small><audio controls preload="none" src={`/bgm/${t.k}.mp3`} /></li>)}</ul>
+  </>
+}
+
 const read = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private window */ } }
 

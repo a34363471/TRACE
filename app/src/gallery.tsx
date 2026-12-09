@@ -234,13 +234,13 @@ export function Cinema({ list }: { list: Reel[] }) {
 // animation films are saved as 我的檔案/4_做好的作品/動畫_<title>/<title>.mp4 (older ones: ClaudeAnimationBase_<title>)
 export const films = (a: Archive | null) => (a?.groups || []).filter((g) => /^(動畫|ClaudeAnimationBase)/.test(g.name)).flatMap((g) => g.files.filter((f) => f.kind === 'video'))
 
-export function FilmGallery({ data, empty, reload }: { data: Archive | null; empty?: string; reload: () => void }) {
+export function FilmGallery({ data, empty, reload, only }: { data: Archive | null; empty?: string; reload: () => void; only?: string }) {
   const [err, setErr] = useState('')
   // the storyboard each film was made from: its idea and production prompt are what makes it reproducible
   const [boards, setBoards] = useState<Board[]>([])
   useEffect(() => { api<AnimInfo>('/animation').then((d) => setBoards(d.boards)).catch(() => {}) }, [])
   if (!data) return <p className="hint">讀取中…</p>
-  const list = films(data)
+  const list = films(data).filter((f) => !only || f.path === only)
   if (!list.length) return empty ? <p className="hint">{empty}</p> : null
   const boardOf = (f: { path: string; name: string }) => boards.find((b) => b.film?.file === f.path) || boards.find((b) => b.title === f.name.replace(/\.mp4$/i, ''))
   const reveal = async (p: string) => { const r = await api('/archive/reveal', { body: { path: p } }); setErr(r.ok ? '' : r.error) }
@@ -260,13 +260,4 @@ export function FilmGallery({ data, empty, reload }: { data: Archive | null; emp
         how: { k: 'file:' + f.path, body: b ? <FilmWork b={b} /> : undefined } }
     })} />
   </>
-}
-
-/** The same films, listed under 做影片 as well. */
-export function MyFilms() {
-  const [data, setData] = useState<Archive | null>(null)
-  const load = () => api<Archive>('/archive').then(setData).catch(() => {})
-  useEffect(() => { load() }, [])
-  if (!films(data).length) return null
-  return <><h4 className="sec">做好的動畫片<small>（{films(data).length}）</small></h4><FilmGallery data={data} reload={load} /></>
 }

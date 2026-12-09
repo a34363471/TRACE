@@ -12,7 +12,8 @@ const notesUrl = (p: string) => `/notes/${p.split('/').map(encodeURIComponent).j
 
 /** A case note drawn as a page: headings, lists and paragraphs. Tables and code stay as typed. */
 function Doc({ text }: { text: string }) {
-  const bold = (s: string) => s.split('**').map((x, i) => (i % 2 ? <b key={i}>{x}</b> : x))
+  const code = (s: string) => s.split('`').map((x, i) => (i % 2 ? <code key={i}>{x}</code> : x)) // `name` shows as code, never as stray quote marks
+  const bold = (s: string) => s.split('**').map((x, i) => (i % 2 ? <b key={i}>{code(x)}</b> : code(x)))
   const blocks = text.replace(/\r/g, '').split(/\n{2,}/)
   return <div className="wp-doc">{blocks.map((block, i) => {
     if (/^\s*(\||```)/.test(block)) return <pre key={i}>{block}</pre>

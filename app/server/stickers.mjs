@@ -16,6 +16,8 @@ export const chineseNumber = (n) => (n < 10 ? DIGITS[n - 1] : `${n < 20 ? '' : D
 
 export const REFERENCE_NAME = '2_Q版原圖.png'
 export const REFERENCE_DIR = ['4_做好的作品', 'TRACE角色素材'] // inside 我的檔案
+// 黑髮男生: the same fixed-opening method as the TRACE character; his own first picture is the reference
+export const BLACK_OPENING = '請畫附圖裡的同一個角色，不要改設計：黑色短髮微微蓬鬆，黑色大大的眼睛有白色高光，臉頰紅紅的；米白色寬鬆連帽外套，裡面是深灰色 T 恤；深藍色長褲；白色小球鞋。Q 版約 2 頭身（頭和身體差不多大）、短短的手腳。畫風：和附圖一模一樣的清楚方形像素風，格子大、深色清楚外框、白色和淡色平塗加少量高光。全身、置中、單一角色、純淺薄荷綠背景（#cdeed9）、腳下不要影子、畫面不要有文字、頭上不要有任何符號、背景不要有任何場景。這次的動作和表情是：'
 export const NOSCENE = '背景只有純淺薄荷綠，不要畫門、牆、水盆、海灘、水或任何場景道具。'
 export const RECIPE = { version: 'sticker-v2', size: 'square', pixels: 1024, steps: 4, cutout: { tol: 40, shadowTol: 70 } }
 
@@ -66,7 +68,7 @@ const ROWS = [
 ]
 // The category comes from the source written in each row (a fact, not a guess): the 2025 keyword list, the 死語 lists,
 // chart or song or famous-line memes, and everything else that news outlets reported as a trend.
-export const GROUP_ORDER = ['2025 代表字', '死語復興', '榜單・台詞・神曲', '新聞與網路流行']
+export const GROUP_ORDER = ['2025 代表字', '死語復興', '榜單・台詞・神曲', '新聞與網路流行', '我的梗']
 export function groupOf(source) {
   if (/代表字/.test(source)) return '2025 代表字'
   if (/死語/.test(source)) return '死語復興'
@@ -84,15 +86,27 @@ const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8'))
 /** The text added after the fixed opening. The meaning sentence is left out when it is 未確認 (never written as fact). */
 export function directionText(d) {
   const meaning = d.meaning ? `梗的意思：${d.meaning}。` : ''
-  return `（以下是這張的方向，不要把文字畫進圖裡）${meaning}情緒：${d.mood}。動作：${d.action}。表情：${d.expression}。`
+  return `（以下是這張的方向，不要把文字畫進圖裡）${meaning}${d.mood ? `情緒：${d.mood}。` : ''}動作：${d.action}。${d.expression ? `表情：${d.expression}。` : ''}`
 }
 
 export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
-  const root = path.join(dataDir, 'stickers'), pics = path.join(root, 'pics'), setFile = path.join(root, 'set.json')
-  const refPath = path.join(myDir, ...REFERENCE_DIR, REFERENCE_NAME)
-  const legacyDir = path.join(myDir, ...REFERENCE_DIR.slice(0, 1), 'TRACE_LINE貼圖_2025迷因40') // made before the app kept the set
-  fs.mkdirSync(pics, { recursive: true })
-  let run = { running: false, mode: '', total: 0, done: 0, current: '', stop: false, error: '' }
+  const root = path.join(dataDir, 'stickers'), customFile = path.join(root, 'custom.json')
+  // The characters the factory can draw. Each keeps its own pictures and its own set.json; the memes are shared.
+  const CHARS = [
+    { id: 'trace', name: 'TRACE 小助手', opening, ref: path.join(myDir, ...REFERENCE_DIR, REFERENCE_NAME), refLabel: path.join(...REFERENCE_DIR, REFERENCE_NAME), dir: root, legacy: true },
+    { id: 'black', name: '黑髮男生', opening: BLACK_OPENING, ref: path.join(myDir, PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), refLabel: path.join(PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), dir: path.join(root, 'black'), legacy: false },
+  ]
+  const charOf = (id) => CHARS.find((c) => c.id === id) || CHARS[0]
+  const picsOf = (c) => path.join(c.dir, 'pics'), setFileOf = (c) => path.join(c.dir, 'set.json')
+  const picName = (c, id) => (c.id === 'trace' ? '' : c.id + '__') + id + '.png'
+  const legacyDir = path.join(myDir, PACK_PARENT, 'TRACE_LINE貼圖_2025迷因40') // made before the app kept the set
+  for (const c of CHARS) fs.mkdirSync(picsOf(c), { recursive: true })
+  let run = { running: false, mode: '', char: 'trace', total: 0, done: 0, current: '', stop: false, error: '' }
+
+  // the user's own memes, kept next to the built-in 40 and drawn the same way
+  const customs = () => (readJSON(customFile, []) || []).filter((x) => /^c\d+$/.test(x.id))
+    .map((x) => ({ id: x.id, name: x.name, source: '我自己的梗', group: '我的梗', meaning: x.meaning || null, mood: x.mood || '', action: x.action, expression: x.expression || '', custom: true }))
+  const allItems = () => [...ITEMS, ...customs()]
 
   // the direction a sticker is drawn with: the default from ITEMS, unless the user changed it (saved in set.json)
   const directionOf = (item, over) => {
@@ -100,19 +114,20 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     if (over) for (const k of DIRECTION_FIELDS) if (k in over) d[k] = over[k] === '' ? null : over[k]
     return d
   }
-  const promptOf = (d) => opening + directionText(d) + NOSCENE
-  const recipeInfo = () => ({ ...RECIPE, opening, openingHash: sha(opening), noScene: NOSCENE, reference: REFERENCE_NAME, referenceOk: fs.existsSync(refPath) })
+  const promptOf = (c, d) => c.opening + directionText(d) + NOSCENE
+  const recipeInfo = (c) => ({ ...RECIPE, opening: c.opening, openingHash: sha(c.opening), noScene: NOSCENE, reference: c.refLabel, referenceOk: fs.existsSync(c.ref), character: c.name })
 
-  function load() {
-    const saved = readJSON(setFile, null)
+  function load(c) {
+    const saved = readJSON(setFileOf(c), null)
     const byId = saved?.items || {}
-    const items = ITEMS.map((base) => {
+    const pics = picsOf(c)
+    const items = allItems().map((base) => {
       const old = byId[base.id] || { status: 'todo', seed: null }
       const d = directionOf(base, old.dir)
-      const prompt = promptOf(d)
+      const prompt = promptOf(c, d)
       const made = old.madePrompt || ''
       return {
-        id: base.id, name: base.name, source: base.source, group: base.group,
+        id: base.id, name: base.name, source: base.source, group: base.group, custom: !!base.custom,
         meaning: d.meaning, mood: d.mood, action: d.action, expression: d.expression,
         meaningOk: !!d.meaning, edited: !!old.dir,
         prompt, status: old.status, seed: old.seed ?? null, madeWith: old.madeWith || '', madePrompt: made,
@@ -125,35 +140,36 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     })
     // a picture that is missing after a restart is not ready; an unfinished run is not running any more
     for (const it of items) {
-      if (it.status === 'running') it.status = 'todo'
+      if (it.status === 'running' && !(run.running && run.char === c.id && run.current === it.id)) it.status = 'todo'
       if (it.status === 'ready' && !fs.existsSync(path.join(pics, it.id + '.png'))) it.status = 'todo'
     }
-    // pictures made before the app kept the set: taken in once, with no seed (not recorded then)
-    for (const it of items) {
-      if (it.status !== 'todo' || fs.existsSync(path.join(pics, it.id + '.png'))) continue
+    // pictures made before the app kept the set: taken in once, with no seed (not recorded then); only the TRACE character has them
+    if (c.legacy) for (const it of items) {
+      if (it.custom || it.status !== 'todo' || fs.existsSync(path.join(pics, it.id + '.png'))) continue
       let names = []
       try { names = fs.readdirSync(legacyDir) } catch { names = [] }
       const f = names.filter((n) => n.startsWith(it.id + '_') && n.endsWith('.png')).map((n) => path.join(legacyDir, n))[0]
       if (f) { fs.copyFileSync(f, path.join(pics, it.id + '.png')); it.status = 'ready'; it.legacy = true; it.madeWith = '' }
     }
-    save(items)
+    save(c, items)
     return items
   }
-  function save(items) {
-    const prev = readJSON(setFile, null)?.items || {}
+  function save(c, items) {
+    const prev = readJSON(setFileOf(c), null)?.items || {}
     const byId = Object.fromEntries(items.map((it) => [it.id, {
       status: it.status, seed: it.seed, madeWith: it.madeWith, madePrompt: it.madePrompt, error: it.error, at: it.at,
       legacy: it.legacy || false, ...(prev[it.id]?.dir ? { dir: prev[it.id].dir } : {}),
     }]))
-    fs.writeFileSync(setFile, JSON.stringify({ recipe: RECIPE, openingHash: sha(opening), items: byId }, null, 2))
+    fs.mkdirSync(c.dir, { recursive: true })
+    fs.writeFileSync(setFileOf(c), JSON.stringify({ recipe: RECIPE, openingHash: sha(c.opening), items: byId }, null, 2))
   }
-  const patch = (id, p) => { const items = load(); const it = items.find((x) => x.id === id); if (!it) return null; Object.assign(it, p); save(items); return it }
+  const patch = (c, id, p) => { const items = load(c); const it = items.find((x) => x.id === id); if (!it) return null; Object.assign(it, p); save(c, items); return it }
 
-  async function makeOne(id, mode) {
-    const items = load(), it = items.find((x) => x.id === id)
+  async function makeOne(c, id, mode) {
+    const items = load(c), it = items.find((x) => x.id === id)
     if (!it) throw new Error('沒有這一張。')
-    if (!fs.existsSync(refPath)) throw new Error('找不到參考照片：' + path.join(...REFERENCE_DIR, REFERENCE_NAME))
-    const ref = fs.readFileSync(refPath)
+    if (!fs.existsSync(c.ref)) throw new Error('找不到參考照片：' + c.refLabel)
+    const ref = fs.readFileSync(c.ref)
     // 'reproduce' uses the prompt and seed this sticker was made with; with no saved seed a new one is drawn
     const reproduce = mode === 'reproduce' && it.seed !== null
     const prompt = reproduce && it.madePrompt ? it.madePrompt : it.prompt
@@ -167,7 +183,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       await sleep(3000)
     }
     if (!r?.ok) throw new Error(r?.error || '已停止。')
-    patch(id, { status: 'running', error: '', at: new Date().toISOString() })
+    patch(c, id, { status: 'running', error: '', at: new Date().toISOString() })
     for (;;) {
       await sleep(3000)
       if (run.stop && toolJobs.active === r.id) toolJobs.stop()
@@ -175,19 +191,19 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       if (!j || j.status === 'running') continue
       if (j.status !== 'ready') throw new Error(j.error || '這張沒有做出來。')
       const f = toolJobs.inside(j.id, j.files[0])
-      fs.copyFileSync(f, path.join(pics, id + '.png'))
+      fs.copyFileSync(f, path.join(picsOf(c), id + '.png'))
       const seed = (j.seeds || [])[0] ?? null
-      return patch(id, { status: 'ready', seed, madePrompt: prompt, madeWith: sha(prompt), error: '', legacy: false, at: new Date().toISOString() })
+      return patch(c, id, { status: 'ready', seed, madePrompt: prompt, madeWith: sha(prompt), error: '', legacy: false, at: new Date().toISOString() })
     }
   }
 
   /** The recipe as one Markdown file: enough to make the set again by hand or with TRACE. */
-  function markdown(items) {
+  function markdown(c, items) {
     const q = (s) => String(s ?? '').replace(/\|/g, '｜').replace(/\n/g, ' ')
     const lines = [
-      '# TRACE 貼圖配方（2025 台灣社群迷因 40 張）', '',
-      `配方版本：${RECIPE.version}　尺寸：${RECIPE.size}　步數：${RECIPE.steps}　參考照片：${REFERENCE_NAME}`, '',
-      '## 固定開頭（每張都一樣，保持角色不變）', '', '```', opening, '```', '',
+      `# TRACE 貼圖配方（${c.name}，${items.length} 張）`, '',
+      `配方版本：${RECIPE.version}　尺寸：${RECIPE.size}　步數：${RECIPE.steps}　參考照片：${c.refLabel}`, '',
+      '## 固定開頭（每張都一樣，保持角色不變）', '', '```', c.opening, '```', '',
       '## 固定結尾（每張都一樣）', '', '```', NOSCENE, '```', '',
       '## 每張的方向與提示詞', '',
       '「梗的意思」寫「未確認」的，提示詞裡不寫梗的意思，只照情緒、動作、表情畫。', '',
@@ -197,22 +213,30 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       '', '## 每張的完整提示詞', '',
       ...items.flatMap((it) => [`### ${it.id} ${it.name}`, '', '```', it.prompt, '```', '']),
       '## 怎麼照做', '',
-      '1. 把參考照片放進 我的檔案／4_做好的作品／TRACE角色素材。',
-      '2. 在 TRACE 的「貼圖工作台」按「把還沒做的做完」。每張用上面記錄的 seed（沒有記錄的會用新 seed）。',
-      '3. 想重畫某一張：在「做新的一彈」裡那張下面按「重畫」。其他張不會跟著變。',
+      `1. 把參考照片放在：我的檔案／${c.refLabel}。`,
+      '2. 在 TRACE 的「貼圖工作台」選角色和梗，按「開始做」。每張用上面記錄的 seed（沒有記錄的會用新 seed）。',
+      '3. 想重畫某一張：在那張下面按「重畫」。其他張不會跟著變。',
       '4. 同一批要完全照原樣重現，需要每張的提示詞和 seed 都記著（set.json 裡 madePrompt 與 seed）。舊圖沒有記錄，無法照原樣重現。', '',
     ]
     return lines.join('\n')
   }
 
   return {
-    recipe: recipeInfo,
-    list() { return { recipe: recipeInfo(), items: load(), run: { ...run, stop: undefined } } },
-    picPath(file) { const id = String(file || '').replace(/\.png$/i, ''); return /^\d\d$/.test(id) ? path.join(pics, id + '.png') : null },
+    recipe: (char) => recipeInfo(charOf(char)),
+    list(char) {
+      const c = charOf(char)
+      return { recipe: recipeInfo(c), character: c.id, characters: CHARS.map((x) => ({ id: x.id, name: x.name, referenceOk: fs.existsSync(x.ref) })), items: load(c), run: { ...run, stop: undefined } }
+    },
+    picPath(file) {
+      const m = /^(?:([a-z]+)__)?(\d\d|c\d+)\.png$/i.exec(String(file || ''))
+      const c = m && CHARS.find((x) => x.id === (m[1] || 'trace'))
+      return c ? path.join(picsOf(c), m[2] + '.png') : null
+    },
     /** save a change to one sticker's direction; '' clears a field, meaning '' means 未確認. reset restores the default. */
     direction(id, body) {
-      if (!ITEMS.some((x) => x.id === id)) return { ok: false, error: '沒有這一張。' }
-      const file = readJSON(setFile, null) || { recipe: RECIPE, openingHash: sha(opening), items: {} }
+      const c = charOf(body?.char)
+      if (!allItems().some((x) => x.id === id)) return { ok: false, error: '沒有這一張。' }
+      const file = readJSON(setFileOf(c), null) || { recipe: RECIPE, openingHash: sha(c.opening), items: {} }
       file.items = file.items || {}
       const entry = { ...(file.items[id] || { status: 'todo', seed: null }) }
       if (body?.reset) delete entry.dir
@@ -227,39 +251,65 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
         entry.dir = over
       }
       file.items[id] = entry
-      fs.mkdirSync(root, { recursive: true })
-      fs.writeFileSync(setFile, JSON.stringify(file, null, 2))
-      return { ok: true, item: load().find((x) => x.id === id) }
+      fs.mkdirSync(c.dir, { recursive: true })
+      fs.writeFileSync(setFileOf(c), JSON.stringify(file, null, 2))
+      return { ok: true, item: load(c).find((x) => x.id === id) }
     },
-    markdown() { return markdown(load()) },
+    /** add one of the user's own memes (a name and an action are enough; mood and expression are optional) */
+    addCustom(body) {
+      const clean = (v, n) => String(v ?? '').trim().slice(0, n)
+      const name = clean(body?.name, 20), action = clean(body?.action, 160)
+      if (!name) return { ok: false, error: '梗的名字不能空白。' }
+      if (!action) return { ok: false, error: '要寫一個動作，例如「雙手比愛心」。' }
+      const list = readJSON(customFile, []) || []
+      if (list.length >= 60) return { ok: false, error: '自己的梗最多 60 個。' }
+      if (allItems().some((x) => x.name === name)) return { ok: false, error: '已經有同名的梗了。' }
+      const id = 'c' + (Math.max(0, ...list.map((x) => Number(String(x.id).slice(1)) || 0)) + 1)
+      list.push({ id, name, meaning: clean(body?.meaning, 160), mood: clean(body?.mood, 60), action, expression: clean(body?.expression, 60) })
+      fs.mkdirSync(root, { recursive: true })
+      fs.writeFileSync(customFile, JSON.stringify(list, null, 2))
+      return { ok: true, id }
+    },
+    removeCustom(id) {
+      const list = readJSON(customFile, []) || []
+      if (!list.some((x) => x.id === id)) return { ok: false, error: '找不到這個梗。' }
+      fs.writeFileSync(customFile, JSON.stringify(list.filter((x) => x.id !== id), null, 2))
+      for (const c of CHARS) try { fs.unlinkSync(path.join(picsOf(c), id + '.png')) } catch { /* no picture yet */ }
+      return { ok: true }
+    },
+    markdown(char) { const c = charOf(char); return markdown(c, load(c)) },
     /** make one sticker: 'reproduce' uses its saved prompt and seed, 'new' draws a new seed */
-    async one(id, mode = 'reproduce') {
+    async one(char, id, mode = 'reproduce') {
+      const c = charOf(char)
       if (run.running) return { ok: false, error: '貼圖正在一張一張做，請等它完成或按停止。' }
-      run = { running: true, mode, total: 1, done: 0, current: id, stop: false, error: '' }
-      try { await makeOne(id, mode); run.done = 1; return { ok: true } }
-      catch (e) { run.error = String(e.message || e); patch(id, { status: 'error', error: run.error }); return { ok: false, error: run.error } }
+      run = { running: true, mode, char: c.id, total: 1, done: 0, current: id, stop: false, error: '' }
+      try { await makeOne(c, id, mode); run.done = 1; return { ok: true } }
+      catch (e) { run.error = String(e.message || e); patch(c, id, { status: 'error', error: run.error }); return { ok: false, error: run.error } }
       finally { run.running = false; run.current = '' }
     },
-    /** make all stickers in order; 'reproduce' keeps every saved seed, 'new' draws new ones; 'unfinished' skips ready ones */
-    async all(mode = 'reproduce', which = 'unfinished') {
+    /** make stickers in order (the listed ids, or all); 'reproduce' keeps every saved seed, 'new' draws new ones; 'unfinished' skips ready ones */
+    async all(char, mode = 'reproduce', which = 'unfinished', only = null) {
+      const c = charOf(char)
       if (run.running) return { ok: false, error: '貼圖正在做，請等它完成。' }
-      const ids = load().filter((x) => which === 'all' || x.status !== 'ready').map((x) => x.id)
-      run = { running: true, mode, total: ids.length, done: 0, current: '', stop: false, error: '' }
+      const ids = load(c).filter((x) => (!only || only.includes(x.id)) && (which === 'all' || x.status !== 'ready')).map((x) => x.id)
+      if (!ids.length) return { ok: false, error: '選的貼圖都已經畫好了。' }
+      run = { running: true, mode, char: c.id, total: ids.length, done: 0, current: '', stop: false, error: '', queue: ids }
       ;(async () => {
         try {
           for (const id of ids) {
             if (run.stop) break
             run.current = id
-            try { await makeOne(id, mode); run.done++ }
-            catch (e) { run.error = `${id}：${e.message || e}`; patch(id, { status: 'error', error: String(e.message || e) }) }
+            try { await makeOne(c, id, mode); run.done++ }
+            catch (e) { run.error = `${id}：${e.message || e}`; patch(c, id, { status: 'error', error: String(e.message || e) }) }
           }
         } finally { run.running = false; run.current = ''; run.stop = false }
       })()
       return { ok: true, total: ids.length }
     },
     /** export the chosen ready stickers as captioned pictures into the pack folder; never overwrites (adds -2, -3…) */
-    exportPack(ids) {
-      const items = load()
+    exportPack(char, ids) {
+      const c = charOf(char), pics = picsOf(c)
+      const items = load(c)
       const chosen = items.filter((x) => ids.includes(x.id))
       const ready = chosen.filter((x) => x.status === 'ready' && fs.existsSync(path.join(pics, x.id + '.png')))
       const skipped = chosen.filter((x) => !ready.includes(x)).map((x) => x.id)
@@ -268,30 +318,33 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       let no = 1, dir
       do dir = path.join(myDir, PACK_PARENT, `TRACE貼圖第${chineseNumber(no++)}彈`); while (fs.existsSync(dir))
       fs.mkdirSync(dir, { recursive: true })
+      // the TRACE character's own memes keep their numbers; another character or a custom meme numbers the set 01, 02… in order
+      const renumber = c.id !== 'trace' || ready.some((x) => x.custom)
+      const fid = new Map(ready.map((x, i) => [x.id, renumber ? String(i + 1).padStart(2, '0') : x.id]))
       const made = [], failed = []
       for (const it of ready) {
-        const base = `${it.id}_${it.name.replace(/[\\/:*?"<>|]/g, '．')}`
+        const base = `${fid.get(it.id)}_${it.name.replace(/[\\/:*?"<>|]/g, '．')}`
         let file = path.join(dir, base + '.png'), n = 2
         while (fs.existsSync(file)) file = path.join(dir, `${base}-${n++}.png`)
         try {
           execFileSync('python', [CAPTION_SCRIPT, path.join(pics, it.id + '.png'), file, it.name], { stdio: 'pipe' })
           made.push(path.basename(file))
           fs.mkdirSync(path.join(dir, 'assets'), { recursive: true })
-          fs.copyFileSync(path.join(pics, it.id + '.png'), path.join(dir, 'assets', it.id + '.png'))
+          fs.copyFileSync(path.join(pics, it.id + '.png'), path.join(dir, 'assets', fid.get(it.id) + '.png'))
         } catch (e) { failed.push(it.id) }
       }
       // a note next to the pictures: which group each one is in, its meme meaning, and the prompt and seed it was made with
       // (a picture from before the app kept the set says so; its current prompt is only the current recipe)
       const manifest = `製作說明_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.md`
-      const rows = ready.filter((x) => made.some((m) => m.startsWith(x.id + '_')))
+      const rows = ready.filter((x) => made.some((m) => m.startsWith(fid.get(x.id) + '_')))
       const q = (s) => String(s ?? '').replace(/\|/g, '｜').replace(/\n/g, ' ')
       const lines = [
         '# TRACE 貼圖：這一批的製作說明', '',
-        `輸出時間：${new Date().toLocaleString('zh-TW')}　張數：${made.length}`, '',
+        `角色：${c.name}　輸出時間：${new Date().toLocaleString('zh-TW')}　張數：${made.length}`, '',
         '| 編號 | 梗名 | 分類 | 梗的意思 | 提示詞來源 | seed |', '|---|---|---|---|---|---|',
-        ...rows.map((x) => `| ${x.id} | ${q(x.name)} | ${q(x.group)} | ${x.meaningOk ? q(x.meaning) : '未確認'} | ${x.madePrompt ? '有記錄' : '舊圖，沒有記錄'} | ${x.seed ?? '沒有記錄'} |`), '',
+        ...rows.map((x) => `| ${fid.get(x.id)} | ${q(x.name)} | ${q(x.group)} | ${x.meaningOk ? q(x.meaning) : '未確認'} | ${x.madePrompt ? '有記錄' : '舊圖，沒有記錄'} | ${x.seed ?? '沒有記錄'} |`), '',
         '## 每張的提示詞', '',
-        ...rows.flatMap((x) => [`### ${x.id} ${x.name}（${x.group}）`, '', '```', x.madePrompt || x.prompt, '```', x.madePrompt ? '' : '（舊圖沒有記下當初的提示詞，上面是現在的設定，不一定是當初做的）', '']),
+        ...rows.flatMap((x) => [`### ${fid.get(x.id)} ${x.name}（${x.group}）`, '', '```', x.madePrompt || x.prompt, '```', x.madePrompt ? '' : '（舊圖沒有記下當初的提示詞，上面是現在的設定，不一定是當初做的）', '']),
       ]
       let manifestOk = true
       try { fs.writeFileSync(path.join(dir, manifest), lines.join('\n'), { flag: 'wx' }) } catch { manifestOk = false }

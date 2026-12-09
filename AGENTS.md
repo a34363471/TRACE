@@ -5,7 +5,7 @@ Skills live in one shared folder, `.agents/skills/`. Edit a skill only there, an
 
 ## What this project is
 
-TRACE — AI Creative Studio: a Windows desktop app that collects reference works, has AI analyse how they were made, turns the analysis into reusable knowledge (Knowledge Atlas), uses that knowledge to create new work, evaluates the result, and feeds what it learned back into the knowledge base.
+TRACE — AI Creative Studio: a Windows desktop app that collects reference works, has AI analyse how they were made, turns the analysis into reusable knowledge (Knowledge Atlas), uses that knowledge to create new work, and feeds what it learned back into the knowledge base. (No AI rating of finished work: the user removed it on 2026-12-08; do not add it back.)
 
 - **Current stage: Phase 1 (approved by the user on 2026-11-22).** App code lives in `app/` (local Node server + React UI opened in an Edge app window; Electron is blocked by Windows Smart App Control on this PC). Decisions: `docs/TRACE_決定紀錄.md`. The home page is illustration-first (AI-drawn house, character, sky), all UI text in Traditional Chinese (Japanese-style look, no Japanese text), with a dark mode.
 - The previous project in this folder, WorkNest / AI RPG GUILD, is archived history. Its server and web code are no longer on disk (only `docs/guild/` describes it). Never apply its plans, characters or visual decisions to TRACE as requirements; reuse its ideas only when they fit and say so.
