@@ -268,7 +268,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
             <button className="btn" onClick={create} disabled={!form.topic.trim() || uploading}>{uploading ? '檔案傳送中…' : '開始'}</button>
             <button className="link" onClick={() => setShowForm(false)}>取消</button>
           </div>
-          <p className="hint">按下開始後，主題{files.length ? '和參考檔轉出來的文字' : ''}會送到 {form.provider === 'codex' ? 'Codex' : 'Claude'}。TRACE 先寫大綱給你看；同意後寫內容、{sameAs || chosen ? '套用風格' : '挑風格'}，直接做出 HTML＋PPTX 並逐頁檢查。每份上限 8 萬 tokens。</p>
+          <p className="hint">{`按下開始後，${files.length ? '你的主題和參考檔轉出來的文字' : '你的主題'}會送到 ${form.provider === 'codex' ? 'Codex' : 'Claude'}。TRACE 先寫大綱給你看；同意後寫內容、${sameAs || chosen ? '套用你選的風格' : '挑一個風格'}，直接做出 HTML＋PPTX 並逐頁檢查。每份上限 8 萬 tokens。`}</p>
         </div>
       )}
       {err && <p className="err">{err}</p>}

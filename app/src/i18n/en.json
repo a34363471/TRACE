@@ -2754,5 +2754,12 @@
  "；表情：": "; Expression: ",
  "；表情：{n}": "; Expression: {n}",
  "｜": " | ",
- "一頁一個標題、{n}～{n} 個短重點，加上版面建議。是給你自己排投影片的草稿，不是做好的簡報。": "One title per slide, {n}–{n} short points, plus layout tips. A draft for you to build slides from, not a finished deck."
+ "一頁一個標題、{n}～{n} 個短重點，加上版面建議。是給你自己排投影片的草稿，不是做好的簡報。": "One title per slide, {n}–{n} short points, plus layout tips. A draft for you to build slides from, not a finished deck.",
+ "按下開始後，{n}會送到 {n}。TRACE 先寫大綱給你看；同意後寫內容、{n}，直接做出 HTML＋PPTX 並逐頁檢查。每份上限 {n} 萬 tokens。": "After you press Start, {n} will be sent to {n}. TRACE writes an outline for you first; once you agree, it writes the content, {n}, then builds the HTML + PPTX and checks every page. Up to {n}0k tokens each.",
+ "套用你選的風格": "applies the style you chose",
+ "挑一個風格": "picks a style",
+ "依主題從 {n} 種風格挑一個，並配合主題調顏色（多呼叫 AI {n} 次）": "Picks one of {n} styles to fit your topic and tunes the colors (calls the AI {n} more time)",
+ "{n} / {n} 字": "{n} / {n} characters",
+ "你的主題": "your topic",
+ "你的主題和參考檔轉出來的文字": "your topic and the text converted from your reference files"
 }
