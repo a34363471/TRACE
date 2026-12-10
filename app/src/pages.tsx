@@ -322,16 +322,20 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   const del = async () => { if (!confirm(`要把「${sel.title}」丟到資源回收筒嗎？（清空回收筒前都找得回來）`)) return; await api(`/outputs/${sel.id}`, { method: 'DELETE' }); setSel(null); load(); ctx.refresh() }
   // every finished file goes to the tab for its kind automatically
   const isFilmGroup = (g: string) => /^(動畫|ClaudeAnimationBase)/.test(g)
-  const pick = (kinds: string[], groupOk: (g: string) => boolean = () => true): Archive | null => archive && {
-    ...archive, groups: archive.groups.filter((g) => groupOk(g.name)).map((g) => ({ ...g, files: g.files.filter((f) => kinds.includes(f.kind)) })).filter((g) => g.files.length),
+  // an .html next to a .pptx with the same name is the web version of that deck: it belongs with the slides, not with the reports
+  const stemOf = (p: string) => p.replace(/\.[^./]+$/, '')
+  const deckStems = new Set(archive ? archive.groups.flatMap((g) => g.files.filter((f) => f.kind === 'slides').map((f) => stemOf(f.path))) : [])
+  const isDeckHtml = (f: { kind: string; path: string }) => f.kind === 'play' && deckStems.has(stemOf(f.path))
+  const pick = (kinds: string[], groupOk: (g: string) => boolean = () => true, fileOk: (f: { kind: string; path: string }) => boolean = () => true): Archive | null => archive && {
+    ...archive, groups: archive.groups.filter((g) => groupOk(g.name)).map((g) => ({ ...g, files: g.files.filter((f) => kinds.includes(f.kind) && fileOk(f)) })).filter((g) => g.files.length),
   }
   // 素材: what things are made from (character reference pictures, design drafts), kept apart from finished pictures
   const plainGroup = (g: string) => !isStickerGroup(g) && !isMaterialGroup(g)
   const imgArc = pick(['image'], plainGroup)
   const matArc = pick(['image', 'text', 'doc', 'pdf', 'play', 'slides', 'video', 'music'], isMaterialGroup)
   const stickerArc = pick(['image'], isStickerGroup)
-  const slidesArc = pick(['slides'])
-  const textArc = pick(['doc', 'pdf', 'play', 'text'], (g) => !isMaterialGroup(g))
+  const slidesArc = pick(['slides', 'play'], undefined, (f) => f.kind === 'slides' || isDeckHtml(f))
+  const textArc = pick(['doc', 'pdf', 'play', 'text'], (g) => !isMaterialGroup(g), (f) => !isDeckHtml(f))
   const musArc = pick(['music'])
   const vidArc = pick(['video'], (g) => !isFilmGroup(g))
   const n = (a: Archive | null) => (a ? a.groups.reduce((k, g) => k + g.files.length, 0) : 0)
