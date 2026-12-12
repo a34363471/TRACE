@@ -57,7 +57,7 @@ points 每一行是一題：題號、題目重點、打算回答什麼（≤80 �
 export function cleanOutline(raw) {
   const line = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : '')
   const hook = line(raw?.hook), closing = line(raw?.closing)
-  const points = (Array.isArray(raw?.points) ? raw.points : []).map(line).filter(Boolean).slice(0, 16)
+  const points = (Array.isArray(raw?.points) ? raw.points : []).map(line).filter(Boolean).slice(0, 40) // a full school report has about 14 sections with 2–3 points each; 16 cut it off at chapter 3
   if (raw?.plain) return points.length ? { plain: true, hook: '', points, closing: '' } : null
   // what the AI says it still needs from the user (asked before the full text, so the first result is finished)
   const missing = (Array.isArray(raw?.missing) ? raw.missing : []).map((v) => line(v).slice(0, 60)).filter(Boolean).slice(0, 5)
