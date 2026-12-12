@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from './api'
 import { HowButton } from './worknotes'
@@ -11,6 +11,22 @@ const mb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${
 
 // a folder holding several pictures and nothing but pictures and their notes is one set, shown as one cover
 const isSet = (g: Archive['groups'][number]) => g.files.filter((f) => f.kind === 'image').length > 1 && g.files.every((f) => f.kind === 'image' || f.kind === 'text')
+
+/** small page previews of a hand-made deck (.html): page n is reached the same way the 下一頁 button does, by sending 'trace-next' n times */
+function DeckMini({ url, page }: { url: string; page: number }) {
+  const box = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [k, setK] = useState(0.2)
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return
+    const fit = () => setK(Math.min(el.clientWidth / 1920, el.clientHeight / 1080))
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect()
+  }, [])
+  const turnTo = () => { for (let i = 0; i < page; i++) setTimeout(() => frame.current?.contentWindow?.postMessage('trace-next', '*'), 500 + i * 700) }
+  return <div className="mini"><div className="slidebox" ref={box}>
+    <iframe ref={frame} src={url} title={`第 ${page + 1} 頁預覽`} sandbox="allow-scripts" loading="lazy" onLoad={turnTo} style={{ width: 1920, height: 1080, transform: `translate(-50%,-50%) scale(${k})`, pointerEvents: 'none' }} />
+  </div></div>
+}
 
 /** Works already sitting in the 成果 folder: played or downloaded straight from there. */
 export function ArchiveList({ data, reload }: { data: Archive | null; reload?: () => void }) {
@@ -49,7 +65,15 @@ export function ArchiveList({ data, reload }: { data: Archive | null; reload?: (
       <div className="covers">{g.files.filter((f) => f.kind === 'image').map((f) => <button type="button" key={f.path} className="cover" onClick={() => open(f)}><img src={src(f.path)} alt={f.name} loading="lazy" /><small>{f.name.replace(/\.\w+$/, '')}</small></button>)}</div>
     </section>)}
     {data.groups.filter((g) => !isSet(g)).map((g) => <section key={g.name} className="gcard">
-      <div className="row"><b className="grow">{g.name}</b>{g.files.length > 1 && <HowButton k={'dir:' + g.name} title={g.name} />}</div>
+      {(() => {
+        // a deck made by hand: an .html with a .pptx of the same name. Show a few pages and a 播放 button, like the decks made in the app
+        const stem = (p: string) => p.replace(/\.[^./]+$/, '')
+        const deck = g.files.find((f) => f.kind === 'play' && g.files.some((x) => x.kind === 'slides' && stem(x.path) === stem(f.path)))
+        return <>
+          <div className="row"><b className="grow">{g.name}</b>{deck && <button className="btn" onClick={() => open(deck)}>播放</button>}{g.files.length > 1 && <HowButton k={'dir:' + g.name} title={g.name} />}</div>
+          {deck && <div className="minis">{[0, 1, 2].map((n) => <DeckMini key={n} url={src(deck.path)} page={n} />)}</div>}
+        </>
+      })()}
       {g.files.map((f) => <div key={f.path}>
         <div className="row">
           <span className="grow">{f.name}</span><small>{mb(f.size)}</small>

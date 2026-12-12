@@ -12,7 +12,7 @@ import './workpage.css'
 
 type Item = { id: string; name: string; caption: string; group: string; custom?: boolean; own?: boolean; legacyPic?: boolean; action?: string; expression?: string; meaning?: string | null; mood?: string
   source?: string; at: string; seed: number | null; status: 'todo' | 'running' | 'ready' | 'error'; error: string; legacy?: boolean }
-export type Chara = { id: string; name: string; builtin: boolean; look: string; style: string; referenceOk: boolean; reference: string; count: number; last: string
+export type Chara = { id: string; name: string; builtin: boolean; look: string; style: string; styleFrom?: string; referenceOk: boolean; reference: string; count: number; last: string
   pics: { id: string; name: string; caption: string; at: string; seed: number | null }[] }
 type Data = {
   recipe: { opening: string; reference: string; referenceOk: boolean; character: string }
@@ -129,8 +129,8 @@ export function StickerWorkshop() {
 
   const drawer = panel === 'new' ? <NewSticker me={me} form={form} setForm={setForm} pack={pack} busy={run.running} onGo={draw} onCancel={() => { setPanel(''); setForm(EMPTY) }}
       onAsk={() => askFor({ question: '現在台灣網路上和 LINE 貼圖最流行哪些說法？給我 8 個適合做成貼圖的，每個寫意思、適合的動作和表情、貼圖上的字。', purpose: 'sticker', back: { go: 'tools-sticker', label: '貼圖工作室', key: 'sticker' } })} />
-    : panel === 'chara' ? <NewChara onCancel={() => setPanel('')} onMade={(id) => { setChar(id) }} onDone={() => { setPanel(''); load() }} />
-    : panel === 'edit' ? <CharaForm edit={me} onCancel={() => setPanel('')} onDone={async (id, gone) => { setPanel(''); if (gone) setChar('trace'); else { setChar(id); load() } }} />
+    : panel === 'chara' ? <NewChara chars={characters} onCancel={() => setPanel('')} onMade={(id) => { setChar(id) }} onDone={() => { setPanel(''); load() }} />
+    : panel === 'edit' ? <CharaForm edit={me} chars={characters} onCancel={() => setPanel('')} onDone={async (id, gone) => { setPanel(''); if (gone) setChar('trace'); else { setChar(id); load() } }} />
     : null
 
   return <div className={'sstudio' + (drawer && panel !== 'chara' ? ' with-drawer' : '')}>
@@ -205,13 +205,24 @@ function NewSticker({ me, form, setForm, pack, busy, onGo, onCancel, onAsk }: { 
   </div>
 }
 
+/** pick ONE style for a character: draw like one of the characters already made (so a realistic picture becomes our look), or keep the picture's own look */
+const styleValue = (c?: Chara) => (c?.style === 'from' && c.styleFrom ? 'from:' + c.styleFrom : c?.style === 'own' ? 'own' : 'from:trace')
+const styleBody = (v: string) => (v === 'own' ? { style: 'own' } : { style: 'from', styleFrom: v.slice(5) })
+function StylePicker({ chars, value, onChange }: { chars: Chara[]; value: string; onChange: (v: string) => void }) {
+  return <div className="field">畫風照誰的畫<small className="hint">（選一個。圖是真人或寫實角色時，選一個我們做過的，他就會被畫成那個風格）</small>
+    <div className="chips">
+      {chars.filter((c) => c.referenceOk).map((c) => <button key={c.id} type="button" className={'chip pickable' + (value === 'from:' + c.id ? ' on' : '')} aria-pressed={value === 'from:' + c.id} onClick={() => onChange('from:' + c.id)}>
+        {faceUrl(c) && <img src={faceUrl(c)} alt="" style={{ width: 20, height: 20, objectFit: 'cover', borderRadius: 4, marginRight: 6, verticalAlign: 'middle' }} />}{c.name}</button>)}
+      <button type="button" className={'chip pickable' + (value === 'own' ? ' on' : '')} aria-pressed={value === 'own'} onClick={() => onChange('own')}>照參考圖原本的畫風</button></div></div>
+}
+
 /** a new character in three steps: a picture, a name, then one sticker drawn to see whether it looks right */
-function NewChara({ onCancel, onMade, onDone }: { onCancel: () => void; onMade: (id: string) => void; onDone: () => void }) {
+function NewChara({ chars, onCancel, onMade, onDone }: { chars: Chara[]; onCancel: () => void; onMade: (id: string) => void; onDone: () => void }) {
   const [step, setStep] = useState(1)
   const [image, setImage] = useState('')
   const [name, setName] = useState('')
   const [look, setLook] = useState('')
-  const [style, setStyle] = useState('pixel')
+  const [style, setStyle] = useState('from:trace')
   const [action, setAction] = useState('')
   const [caption, setCaption] = useState('')
   const [err, setErr] = useState('')
@@ -231,7 +242,7 @@ function NewChara({ onCancel, onMade, onDone }: { onCancel: () => void; onMade: 
   }, [made])
   const create = async () => {
     setErr('')
-    const r = await api<{ ok: boolean; error?: string; id?: string }>('/stickers/character', { body: { name, look, style, image } })
+    const r = await api<{ ok: boolean; error?: string; id?: string }>('/stickers/character', { body: { name, look, ...styleBody(style), image } })
     if (!r.ok) return setErr(r.error || '沒有建成。')
     onMade(r.id!)
     const c = await api<{ ok: boolean; error?: string; id?: string }>('/stickers/custom', { body: { char: r.id, action, caption } })
@@ -251,11 +262,8 @@ function NewChara({ onCancel, onMade, onDone }: { onCancel: () => void; onMade: 
       <label className="field">角色名字<input autoFocus maxLength={20} value={name} placeholder="例如：小黑、我家的貓、社團吉祥物" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() && action.trim()) create() }} /></label>
       <label className="field">他在做什麼<input maxLength={160} value={action} placeholder="例如：抱著一大杯珍珠奶茶，開心地喝" onChange={(e) => setAction(e.target.value)} /></label>
       <label className="field">貼圖上的字<small className="hint">（可以不寫）</small><input maxLength={20} value={caption} placeholder="例如：續命中" onChange={(e) => setCaption(e.target.value)} /></label>
-      <small className="hint">畫法（固定開頭、像素風、參考圖）會照 TRACE 小助手原本的做法自動套用，你只要寫新的動作。</small>
+      <StylePicker chars={chars} value={style} onChange={setStyle} />
       <details className="more"><summary className="link">進階（可以不填）</summary>
-        <div className="field">畫風<div className="chips">
-          <button type="button" className={'chip pickable' + (style === 'pixel' ? ' on' : '')} onClick={() => setStyle('pixel')}>像素風（和 TRACE 一樣）</button>
-          <button type="button" className={'chip pickable' + (style === 'own' ? ' on' : '')} onClick={() => setStyle('own')}>照參考圖原本的畫風</button></div></div>
         <label className="field">長相重點<textarea rows={2} maxLength={200} value={look} placeholder="例如：黑色短髮，米白色連帽外套，深藍長褲" onChange={(e) => setLook(e.target.value)} /></label></details>
       <div className="row"><button type="button" className="btn big" disabled={!name.trim() || !action.trim()} onClick={create}>建立，開始畫</button><button type="button" className="link" onClick={() => setStep(1)}>換一張圖</button></div>
     </>}
@@ -273,18 +281,18 @@ function NewChara({ onCancel, onMade, onDone }: { onCancel: () => void; onMade: 
 }
 
 /** a new character (no edit) or changing one (edit): name, and for one of your own the picture, style and looks */
-function CharaForm({ edit, onCancel, onDone }: { edit?: Chara; onCancel: () => void; onDone: (id: string, gone?: boolean) => void }) {
+function CharaForm({ edit, chars, onCancel, onDone }: { edit?: Chara; chars: Chara[]; onCancel: () => void; onDone: (id: string, gone?: boolean) => void }) {
   const own = !edit || !edit.builtin
   const [name, setName] = useState(edit?.name || '')
   const [look, setLook] = useState(edit?.look || '')
-  const [style, setStyle] = useState(edit?.style || 'pixel')
+  const [style, setStyle] = useState(styleValue(edit))
   const [image, setImage] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const pick = async (f?: File) => { if (!f) return; try { setImage(await readPicture(f)); setErr('') } catch (e) { setErr((e as Error).message) } }
   const save = async () => {
     setBusy(true)
-    const body = own ? { name, look, style, ...(image ? { image } : {}) } : { name }
+    const body = own ? { name, look, ...styleBody(style), ...(image ? { image } : {}) } : { name }
     const r = await api<{ ok: boolean; error?: string; id?: string }>(edit ? `/stickers/character/${edit.id}` : '/stickers/character', { body })
     setBusy(false)
     if (!r.ok) return setErr(r.error || '沒有存成。')
@@ -302,9 +310,7 @@ function CharaForm({ edit, onCancel, onDone }: { edit?: Chara; onCancel: () => v
       <h4 className="sec" style={{ marginTop: 0 }}>{edit ? `改「${edit.name}」` : '新增角色'}</h4>
       <label className="field">角色名字<input maxLength={20} value={name} placeholder="例如：小黑、我家的貓、社團吉祥物" onChange={(e) => setName(e.target.value)} /></label>
       {own && <>
-        <div className="field">畫風<div className="chips">
-          <button type="button" className={'chip pickable' + (style === 'pixel' ? ' on' : '')} onClick={() => setStyle('pixel')}>像素風（和 TRACE 一樣）</button>
-          <button type="button" className={'chip pickable' + (style === 'own' ? ' on' : '')} onClick={() => setStyle('own')}>照參考圖原本的畫風</button></div></div>
+        <StylePicker chars={chars.filter((c) => c.id !== edit?.id)} value={style} onChange={setStyle} />
         <label className="field">長相重點<small className="hint">（可以不寫；寫了比較不容易畫錯）</small>
           <textarea rows={2} maxLength={200} value={look} placeholder="例如：黑色短髮，米白色連帽外套，深藍長褲，白色小球鞋" onChange={(e) => setLook(e.target.value)} /></label>
       </>}

@@ -988,12 +988,12 @@ route('GET', '/api/stickers/characters', async () => stickers.characters())
 route('POST', '/api/stickers/character', async (req) => {
   const b = await json(req), pic = pictureOf(b.image)
   if (b.image && !pic) return { ok: false, error: '圖片要是 PNG、JPG 或 WEBP。' }
-  return stickers.addCharacter({ name: b.name, look: b.look, style: b.style, ...(pic || {}) })
+  return stickers.addCharacter({ name: b.name, look: b.look, style: b.style, styleFrom: b.styleFrom, ...(pic || {}) })
 })
 route('POST', '/api/stickers/character/:id', async (req, p) => {
   const b = await json(req), pic = b.image ? pictureOf(b.image) : null
   if (b.image && !pic) return { ok: false, error: '圖片要是 PNG、JPG 或 WEBP。' }
-  const { old, ...r } = stickers.updateCharacter(p.id, { name: b.name, look: b.look, style: b.style, ...(pic || {}) })
+  const { old, ...r } = stickers.updateCharacter(p.id, { name: b.name, look: b.look, style: b.style, styleFrom: b.styleFrom, ...(pic || {}) })
   if (old) await recycle(old)
   return r
 })

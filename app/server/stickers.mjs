@@ -99,14 +99,22 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     { id: 'trace', name: 'TRACE 小助手', opening, ref: path.join(myDir, ...REFERENCE_DIR, REFERENCE_NAME), refLabel: path.join(...REFERENCE_DIR, REFERENCE_NAME), dir: root, legacy: true, builtin: true },
     { id: 'black', name: '小黑', opening: BLACK_OPENING, ref: path.join(myDir, PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), refLabel: path.join(PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), dir: path.join(root, 'black'), legacy: false, builtin: true },
   ]
-  const ownOpening = (k) => `請畫附圖裡的同一個角色，不要改設計${k.look ? '：' + k.look : ''}。畫風：${k.style === 'own' ? '和附圖一模一樣的畫風' : '清楚方形像素風，格子大、深色清楚外框、平塗加少量高光'}。全身、置中、單一角色、純淺薄荷綠背景（#cdeed9）、腳下不要影子、畫面不要有文字、頭上不要有任何符號、背景不要有任何場景。這次的動作和表情是：`
+  const ownOpening = (k) => k.style === 'from'
+    ? `請畫圖1裡的同一個角色，臉、髮型、衣服、配件都照圖1，不要改設計${k.look ? '：' + k.look : ''}。畫風完全照圖2（另一個角色的貼圖）：同樣的像素格子大小、深色外框、上色方式、頭身比例和可愛程度，不要保留圖1原本的寫實質感。全身、置中、單一角色、純淺薄荷綠背景（#cdeed9）、腳下不要影子、畫面不要有文字、頭上不要有任何符號、背景不要有任何場景。這次的動作和表情是：`
+    : `請畫附圖裡的同一個角色，不要改設計${k.look ? '：' + k.look : ''}。畫風：${k.style === 'own' ? '和附圖一模一樣的畫風' : '清楚方形像素風，格子大、深色清楚外框、平塗加少量高光'}。全身、置中、單一角色、純淺薄荷綠背景（#cdeed9）、腳下不要影子、畫面不要有文字、頭上不要有任何符號、背景不要有任何場景。這次的動作和表情是：`
   const chars = () => {
     const d = charData()
     return [
       ...BUILTIN.map((c) => ({ ...c, name: d.names[c.id] || c.name })),
-      ...d.custom.filter((k) => /^k\d+$/.test(k.id)).map((k) => ({ id: k.id, name: k.name, look: k.look || '', style: k.style || 'pixel', opening: ownOpening(k),
+      ...d.custom.filter((k) => /^k\d+$/.test(k.id)).map((k) => ({ id: k.id, name: k.name, look: k.look || '', style: k.style || 'pixel', styleFrom: k.styleFrom || '', opening: ownOpening(k),
         ref: path.join(root, k.id, k.ref || 'ref.png'), refLabel: `你放的參考圖（${k.name}）`, dir: path.join(root, k.id), legacy: false, builtin: false })),
     ]
+  }
+  /** 'pixel' | 'own' | 'from' (draw in the style of another character, whose id is styleFrom) */
+  const styleKind = (style, styleFrom, selfId = '') => {
+    if (style !== 'from') return { style: style === 'own' ? 'own' : 'pixel', styleFrom: '' }
+    const s = chars().find((x) => x.id === styleFrom && x.id !== selfId)
+    return s && fs.existsSync(s.ref) ? { style: 'from', styleFrom: s.id } : { error: '請選一個有參考圖的角色當風格。' }
   }
   const charOf = (id) => chars().find((c) => c.id === id) || chars()[0]
   const picsOf = (c) => path.join(c.dir, 'pics'), setFileOf = (c) => path.join(c.dir, 'set.json')
@@ -210,6 +218,10 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     if (!it) throw new Error('沒有這一張。')
     if (!fs.existsSync(c.ref)) throw new Error('找不到參考照片：' + c.refLabel)
     const ref = fs.readFileSync(c.ref)
+    // a character drawn "in the style of" another one: that character's reference picture goes in as picture 2
+    const styler = c.style === 'from' && c.styleFrom ? chars().find((x) => x.id === c.styleFrom) : null
+    if (c.style === 'from' && !(styler && fs.existsSync(styler.ref))) throw new Error('找不到風格參考的角色圖，請在「改名字・換參考圖」重新選風格。')
+    const inputs = [{ name: 'ref.png', buf: ref }, ...(styler ? [{ name: 'style.png', buf: fs.readFileSync(styler.ref) }] : [])]
     // 'reproduce' uses the prompt and seed this sticker was made with; with no saved seed a new one is drawn
     const reproduce = mode === 'reproduce' && it.seed !== null
     const prompt = reproduce && it.madePrompt ? it.madePrompt : it.prompt
@@ -218,7 +230,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     // one job at a time on this PC: wait while another tool is working
     let r = null
     for (let i = 0; i < 600 && !run.stop; i++) {
-      r = toolJobs.start('image', brief, [{ name: 'ref.png', buf: ref }])
+      r = toolJobs.start('image', brief, inputs)
       if (r.ok || !/另一個工具/.test(r.error || '')) break
       await sleep(3000)
     }
@@ -271,7 +283,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     characters() {
       return chars().map((x) => {
         const items = load(x).filter((it) => it.status === 'ready').sort((p, q) => String(q.at).localeCompare(String(p.at)))
-        return { id: x.id, name: x.name, builtin: x.builtin, look: x.look || '', style: x.style || 'pixel', referenceOk: fs.existsSync(x.ref), reference: x.refLabel,
+        return { id: x.id, name: x.name, builtin: x.builtin, look: x.look || '', style: x.style || 'pixel', styleFrom: x.styleFrom || '', referenceOk: fs.existsSync(x.ref), reference: x.refLabel,
           count: items.length, last: items[0]?.at || '', pics: items.map((it) => ({ id: it.id, name: it.name, caption: it.caption, at: it.at, seed: it.seed })) }
       })
     },
@@ -283,7 +295,7 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
     /** the reference picture of a character (shown as its face on the shelf) */
     refPath(id) { const c = chars().find((x) => x.id === id); return c && fs.existsSync(c.ref) ? c.ref : null },
     /** a new character: one picture (bytes) and a name; looks and style are optional */
-    addCharacter({ name, look, style, ext, buf } = {}) {
+    addCharacter({ name, look, style, styleFrom, ext, buf } = {}) {
       const n = String(name || '').trim().slice(0, 20), l = String(look || '').trim().slice(0, 200)
       if (!n) return { ok: false, error: '請幫角色取一個名字。' }
       if (!buf?.length) return { ok: false, error: '請放一張角色的圖。' }
@@ -295,12 +307,14 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       const dir = path.join(root, id)
       fs.mkdirSync(path.join(dir, 'pics'), { recursive: true })
       fs.writeFileSync(path.join(dir, 'ref' + ext), buf)
-      d.custom.push({ id, name: n, look: l, style: style === 'own' ? 'own' : 'pixel', ref: 'ref' + ext, at: new Date().toISOString() })
+      const st = styleKind(style, styleFrom)
+      if (st.error) return { ok: false, error: st.error }
+      d.custom.push({ id, name: n, look: l, style: st.style, styleFrom: st.styleFrom, ref: 'ref' + ext, at: new Date().toISOString() })
       saveCharData(d)
       return { ok: true, id }
     },
     /** rename any character; for the user's own ones also change looks, style or the reference picture */
-    updateCharacter(id, { name, look, style, ext, buf } = {}) {
+    updateCharacter(id, { name, look, style, styleFrom, ext, buf } = {}) {
       const d = charData(), c = chars().find((x) => x.id === id)
       if (!c) return { ok: false, error: '找不到這個角色。' }
       const n = name === undefined ? c.name : String(name).trim().slice(0, 20)
@@ -313,7 +327,11 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
       const k = d.custom.find((x) => x.id === id)
       k.name = n
       if (look !== undefined) k.look = String(look).trim().slice(0, 200)
-      if (style !== undefined) k.style = style === 'own' ? 'own' : 'pixel'
+      if (style !== undefined) {
+        const st = styleKind(style, styleFrom, id)
+        if (st.error) return { ok: false, error: st.error }
+        k.style = st.style; k.styleFrom = st.styleFrom
+      }
       let old = null
       if (buf?.length) {
         if (!/^\.(png|jpe?g|webp)$/.test(ext || '')) return { ok: false, error: '圖片要是 PNG、JPG 或 WEBP。' }
