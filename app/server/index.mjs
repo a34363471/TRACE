@@ -191,20 +191,19 @@ function skillBook() {
   skillCache = { at: Date.now(), list }
   return list
 }
-// ---------- learned video styles: analysed on this PC, optionally described by AI ----------
+// ---------- learned video styles: analysed on this PC ----------
 const STYLES_DIR = path.join(DATA_DIR, 'styles')
 fs.mkdirSync(STYLES_DIR, { recursive: true })
 const insideStyles = (...parts) => { const f = path.resolve(STYLES_DIR, ...parts); return f.startsWith(STYLES_DIR + path.sep) ? f : null }
 const readJ = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return d } }
 const styleMeta = (id, patch) => { const f = path.join(STYLES_DIR, id, 'meta.json'); const m = { ...readJ(f, {}), ...(patch || {}) }; if (patch) fs.writeFileSync(f, JSON.stringify(m, null, 2)); return m }
 let styleRunning = null
-const styleAI = new Set() // AI reviews in flight in this process (a restart never resumes one by itself)
 function styleList() {
   return fs.readdirSync(STYLES_DIR, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => {
     const d = path.join(STYLES_DIR, e.name), m = styleMeta(e.name), st = readJ(path.join(d, 'style.json'))
     return { id: e.name, title: m.title || e.name, status: m.status || 'ready', step: m.step || null, error: m.error || null, addedAt: m.addedAt || null,
       facts: st?.facts ? { ...st.facts, transcript: undefined, cutTimes: undefined } : null, transcript: st?.facts?.transcript || [], rhythm: st?.rhythm || [], unknown: st?.unknown || [],
-      sheet: fs.existsSync(path.join(d, 'sheet.jpg')), method: m.method || null, kind: m.kind || null, demo: m.demo || null, demoVideo: m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'video.mp4') || '') ? m.demoVideo : null, demoPoster: !!m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'poster.jpg') || ''), fromVideo: m.fromVideo || null, aiState: styleAI.has(e.name) ? 'running' : null, aiError: m.aiError || null, ai: m.ai || null, aiCall: m.aiCall || null }
+      sheet: fs.existsSync(path.join(d, 'sheet.jpg')), method: m.method || null, kind: m.kind || null, demo: m.demo || null, demoVideo: m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'video.mp4') || '') ? m.demoVideo : null, demoPoster: !!m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'poster.jpg') || ''), fromVideo: m.fromVideo || null }
   }).sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')))
 }
 function analyzeStyle(id, then) {
@@ -875,35 +874,9 @@ route('POST', '/api/styles/upload', async (req) => { // a video to learn the edi
   return { ok: true, id }
 })
 route('POST', '/api/styles/:id/retry', async (req, p) => { const id = decodeURIComponent(p.id); if (styleRunning) return { ok: false, error: '另一支影片還在分析。' }; if (!insideStyles(id) || !fs.existsSync(insideStyles(id))) return { ok: false, error: '找不到。' }; analyzeStyle(id); return { ok: true } })
-// AI reads the key-frame sheet + measured numbers and writes the style card; only ever runs from a user's confirmed click
-async function describeStyle(id, provider) {
-  const dir = insideStyles(id)
-  const st = dir && readJ(path.join(dir, 'style.json'))
-  if (!st) return { ok: false, error: '要先完成本機分析。' }
-  const facts = { ...st.facts, cutTimes: (st.facts.cutTimes || []).slice(0, 120), transcript: (st.facts.transcript || []).slice(0, 60).map((x) => `${x.t}s ${x.text}`) }
-  const prompt = `${PERSONA}
-請用 Read 工具讀取這張影片關鍵畫面總表（每格左上角是時間）：${path.join(dir, 'sheet.jpg')}
-下面是 TRACE 在本機量到的數字（事實）：${JSON.stringify(facts)}
-${st.unknown?.length ? '量不到的：' + st.unknown.join('；') : ''}
-請寫成一張「剪輯風格卡」，讓別人照著就能剪出同樣節奏的影片。嚴格分開「看得到的事實」和「你的推測」。只學節奏、版面、手法，不要描述成要照抄對方的人物、商標或文案。
-另外做「全方面專業分析」pro，逐項寫：開場鉤子、段落結構、節奏與剪點、轉場、版面構圖、字幕與文字、配色、聲音與口白、收尾。你只看得到靜態關鍵畫面、數字和逐字稿，看不到連續動態、也聽不到配樂音色；判斷不了的項目 seen 就寫「看不出來」。再寫 makePrompt：一段可以直接貼給 AI、用同樣手法做新主題影片的繁體中文提示詞（主題用【主題】代替）。
-只輸出 JSON：{"name":"風格名稱≤10字","oneLine":"一句話形容≤30字","observed":["從畫面或數字直接看得到的特徵"],"inferred":["你的推測"],"rules":["照著做就能剪出這種節奏的規則，例如每幾秒換一次畫面、轉場怎麼做"],"components":["常出現的畫面元件"],"goodFor":["適合拿來做什麼主題"],"pro":[{"aspect":"項目","seen":"看到的事實","guess":"你的推測","improve":"可以改進的地方"}],"makePrompt":"提示詞"}`
-  const r = await runAI({ task: `學影片風格：${styleMeta(id).title}`, prompt, provider: provider, step: 'analyze', readDirs: [dir], files: ['sheet.jpg'] })
-  if (!r.ok) return r
-  let ai = null; try { ai = extractJSON(r.text) } catch {}
-  if (!ai) return { ok: false, error: 'AI 沒有照格式回答，可以再試一次。', callId: r.callId }
-  styleMeta(id, { ai, aiCall: r.callId })
-  return { ok: true, ai }
-}
-route('POST', '/api/styles/:id/describe', async (req, p) => {
-  const id = decodeURIComponent(p.id), b = await json(req)
-  if (!b.consent) return { ok: false, error: '需要你同意才會把關鍵畫面交給雲端 AI。' }
-  return describeStyle(id, b.provider)
-})
-// one click on a finished video: copy it, analyse on this PC, then the AI review the user agreed to
+// one click on a finished video: copy it and analyse it on this PC (no AI call)
 route('POST', '/api/videos/:id/learn', async (req, p) => {
   const vid = decodeURIComponent(p.id), b = await json(req)
-  if (!b.consent) return { ok: false, error: '需要你同意才會把關鍵畫面交給雲端 AI。' }
   const v = videoList().find((x) => x.id === vid)
   if (!v) return { ok: false, error: '找不到這支影片。' }
   if (styleRunning) return { ok: false, error: '另一支影片還在分析，請等它完成。' }
@@ -912,12 +885,7 @@ route('POST', '/api/videos/:id/learn', async (req, p) => {
   const id = `${title.slice(0, 30)}-${Date.now().toString(36)}`, dir = insideStyles(id)
   fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(insideVideos(vid, 'video.mp4'), path.join(dir, 'source.mp4'))
   styleMeta(id, { title, addedAt: new Date().toISOString(), fromVideo: vid })
-  analyzeStyle(id, async () => {
-    styleAI.add(id); styleMeta(id, { aiState: 'running', aiError: null })
-    const r = await describeStyle(id, b.provider).catch((e) => ({ ok: false, error: String(e.message || e) }))
-    styleAI.delete(id)
-    if (fs.existsSync(dir)) styleMeta(id, { aiState: null, aiError: r.ok ? null : r.error })
-  })
+  analyzeStyle(id)
   return { ok: true, id }
 })
 route('DELETE', '/api/styles/:id', async (req, p) => {

@@ -14,8 +14,7 @@ import { FootageJobs } from './footage'
 export type Video = { id: string; title: string; style: string; duration: number | null; width: number | null; height: number | null; size: number | null; source: string; note: string; addedAt: string | null; poster: boolean; redo?: boolean }
 type Facts = { duration: number; width: number; height: number; fps: number; orientation: string; hasAudio: boolean; cuts: number; avgShot: number | null; palette?: string[]; tempoGuess?: number; loudnessSpread?: number; lines?: number; avgLine?: number; speechRatio?: number; charsPerSec?: number }
 type StyleCard = { id: string; title: string; status: 'running' | 'ready' | 'error'; step: string | null; error: string | null; facts: Facts | null; transcript: { t: number; text: string }[]; rhythm: string[]; unknown: string[]; sheet: boolean
-  method?: string | null; kind?: 'stage' | 'promo' | 'news' | 'host' | null; demo?: string | null; demoVideo?: string | null; demoPoster?: boolean; fromVideo?: string | null; aiState?: string | null; aiError?: string | null
-  ai: { pro?: { aspect: string; seen: string; guess: string; improve: string }[]; makePrompt?: string; name: string; oneLine: string; observed: string[]; inferred: string[]; rules: string[]; components: string[]; goodFor: string[] } | null }
+  method?: string | null; kind?: 'stage' | 'promo' | 'news' | 'host' | null; demo?: string | null; demoVideo?: string | null; demoPoster?: boolean; fromVideo?: string | null
 const vsrc = (v: Video, f: string) => `/videos/${encodeURIComponent(v.id)}/${f}`
 const ssrc = (s: StyleCard, f: string) => `/styles/${encodeURIComponent(s.id)}/${f}`
 const secs = (n: number | null | undefined) => (n == null ? '—' : n >= 60 ? `${Math.floor(n / 60)} 分 ${Math.round(n % 60)} 秒` : `${Math.round(n)} 秒`)
@@ -42,7 +41,7 @@ export function VideoCard({ v, onDelete, onLearn, learned }: { v: Video; onDelet
         <div className="row">
           <HowButton k={'video:' + v.id} title={v.title}><VideoWork id={v.id} src={vsrc(v, 'video.mp4')} fallbackTitle={v.title} /></HowButton>
           <a className="btn small ghost" href={vsrc(v, 'video.mp4') + '?download'}>下載 MP4</a>
-          {onLearn && <button className="btn small" onClick={onLearn} disabled={learned}>{learned ? '已學成風格' : '🎓 學成風格＋專業分析'}</button>}
+          {onLearn && <button className="btn small" onClick={onLearn} disabled={learned}>{learned ? '已學成風格' : '🎓 學成風格'}</button>}
           {onDelete && <button className="link danger" onClick={onDelete}>丟到回收筒</button>}
         </div>
       </div>
@@ -66,19 +65,9 @@ function StyleView({ s, onChange, say, provider, onStart }: { s: StyleCard; onCh
   const f = s.facts
   const remove = async () => { if (!confirm(`要把「${s.title}」丟到資源回收筒嗎？（清空回收筒前都找得回來）`)) return; await api(`/styles/${encodeURIComponent(s.id)}`, { method: 'DELETE' }); onChange() }
   const retry = async () => { const r = await api(`/styles/${encodeURIComponent(s.id)}/retry`, { body: {} }); if (!r.ok) setErr(r.error); onChange() }
-  const aiName = provider === 'codex' ? 'Codex' : 'Claude'
-  const [asking, setAsking] = useState(false)
-  const describe = async () => {
-    if (!confirm(`要請 ${aiName} 做專業分析嗎？\n會把這支影片的關鍵畫面總表（一張圖）和這台電腦量到的數字交給 ${aiName}，呼叫 1 次。影片檔本身不會上傳。`)) return
-    setAsking(true); setErr(null)
-    const r = await api(`/styles/${encodeURIComponent(s.id)}/describe`, { body: { consent: true, provider } })
-    setAsking(false)
-    if (!r.ok) setErr(r.error); else say('分析好了～規則和提示詞在「剪法紀錄」裡')
-    onChange()
-  }
   return (
     <section className="stylecard">
-      <header><div><b>{s.method || s.ai?.name || s.title}</b>{f && <small>{f.orientation}</small>}</div>
+      <header><div><b>{s.method || s.title}</b>{f && <small>{f.orientation}</small>}</div>
         <button className="link danger" onClick={remove} disabled={s.status === 'running'}>丟到回收筒</button></header>
       {s.status === 'running' && <ol className="steps">{STEPS.map((x, i) => { const at = STEPS.indexOf(s.step || ''); return <li key={x} className={i < at ? 'done' : i === at ? 'now' : 'todo'}><i />{x}</li> })}</ol>}
       {s.status === 'error' && <div className="row"><p className="err">{s.error}</p><button className="btn small" onClick={retry}>重試</button></div>}
@@ -88,11 +77,6 @@ function StyleView({ s, onChange, say, provider, onStart }: { s: StyleCard; onCh
           : <div className="demo-empty"><b>🎬 這裡會放範例影片</b><small>這個剪法還沒有範例影片。在下面打一句主題、按「用這個剪法做一支」，做好的影片會放在「成果展示 → 影片」，可以先看那支當範例。</small></div>}
         <div className="row"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="打一句主題，例如：社團招新" style={{ flex: 1 }} /><label className="field" style={{ minWidth: 0 }}>大約多長（秒）<input type="number" min={10} max={300} step={5} value={secs} onChange={(e) => setSecs(Number(e.target.value))} style={{ width: 90 }} /></label><button className="btn small" onClick={make} disabled={busy || !topic.trim()}>{busy ? '開始中…' : '用這個剪法做一支'}</button></div>
       </>}
-      {/* a cut learned from a dropped-in video has only this PC's numbers until the user asks the AI to turn them into rules */}
-      {s.status === 'ready' && f && !s.ai && s.aiState !== 'running' && <div className="row wrap">
-        {asking ? <span className="hint">{`${aiName} 正在看關鍵畫面、寫成照著做的規則…`}</span>
-          : <button className="btn small" onClick={describe}>請 AI 做專業分析</button>}
-        <small className="hint">{`把關鍵畫面總表和量到的數字交給 ${aiName}（呼叫 1 次），整理成照著剪的規則和提示詞。`}</small></div>}
       {s.status === 'ready' && f && <details><summary className="hint">剪法紀錄</summary>
         {/* never show pictures from someone else's video: only from our own works */}
         {s.sheet && (s.demo || s.fromVideo) && <img className="sheet" src={ssrc(s, 'sheet.jpg')} alt="關鍵畫面總表" />}
@@ -105,17 +89,6 @@ function StyleView({ s, onChange, say, provider, onStart }: { s: StyleCard; onCh
         </div>
         {s.rhythm.length > 0 && <ul className="buse">{s.rhythm.map((r, i) => <li key={i}>{r}</li>)}</ul>}
         {s.unknown.length > 0 && <p className="hint">量不到的：{s.unknown.join('；')}</p>}
-        {s.aiState === 'running' && <p className="hint">AI 正在做專業分析…</p>}
-        {s.aiError && !s.ai && <p className="err">{s.aiError}</p>}
-        {s.ai ? <div className="aistyle">
-          <p className="bwhat">「{s.ai.oneLine}」</p>
-          {s.ai.pro && s.ai.pro.length > 0 && <><h4>全方面專業分析</h4><div className="prolist">{s.ai.pro.map((x) => <div key={x.aspect}><b>{x.aspect}</b><p><em>看到的</em>{x.seen}</p><p><em>推測</em>{x.guess}</p><p><em>可改進</em>{x.improve}</p></div>)}</div></>}
-          {s.ai.makePrompt && <><h4>做同款影片的提示詞</h4><p className="makeprompt" data-noi18n>{s.ai.makePrompt}</p></>}
-          <h4>照著做的規則</h4><ul className="buse">{s.ai.rules.map((r, i) => <li key={i}>{r}</li>)}</ul>
-          {s.ai.components?.length > 0 && <><h4>常用的畫面元件</h4><div className="chips">{s.ai.components.map((c) => <span key={c} className="chip">{c}</span>)}</div></>}
-          <details className="hint"><summary>看得到的事實／AI 的推測</summary><b>事實：</b>{s.ai.observed.join('；')}<br /><b>推測：</b>{s.ai.inferred.join('；')}</details>
-          {s.ai.goodFor?.length > 0 && <p className="hint">適合拿來做：{s.ai.goodFor.join('、')}</p>}
-        </div> : null}
         {s.transcript.length > 0 && <details className="hint"><summary>逐字稿（{s.transcript.length} 句，本機語音辨識，可能有錯字）</summary>{s.transcript.map((x, i) => <div key={i}>{x.t}s　{x.text}</div>)}</details>}
         {err && <p className="err">{err}</p>}
       </details>}
@@ -243,7 +216,7 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
   const learn = useRef<HTMLInputElement>(null)
   const load = () => { api<Video[]>('/videos').then(setList).catch(() => setList([])); api<StyleCard[]>('/styles').then(setStyles).catch(() => {}); api<EditJob[]>('/edits').then(setEdits).catch(() => {}); api<Job[]>('/videos/jobs').then(setJobs).catch(() => {}) }
   useEffect(() => { load(); loadVoice() }, [])
-  const running = styles.some((s) => s.status === 'running' || s.aiState === 'running')
+  const running = styles.some((s) => s.status === 'running')
   const editingNow = edits.some((j) => j.status === 'running')
   const makingNow = jobs.some((j) => j.status === 'running')
   useEffect(() => { if (!running && !editingNow && !makingNow) return; const t = setInterval(load, 2000); return () => clearInterval(t) }, [running, editingNow, makingNow])
@@ -265,11 +238,11 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
     load(); say(kind === 'style' ? '我在電腦上一格一格看這支片，等我一下～' : '影片放好了，可以直接播放～')
   }
   const learnVideo = async (v: Video) => {
-    if (!confirm(`把「${v.title}」學成風格嗎？\n1. 先在這台電腦量剪法和節奏。\n2. 再把 16 張關鍵畫面、量到的數字和逐字稿交給 ${provider === 'codex' ? 'Codex（OpenAI）' : 'Claude（Anthropic）'} 雲端做專業分析（呼叫 AI 1 次，會用額度）。`)) return
+    if (!confirm(`把「${v.title}」學成風格嗎？\n在這台電腦量剪法和節奏（不呼叫 AI、不上傳）。`)) return
     setErr(null)
-    const r = await api(`/videos/${encodeURIComponent(v.id)}/learn`, { body: { consent: true, provider } })
+    const r = await api(`/videos/${encodeURIComponent(v.id)}/learn`, { body: {} })
     if (!r.ok) return setErr(r.error)
-    setTab('styles'); load(); say('我先量一量，再請 AI 做專業分析～')
+    setTab('styles'); load(); say('我先量一量～')
   }
   const removeVideo = async (v: Video) => {
     if (!confirm(`要把「${v.title}」丟到資源回收筒嗎？（清空回收筒前都找得回來）`)) return
@@ -305,7 +278,7 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'made', label: '做好的影片', count: shelf.length }, { key: 'styles', label: '學到的風格', count: styles.length }]}
         right={tab === 'made' && <button className="link" onClick={() => addVideo.current?.click()} disabled={!!busy}>＋ 放進做好的影片</button>} />
       {tab === 'styles'
-        ? (!styles.length ? <p className="hint">還沒有。在「做好的影片」按「學成風格＋專業分析」，或在上面按「學新的剪法」放一支別的影片。</p> : styles.map((s) => <StyleView key={s.id} s={s} onChange={load} say={say} provider={provider} onStart={composed} />))
+        ? (!styles.length ? <p className="hint">還沒有。在「做好的影片」按「學成風格」，或在上面按「學新的剪法」放一支別的影片。</p> : styles.map((s) => <StyleView key={s.id} s={s} onChange={load} say={say} provider={provider} onStart={composed} />))
         : (list === null ? <p className="hint">讀取中…</p> : !shelf.length ? <p className="hint">還沒有影片。在上面打一句話做一支，或放進一支做好的影片。</p> : <>
           {/* one shelf for everything finished: videos TRACE made or you added, and animation films, each tile tagged with its kind */}
           {shelf.filter((t) => t.key === open).map((t) => t.v ? <VideoCard key={t.key} v={t.v} onDelete={() => removeVideo(t.v!)} onLearn={() => learnVideo(t.v!)} learned={styles.some((s) => s.fromVideo === t.v!.id)} /> : <FilmGallery key={t.key} data={arc} only={t.key} reload={loadArc} />)}
