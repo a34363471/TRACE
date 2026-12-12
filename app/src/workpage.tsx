@@ -184,7 +184,7 @@ export function VideoWork({ id, src, fallbackTitle }: { id: string; src: string;
   if (err) return <p className="hint">{err}</p>
   if (!d) return <p className="hint">讀取中…</p>
   const media = <video controls preload="metadata" src={src} />
-  if (d.edit) return <EditWork d={d} media={media} fallbackTitle={fallbackTitle} />
+  if (d.edit) return <EditWork id={id} d={d} media={media} fallbackTitle={fallbackTitle} />
   const sc = d.script
   const rows: any[] = sc?.lines || sc?.sections || []
   const isPromo = !!sc?.sections
@@ -222,7 +222,7 @@ export function VideoWork({ id, src, fallbackTitle }: { id: string; src: string;
 }
 
 /** A 剪片 result, from what its job recorded: the clips, the cut style, the music and any AI picks. */
-function EditWork({ d, media, fallbackTitle }: { d: VideoWorkData; media: ReactNode; fallbackTitle: string }) {
+function EditWork({ id, d, media, fallbackTitle }: { id: string; d: VideoWorkData; media: ReactNode; fallbackTitle: string }) {
   const e = d.edit!, o = e.opts || {}
   const mode = EDIT_MODE[o.mode] || o.mode || '沒有記錄'
   const music = MUSIC[o.music] || (o.music ? o.music : '沒有記錄')
@@ -242,6 +242,7 @@ function EditWork({ d, media, fallbackTitle }: { d: VideoWorkData; media: ReactN
     media={media}
     steps={steps}
     prompts={prompts}
+    extra={<WorkLearn id={id} />}
     facts={[['剪法', mode], ['配樂', music], ['AI 挑段落', o.aiPick ? `是（${o.provider === 'codex' ? 'Codex' : 'Claude'}）` : '否'], ['素材', e.clips.length ? e.clips.join('、') : '沒有記錄']]}
   />
 }
