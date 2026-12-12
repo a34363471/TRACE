@@ -133,7 +133,7 @@ export function StickerWorkshop() {
     : panel === 'edit' ? <CharaForm edit={me} onCancel={() => setPanel('')} onDone={async (id, gone) => { setPanel(''); if (gone) setChar('trace'); else { setChar(id); load() } }} />
     : null
 
-  return <div className={'sstudio' + (drawer ? ' with-drawer' : '')}>
+  return <div className={'sstudio' + (drawer && panel !== 'chara' ? ' with-drawer' : '')}>
     <nav className="sshelf" aria-label="角色">
       {characters.map((c) => <button key={c.id} type="button" className={'swho' + (c.id === char && panel !== 'chara' ? ' on' : '')} aria-pressed={c.id === char && panel !== 'chara'} onClick={() => { setChar(c.id); if (panel !== 'new') setPanel(''); setMsg('') }}>
         {faceUrl(c) ? <img src={faceUrl(c)} alt="" /> : <span className="noface">?</span>}<span><b>{c.name}</b><small>{c.count} 張{c.referenceOk ? '' : '・缺參考圖'}</small></span></button>)}
@@ -142,7 +142,7 @@ export function StickerWorkshop() {
       <span className="shelf-tools"><button type="button" className="link" onClick={() => setPanel('edit')}>{me.builtin ? '改名字' : '改名字・換參考圖'}</button><HowButton key={char} k={'sticker:' + char} title={me.name}>{recipePage}</HowButton></span>
     </nav>
 
-    <section className="sboard">
+    {panel !== 'chara' && <section className="sboard">
       {!me.referenceOk && <p className="err">找不到 {me.name} 的參考圖（{me.reference}），沒有參考圖就畫不出同一個角色。{me.builtin ? '把那張圖放回去就好。' : '按「改名字・換參考圖」放一張新的。'}</p>}
       {old && <p className="err">{RESTART}</p>}
       {msg && <p className="hint">{msg}</p>}
@@ -176,8 +176,8 @@ export function StickerWorkshop() {
           <img src={archiveUrl(x.cover || x.pics[0].path)} alt="" /><b>{x.title}</b><small>{x.pics.length} 張</small></button>)}</div>
         {set && <SetView set={set} reload={loadSets} onOne={setOnePath} />}
       </>}
-    </section>
-    {drawer && <aside className="sdrawer">{drawer}</aside>}
+    </section>}
+    {drawer && <aside className="sdrawer" style={panel === 'chara' ? { maxWidth: 640 } : undefined}>{drawer}</aside>}
 
     {item && <ItemPop char={char} it={item} state={stateOf(item)} busy={run.running} onClose={() => setOpenItem('')} reload={load} setMsg={setMsg} />}
     {set && onePath && <SetPicPop set={set} path={onePath} onClose={() => setOnePath('')} reload={loadSets} setPath={setOnePath} />}
