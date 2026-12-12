@@ -338,6 +338,11 @@ function Outputs({ ctx }: { ctx: Ctx }) {
   const textArc = pick(['doc', 'pdf', 'play', 'text'], (g) => !isMaterialGroup(g), (f) => !isDeckHtml(f))
   const musArc = pick(['music'])
   const vidArc = pick(['video'], (g) => !isFilmGroup(g))
+  const deckItems = [
+    ...(decks || []).filter((d) => d.finals.length).map((d) => ({ t: d.addedAt || '', node: <DeckGallery key={'d:' + d.id} ctx={ctx} decks={[d]} /> })),
+    ...(slidesArc ? slidesArc.groups : []).map((g) => ({ t: g.files.reduce((a, f) => ((f as { changed?: string }).changed || '') > a ? (f as { changed?: string }).changed || '' : a, ''),
+      node: <ArchiveList key={'a:' + g.name} data={{ ...slidesArc!, groups: [g] }} hideHint reload={() => api<Archive>('/archive').then(setArchive)} /> })),
+  ].sort((a, b) => b.t.localeCompare(a.t))
   const n = (a: Archive | null) => (a ? a.groups.reduce((k, g) => k + g.files.length, 0) : 0)
   return (
     <div>
@@ -346,8 +351,10 @@ function Outputs({ ctx }: { ctx: Ctx }) {
         { key: 'music', label: '音樂', count: (count('music') ?? 0) + n(musArc) + TRACKS.length + SAMPLE_COUNT }, { key: 'images', label: '圖片', count: (count('image') ?? 0) + n(imgArc) }, { key: 'stickers', label: '貼圖', count: charas ? charas.reduce((k, c) => k + (c.count || 0), 0) : undefined }, { key: 'materials', label: '素材', count: n(matArc) },
         { key: 'voices', label: '聲音', count: (voiceList?.length ?? 0) + (count('speak', 'transcribe') ?? 0) },
         { key: 'text', label: '報告與文字', count: list.length + n(textArc) }]} />
-      {tab === 'decks' && (decks ? <DeckGallery ctx={ctx} decks={decks} /> : <p className="hint">讀取中…</p>)}
-      {tab === 'decks' && n(slidesArc) > 0 && <ArchiveList data={slidesArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
+      {/* decks made in the app and decks made by hand sit in one list, newest first */}
+      {tab === 'decks' && (!decks ? <p className="hint">讀取中…</p> : !deckItems.length ? <DeckGallery ctx={ctx} decks={[]} /> : <>
+        <p className="hint">最新的在最上面。「打開」在 TRACE 裡看；「丟到回收筒」前會先問。</p>
+        {deckItems.map((x) => x.node)}</>)}
       {tab === 'videos' && (!videos ? <p className="hint">讀取中…</p> : !videos.length ? <Empty icon="video">還沒有影片。<button className="link" onClick={() => ctx.open('videos')}>去做影片 →</button></Empty> : <Cinema list={videos.map((v) => ({ key: v.id, title: v.title, src: `/videos/${encodeURIComponent(v.id)}/video.mp4`, poster: v.poster ? `/videos/${encodeURIComponent(v.id)}/poster.jpg` : undefined,
         info: `${v.duration ? `${Math.round(v.duration)} 秒` : ''}${v.source === 'generated' ? '・TRACE 產生' : '・放進來的影片'}`, note: v.note,
         // the settings it was made with are read here, in the app; nothing is made again unless the file is gone

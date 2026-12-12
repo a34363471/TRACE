@@ -29,7 +29,7 @@ function DeckMini({ url, page }: { url: string; page: number }) {
 }
 
 /** Works already sitting in the 成果 folder: played or downloaded straight from there. */
-export function ArchiveList({ data, reload }: { data: Archive | null; reload?: () => void }) {
+export function ArchiveList({ data, reload, hideHint }: { data: Archive | null; reload?: () => void; hideHint?: boolean }) {
   const [playing, setPlaying] = useState('')
   const [view, setView] = useState<{ name: string; url: string } | null>(null)
   const [msg, setMsg] = useState('')
@@ -52,7 +52,7 @@ export function ArchiveList({ data, reload }: { data: Archive | null; reload?: (
   if (!data) return <p className="hint">讀取中…</p>
   if (!data.groups.length) return <p className="hint">{data.found ? '成果資料夾裡還沒有可以看的檔案。' : '這台電腦找不到成果資料夾。'}</p>
   return <div className="archive">
-    <p className="hint">這些是做好的檔案（我的檔案／4_做好的作品）。按「打開」在 TRACE 裡看；「丟到回收筒」前會先問。</p>
+    {!hideHint && <p className="hint">這些是做好的檔案（我的檔案／4_做好的作品）。按「打開」在 TRACE 裡看；「丟到回收筒」前會先問。</p>}
     {msg && <p className="hint">{msg}</p>}
     {view && createPortal(<div className="sgal" onClick={() => setView(null)}><div className="sgal-box viewer" onClick={(e) => e.stopPropagation()}>
       <header className="sgal-top"><div><b>{view.name}</b></div><button className="btn small ghost" onClick={() => setView(null)}>關閉</button></header>
