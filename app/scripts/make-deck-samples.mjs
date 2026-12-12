@@ -18,13 +18,13 @@ const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'publi
 // one fixed story: a student proposal, every number marked as an example. Talk pages and report pages together,
 // so a sample shows what a whole deck in that style looks like (10 pages).
 const TALK = {
-  title: '二手書，再讀一次',
+  title: '一間小屋，做完作品',
   slides: [
-    { layout: 'cover', title: '二手書，再讀一次', subtitle: '校園二手書交換平台提案', note: '風格樣張・內容和數字都是示意', glyph: '書' },
-    { layout: 'statement', lines: ['每學期買的課本', '{一半}只翻過三次'], chips: ['課本', '筆記', '考古題'], conclusion: '書沒有壞，只是沒人接手', note: '示意情境，不是調查結果', pace: 'slow' },
-    { layout: 'bars', highlight: { value: '71%', label: '想買二手' }, items: [{ label: '想賣舊書', value: 62, display: '62%' }, { label: '想買二手', value: 71, display: '71%' }, { label: '知道管道', value: 18, display: '18%' }], conclusion: '想交換的人多，{管道}卻很少', source: '示意數字，不是真實調查' },
-    { layout: 'pillars', title: '平台怎麼運作', items: [{ glyph: '拍', title: '拍照上架', desc: '拍封面、填課名\n30 秒完成' }, { glyph: '配', title: '同課配對', desc: '依課號找到\n下學期要用的人' }, { glyph: '取', title: '櫃台面交', desc: '圖書館代收\n不用約時間' }], note: '示意流程', pace: 'snappy' },
-    { layout: 'closing', lines: ['下一個讀它的人', '{就在隔壁班}'], thanks: '謝謝聆聽', sources: '本簡報數據皆為示意' },
+    { layout: 'cover', title: '一間小屋，做完作品', subtitle: 'TRACE 專題成果發表', note: '風格樣張・內容和數字都是示意', glyph: '創' },
+    { layout: 'statement', lines: ['做一份簡報', '要開{三個}不同的工具'], chips: ['簡報', '報告', '影片'], conclusion: '工具很多，做法卻沒留下來', note: '示意情境，不是調查結果', pace: 'slow' },
+    { layout: 'bars', highlight: { value: '71%', label: '想要一站完成' }, items: [{ label: '常用 AI 做作業', value: 62, display: '62%' }, { label: '想要一站完成', value: 71, display: '71%' }, { label: '會留下做法', value: 18, display: '18%' }], conclusion: '想省事的人多，{留下做法}的很少', source: '示意數字，不是真實調查' },
+    { layout: 'pillars', title: '小屋怎麼運作', items: [{ glyph: '輸', title: '輸入需求', desc: '主題、對象、目標\n一次寫清楚' }, { glyph: '綱', title: '先看大綱', desc: '同意之後\n才寫全文' }, { glyph: '學', title: '越用越準', desc: '好壞回饋\n記進招式庫' }], note: '示意流程', pace: 'snappy' },
+    { layout: 'closing', lines: ['下一份作品', '{從小屋開始}'], thanks: '謝謝聆聽', sources: '本簡報數據皆為示意' },
   ],
 }
 const [cover, statement, bars, pillars, closing] = TALK.slides
@@ -43,8 +43,8 @@ async function main() {
     const page = await browser.newPage()
     await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 0.4 }) // a 768×432 picture
     for (const st of STYLES) {
-      const d = directionFor(st.id, '書')
-      const deck = { title: `${script.title}（${st.name}）`, family: d.family, style: st.id, theme: d.theme, slides: script.slides.map((s, k) => (k === 0 ? { ...s, glyph: '書' } : s)) }
+      const d = directionFor(st.id, '創')
+      const deck = { title: `${script.title}（${st.name}）`, family: d.family, style: st.id, theme: d.theme, slides: script.slides.map((s, k) => (k === 0 ? { ...s, glyph: '創' } : s)) }
       const L = layoutDeck(deck)
       const html = renderHTML(deck, L.slides, L.ctx)
       const qa = await checkDeck(html, L.slides.length)
