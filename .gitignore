@@ -35,3 +35,7 @@ auth.json
 
 # local preview config holds this PC's paths
 .claude/launch.json
+
+# Python bytecode cache (made automatically when a script runs)
+__pycache__/
+*.pyc
