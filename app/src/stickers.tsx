@@ -34,12 +34,6 @@ const prefixOf = (c: { id: string; name: string }) => (c.id === 'trace' ? 'TRACE
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const shortDate = (iso: string) => { const d = new Date(iso); return iso && !isNaN(+d) ? `${d.getMonth() + 1}/${d.getDate()}` : '' }
 
-// one-click ideas: [button, what the character does, words on the sticker]
-const IDEAS: [string, string, string][] = [
-  ['👋 打招呼', '開心地揮手打招呼', '嗨'], ['🙏 謝謝', '雙手合十，微微鞠躬道謝', '謝謝'], ['💪 加油', '握拳舉高，幫人加油', '加油'],
-  ['😴 晚安', '抱著枕頭，打一個大哈欠', '晚安'], ['👌 OK', '比出 OK 手勢，眨一隻眼睛', 'OK'], ['😭 哭哭', '坐在地上大哭，眼淚噴出來', '哭哭'],
-  ['🎉 恭喜', '雙手撒彩帶慶祝', '恭喜'], ['🙇 對不起', '低頭鞠躬道歉', '對不起'], ['❓ 蛤？', '歪著頭，一臉疑惑', '蛤？'], ['🍜 吃飯了沒', '捧著一碗熱騰騰的麵', '吃飯了沒'],
-]
 const EMPTY = { action: '', expression: '', caption: '', pack: '' }
 
 const readPicture = (f: File) => new Promise<string>((ok, bad) => {
@@ -141,9 +135,9 @@ export function StickerWorkshop() {
 
   return <div className={'sstudio' + (drawer ? ' with-drawer' : '')}>
     <nav className="sshelf" aria-label="角色">
-      {characters.map((c) => <button key={c.id} type="button" className={'swho' + (c.id === char ? ' on' : '')} onClick={() => { setChar(c.id); if (panel !== 'new') setPanel(''); setMsg('') }}>
+      {characters.map((c) => <button key={c.id} type="button" className={'swho' + (c.id === char && panel !== 'chara' ? ' on' : '')} aria-pressed={c.id === char && panel !== 'chara'} onClick={() => { setChar(c.id); if (panel !== 'new') setPanel(''); setMsg('') }}>
         {faceUrl(c) ? <img src={faceUrl(c)} alt="" /> : <span className="noface">?</span>}<span><b>{c.name}</b><small>{c.count} 張{c.referenceOk ? '' : '・缺參考圖'}</small></span></button>)}
-      <button type="button" className={'swho add' + (panel === 'chara' ? ' on' : '')} onClick={() => { setPanel('chara'); setMsg('') }}>＋ 新角色</button>
+      <button type="button" className={'swho add' + (panel === 'chara' ? ' on' : '')} aria-pressed={panel === 'chara'} onClick={() => { setPanel('chara'); setMsg('') }}>＋ 新角色</button>
       <span style={{ flex: 1 }} />
       <span className="shelf-tools"><button type="button" className="link" onClick={() => setPanel('edit')}>{me.builtin ? '改名字' : '改名字・換參考圖'}</button><HowButton key={char} k={'sticker:' + char} title={me.name}>{recipePage}</HowButton></span>
     </nav>
@@ -172,7 +166,7 @@ export function StickerWorkshop() {
           </div>
         })}
       </div>
-      {!wall.length && <p className="hint">{me.name} 還沒有貼圖。按「＋ 做一張新貼圖」，點一個靈感就可以開始。</p>}
+      {!wall.length && <p className="hint">{me.name} 還沒有貼圖。按「＋ 做一張新貼圖」，寫他在做什麼就可以開始。</p>}
       {picked.length > 0 && <div className="stray"><b>已勾選 {picked.length} 張</b><small className="hint">勾好想放在一起的，收成一組（像 LINE 貼圖一整組），會存到「我的檔案／4_做好的作品」。有寫字的會把字加上去。</small>
         <span style={{ flex: 1 }} /><button type="button" className="btn small ghost" onClick={() => setPicked([])}>取消勾選</button><button type="button" className="btn" disabled={busy || run.running} onClick={makeSet}>收成一組</button></div>}
 
@@ -193,13 +187,12 @@ export function StickerWorkshop() {
 function NewSticker({ me, form, setForm, pack, busy, onGo, onCancel, onAsk }: { me: Chara; form: typeof EMPTY; setForm: (f: typeof EMPTY) => void
   pack: Item[]; busy: boolean; onGo: () => void; onCancel: () => void; onAsk: () => void }) {
   return <div className="snew">
-    <div className="snew-head">{me.referenceOk ? <img src={refUrl(me.id)} alt="" /> : <span className="noface">?</span>}<div><small className="hint">做一張新貼圖・畫 {me.name}</small><h4>他在做什麼？點一個就好</h4></div>
+    <div className="snew-head">{me.referenceOk ? <img src={refUrl(me.id)} alt="" /> : <span className="noface">?</span>}<div><small className="hint">做一張新貼圖・畫 {me.name}</small><h4>他在做什麼？寫一句就好</h4></div>
       <button type="button" className="x" onClick={onCancel} aria-label="關掉">✕</button></div>
     <div className="ideas-grid">
-      {IDEAS.map(([l, a, c]) => <button key={l} type="button" className={'idea' + (form.action === a ? ' on' : '')} onClick={() => setForm({ ...EMPTY, action: a, caption: c })}>{l}</button>)}
       <button type="button" className="idea ask" onClick={onAsk}>🔍 問問現在流行什麼<small>（到問答查，查完直接帶回來）</small></button>
     </div>
-    <label className="field">他在做什麼<input maxLength={160} value={form.action} placeholder="點上面的靈感，或自己寫：抱著一大杯珍珠奶茶，開心地喝" onChange={(e) => setForm({ ...form, action: e.target.value })} /></label>
+    <label className="field">他在做什麼<input maxLength={160} value={form.action} placeholder="例如：抱著一大杯珍珠奶茶，開心地喝" onChange={(e) => setForm({ ...form, action: e.target.value })} /></label>
     <label className="field">貼圖上的字<small className="hint">（可以不寫）</small><input maxLength={20} value={form.caption} placeholder="例如：續命中" onChange={(e) => setForm({ ...form, caption: e.target.value })} /></label>
     <details className="more" open={!!form.expression}><summary className="link">再細一點（表情）</summary>
       <input maxLength={60} value={form.expression} placeholder="例如：眼睛瞇起來，很滿足" onChange={(e) => setForm({ ...form, expression: e.target.value })} /></details>
@@ -212,13 +205,15 @@ function NewSticker({ me, form, setForm, pack, busy, onGo, onCancel, onAsk }: { 
   </div>
 }
 
-/** a new character in three steps: a picture, a name, then one 打招呼 drawn to see whether it looks right */
+/** a new character in three steps: a picture, a name, then one sticker drawn to see whether it looks right */
 function NewChara({ onCancel, onMade, onDone }: { onCancel: () => void; onMade: (id: string) => void; onDone: () => void }) {
   const [step, setStep] = useState(1)
   const [image, setImage] = useState('')
   const [name, setName] = useState('')
   const [look, setLook] = useState('')
   const [style, setStyle] = useState('pixel')
+  const [action, setAction] = useState('')
+  const [caption, setCaption] = useState('')
   const [err, setErr] = useState('')
   const [made, setMade] = useState<{ id: string; sid: string } | null>(null)
   const [pic, setPic] = useState<{ status: string; at: string; seed: number | null; error: string } | null>(null)
@@ -239,13 +234,13 @@ function NewChara({ onCancel, onMade, onDone }: { onCancel: () => void; onMade: 
     const r = await api<{ ok: boolean; error?: string; id?: string }>('/stickers/character', { body: { name, look, style, image } })
     if (!r.ok) return setErr(r.error || '沒有建成。')
     onMade(r.id!)
-    const c = await api<{ ok: boolean; error?: string; id?: string }>('/stickers/custom', { body: { char: r.id, action: IDEAS[0][1], caption: IDEAS[0][2] } })
+    const c = await api<{ ok: boolean; error?: string; id?: string }>('/stickers/custom', { body: { char: r.id, action, caption } })
     if (c.ok) { const d = await api('/stickers/one', { body: { char: r.id, id: c.id, mode: 'new' } }); if (!d.ok) setErr(d.error) }
     setMade({ id: r.id!, sid: c.id || '' }); setStep(3)
   }
-  const dots = <div className="wsteps">{['放一張圖', '取名字', '試畫一張'].map((l, i) => <span key={l} className={step === i + 1 ? 'on' : step > i + 1 ? 'done' : ''}>{i + 1} {l}</span>)}</div>
+  const dots = <div className="wsteps">{['放一張圖', '名字和動作', '試畫一張'].map((l, i) => <span key={l} className={step === i + 1 ? 'on' : step > i + 1 ? 'done' : ''}>{i + 1} {l}</span>)}</div>
   return <div className="snew">
-    <div className="snew-head"><div><small className="hint">新增角色</small><h4>{step === 1 ? '放一張他的圖' : step === 2 ? '幫他取名字' : '先畫一張看看像不像'}</h4></div><button type="button" className="x" onClick={step === 3 ? onDone : onCancel} aria-label="關掉">✕</button></div>
+    <div className="snew-head"><div><small className="hint">新增角色</small><h4>{step === 1 ? '放一張他的圖' : step === 2 ? '取名字，寫他在做什麼' : '先畫一張看看像不像'}</h4></div><button type="button" className="x" onClick={step === 3 ? onDone : onCancel} aria-label="關掉">✕</button></div>
     {dots}
     {step === 1 && <label className="sdrop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]) }}>
       <span className="noface big">＋</span><b>把角色的圖拖進來，或點這裡選</b>
@@ -253,22 +248,25 @@ function NewChara({ onCancel, onMade, onDone }: { onCancel: () => void; onMade: 
       <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>}
     {step === 2 && <>
       <img className="wpic" src={image} alt="參考圖" />
-      <label className="field">角色名字<input autoFocus maxLength={20} value={name} placeholder="例如：小黑、我家的貓、社團吉祥物" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) create() }} /></label>
+      <label className="field">角色名字<input autoFocus maxLength={20} value={name} placeholder="例如：小黑、我家的貓、社團吉祥物" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() && action.trim()) create() }} /></label>
+      <label className="field">他在做什麼<input maxLength={160} value={action} placeholder="例如：抱著一大杯珍珠奶茶，開心地喝" onChange={(e) => setAction(e.target.value)} /></label>
+      <label className="field">貼圖上的字<small className="hint">（可以不寫）</small><input maxLength={20} value={caption} placeholder="例如：續命中" onChange={(e) => setCaption(e.target.value)} /></label>
+      <small className="hint">畫法（固定開頭、像素風、參考圖）會照 TRACE 小助手原本的做法自動套用，你只要寫新的動作。</small>
       <details className="more"><summary className="link">進階（可以不填）</summary>
         <div className="field">畫風<div className="chips">
           <button type="button" className={'chip pickable' + (style === 'pixel' ? ' on' : '')} onClick={() => setStyle('pixel')}>像素風（和 TRACE 一樣）</button>
           <button type="button" className={'chip pickable' + (style === 'own' ? ' on' : '')} onClick={() => setStyle('own')}>照參考圖原本的畫風</button></div></div>
         <label className="field">長相重點<textarea rows={2} maxLength={200} value={look} placeholder="例如：黑色短髮，米白色連帽外套，深藍長褲" onChange={(e) => setLook(e.target.value)} /></label></details>
-      <div className="row"><button type="button" className="btn big" disabled={!name.trim()} onClick={create}>建立，畫一張打招呼</button><button type="button" className="link" onClick={() => setStep(1)}>換一張圖</button></div>
+      <div className="row"><button type="button" className="btn big" disabled={!name.trim() || !action.trim()} onClick={create}>建立，開始畫</button><button type="button" className="link" onClick={() => setStep(1)}>換一張圖</button></div>
     </>}
     {step === 3 && made && <>
-      {pic?.status === 'ready' ? <img className="wpic" src={stickerUrl(made.id, made.sid, `${pic.seed}-${pic.at}`)} alt="打招呼" />
+      {pic?.status === 'ready' ? <img className="wpic" src={stickerUrl(made.id, made.sid, `${pic.seed}-${pic.at}`)} alt={caption || action} />
         : <div className="wpic sstate">{pic?.status === 'error' ? '沒畫成' : '畫畫中…'}</div>}
       {pic?.status === 'ready' ? <><p>像不像？</p><div className="row"><button type="button" className="btn" onClick={onDone}>像，開始做貼圖</button>
         <button type="button" className="btn ghost" onClick={async () => { await api('/stickers/drop', { body: { char: made.id, id: made.sid } }); setMade(null); setPic(null); setStep(1); setImage('') }}>不像，換一張圖</button></div>
         <small className="hint">不像的話，換一張更清楚、背景更單純的圖，或在「進階」寫長相重點。</small></>
         : pic?.status === 'error' ? <><p className="err">{pic.error}</p><button type="button" className="btn ghost" onClick={onDone}>先關掉，之後再畫</button></>
-        : <p className="hint">角色建好了！正在畫第一張「打招呼」，大約幾十秒。可以先關掉，畫好會出現在貼圖牆。</p>}
+        : <p className="hint">角色建好了！正在畫第一張貼圖，大約幾十秒。可以先關掉，畫好會出現在貼圖牆。</p>}
     </>}
     {err && <p className="err">{err}</p>}
   </div>
@@ -315,7 +313,7 @@ function CharaForm({ edit, onCancel, onDone }: { edit?: Chara; onCancel: () => v
       <div className="row"><button type="button" className="btn" disabled={busy || !name.trim() || (!edit && !image)} onClick={save}>{edit ? '儲存' : '建立角色'}</button>
         <button type="button" className="btn ghost" onClick={onCancel}>取消</button>
         {edit && own && <button type="button" className="link danger" onClick={remove}>刪掉這個角色</button>}</div>
-      {!edit && <p className="hint">參考圖只存在這台電腦，不會上傳。建好之後先畫一張「打招呼」，像就留著，不像就換一張參考圖。</p>}
+      {!edit && <p className="hint">參考圖只存在這台電腦，不會上傳。建好之後先畫你寫的那一張，像就留著，不像就換一張參考圖。</p>}
     </div>
     {own && <label className="snew-side sdrop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]) }}>
       {preview ? <img src={preview} alt="參考圖" /> : <span className="noface big">＋</span>}
