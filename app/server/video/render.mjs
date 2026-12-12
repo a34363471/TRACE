@@ -9,10 +9,11 @@ import { findBrowser } from '../deck/qa.mjs'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
 /** Build the page for one video: stage.html with the data inlined (the host image is embedded so the page needs no files). */
-export function buildStage(data, hostPng) {
+export function buildStage(data, hostPng, picFiles = {}) {
   const html = fs.readFileSync(path.join(HERE, 'stage.html'), 'utf8')
   const host = hostPng && fs.existsSync(hostPng) ? 'data:image/png;base64,' + fs.readFileSync(hostPng).toString('base64') : ''
-  const json = JSON.stringify({ ...data, host }).replace(/</g, '\\u003c')
+  const pics = Object.fromEntries(Object.entries(picFiles).filter(([, f]) => fs.existsSync(f)).map(([k, f]) => [k, 'data:image/png;base64,' + fs.readFileSync(f).toString('base64')]))
+  const json = JSON.stringify({ ...data, host, pics }).replace(/</g, '\\u003c')
   return html.slice(0, html.indexOf('/*DATA*/')) + json + html.slice(html.indexOf('/*END*/') + 7)
 }
 
@@ -32,11 +33,21 @@ async function openStage(htmlFile, w, h) {
 export async function renderStills(htmlFile, w, h, times, outDir) {
   const { browser, page } = await openStage(htmlFile, w, h)
   try {
-    const out = []
+    const out = []; out.captions = []
     for (const t of times) {
       await page.evaluate((x) => window.render(x), t)
       const f = path.join(outDir, `still_${t.toFixed(2).padStart(6, '0')}.jpg`)
       await page.screenshot({ path: f, type: 'jpeg', quality: 85 }); out.push(f)
+      // is every visible caption / headline fully inside the frame? (measured, for the automatic check)
+      const m = await page.evaluate((W, H) => {
+        const shown = (e) => e && getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity > 0.05
+        const content = [...document.querySelectorAll('.beat')].filter((b) => b.style.display !== 'none').flatMap((b) => [...b.querySelectorAll('[data-at]')]).filter((e) => shown(e) && e.textContent.trim() && !e.classList.contains('row') && !e.classList.contains('col'))
+        const els = [...['cap', 'hl', 'head'].map((id) => document.getElementById(id)).filter((e) => shown(e) && e.textContent.trim()), ...content]
+        if (!els.length) return null
+        // text boxes must not overflow their own width; every element must sit inside the frame
+        return els.every((e) => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1 && (content.includes(e) || e.scrollWidth <= e.clientWidth + 2) })
+      }, w, h).catch(() => null)
+      if (m !== null) out.captions.push({ t, inside: m })
     }
     return out
   } finally { await browser.close() }

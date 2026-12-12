@@ -2,6 +2,7 @@
 // as a tag, the prompt printed on a card). Only what TRACE really recorded is shown; a missing record says so.
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
+import { WorkLearn } from './techlib'
 import { downloadText, recipeMarkdown } from './anim'
 import type { Board } from './anim'
 import type { ToolWork } from './gallery'
@@ -209,8 +210,8 @@ export function VideoWork({ id, src, fallbackTitle }: { id: string; src: string;
     note={!b ? '這支影片是舊版做的或是放進來的，沒有記下當時的設定和逐句稿，所以只能看成品。' : undefined}
     steps={steps}
     emptySteps={!sc && b ? '逐句稿沒有留下來。' : undefined}
-    extra={d.stills.length > 0 && <section className="wp-section"><h4>畫面截圖<small>（做的時候拍下來檢查用，不是每一步的對應）</small></h4>
-      <div className="wp-stills">{d.stills.map((s) => <img key={s} src={s} alt="" loading="lazy" />)}</div></section>}
+    extra={<>{b && <WorkLearn id={id} />}{d.stills.length > 0 && <section className="wp-section"><h4>畫面截圖<small>（做的時候拍下來檢查用，不是每一步的對應）</small></h4>
+      <div className="wp-stills">{d.stills.map((s) => <img key={s} src={s} alt="" loading="lazy" />)}</div></section>}</>}
     prompts={prompts}
     facts={[
       ...(b?.style ? [['風格', STYLE[b.style] || b.style] as Fact] : []),

@@ -26,7 +26,7 @@ type Ctx = { state: State | null; refresh: () => void; say: (t: string) => void;
 
 const ICON: Record<string, string> = { guide: 'books', decks: 'slides', videos: 'video', refs: 'import', knowledge: 'books', studio: 'slides', outputs: 'gallery', tools: 'sprout', today: 'report', settings: 'tea', chat: 'tea', look: 'gallery' }
 const TITLE: Record<PageKey, [string, string]> = {
-  refs: ['參考庫', '放進你喜歡的作品，讓 TRACE 分析它是怎麼做的'], knowledge: ['能做什麼', '做好的範例、剪輯手冊、AI 模型用法、這台電腦會的 Skill'],
+  refs: ['參考庫', '放進你喜歡的作品，讓 TRACE 分析它是怎麼做的'], knowledge: ['能做什麼', '做好的範例、招式庫、AI 模型用法、這台電腦會的 Skill'],
   guide: ['使用說明', '第一次用、要準備什麼、每個功能怎麼用'],
   videos: ['做影片', '做好的影片都在這裡，可以播放和下載'],
   decks: ['做簡報', '輸入主題、挑一個風格，做出可以播放的簡報和 PPTX'],
@@ -242,7 +242,7 @@ function Studio({ ctx }: { ctx: Ctx }) {
       {f.kind === '報告' && <div className="field">寫法
         <div className="seg">{([[false, '完整報告'], [true, '簡單作答（只回答題目）']] as const).map(([v, l]) => <button key={l} type="button" className={plain === v ? 'on' : ''} onClick={() => { setPlain(v); setOutline(null) }}>{l}</button>)}</div>
       </div>}
-      <label className="field">標題（可以不填）<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="例如：2026 手搖飲產業趨勢" /></label>
+      <label className="field">標題（可以不填）<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="例如：生成式 AI 在校園的應用" /></label>
       <label className="field">需求<textarea rows={4} value={f.brief} onChange={(e) => setF({ ...f, brief: e.target.value })} placeholder="想做給誰看？要講哪些重點？大概幾頁？風格？" /></label>
       {f.kind === '報告' && <ReportFromWord value={word} onChange={setWord} provider={f.provider} />}
       {f.kind === '報告' && <ReportSources value={src} onChange={setSrc} />}

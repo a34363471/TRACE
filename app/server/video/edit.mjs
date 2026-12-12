@@ -6,6 +6,7 @@
 // talk: silences and filler removed, captions burned in; optionally the AI reads ONLY the transcript text to pick key parts.
 import fs from 'node:fs'
 import path from 'node:path'
+import { autoCheck } from './autocheck.mjs'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { makeMusic, writeWav } from './music.mjs'
@@ -187,7 +188,7 @@ function reviewList(analysis) {
 
 const hasTitle = (m) => m.job.opts.mode === 'vlog' && !!m.title && m.title !== MODES.vlog
 
-export function makeEditJobs({ videosDir, runAI, usageFor, probe, styleShot, aceDir = () => process.env.TRACE_ACE_DIR || 'C:/AI/tools/ace-step' }) {
+export function makeEditJobs({ videosDir, runAI, usageFor, probe, styleShot, techniques = null, aceDir = () => process.env.TRACE_ACE_DIR || 'C:/AI/tools/ace-step' }) {
   const metaFile = (id) => path.join(videosDir, id, 'meta.json')
   const meta = (id) => readJSON(metaFile(id), {})
   const save = (id, patch) => { const m = meta(id); writeJSON(metaFile(id), { ...m, ...patch, job: { ...(m.job || {}), ...(patch.job || {}) } }) }
@@ -334,7 +335,16 @@ export function makeEditJobs({ videosDir, runAI, usageFor, probe, styleShot, ace
       const info = await probe(dir)
       const musicNote = o.music === 'ai' ? `AI 配樂「${MUSIC_STYLES[o.musicStyle]?.label || '自訂'}」（ACE-Step，在這台電腦生成）` : o.music === 'own' ? '配你放的音樂（拍點在這台電腦找的）' : o.music === 'synth' ? '背景音樂是 TRACE 用程式合成的' : '只有素材原本的聲音'
       const modeNote = o.mode === 'game' ? `${(meta(id).job.kills || []).length} 個擊殺，每段第一個擊殺對在重拍上${out.fps === 60 ? '・60fps' : ''}・沒有慢動作` : o.mode === 'vlog' ? `${analysis2.clips.length} 段素材用了 ${plan.segs.length} 段${plan.dropped ? `（拿掉 ${plan.dropped} 段幾乎一樣的畫面）` : ''}・長短鏡頭交錯・柔和轉場${hasTitle(meta(id)) ? '・開頭標題' : ''}` : `剪掉安靜和贅字${o.aiPick ? '・AI 只讀了逐字稿文字挑重點' : ''}${o.captions === true ? '・字幕是語音辨識的，可能有錯字' : '・沒有加字幕'}`
-      save(id, { ...info, title, size: fs.statSync(path.join(dir, 'video.mp4')).size, note: `幫我剪片・${modeNote}・${musicNote}`, job: { status: 'ready', step: null, progress: null, finishedAt: new Date().toISOString() } })
+      // automatic check on this PC, inside this same job (no AI)
+      job(id, { step: 'check', progress: '自動檢查成品（黑畫面、畫面停太久、音量）…' })
+      let check = null
+      try { check = await autoCheck({ video: path.join(dir, 'video.mp4'), duration: info.duration || plan.total }) } catch (e) { check = { checks: [], passed: 0, ran: 0, error: String(e.message || e) } }
+      try {
+        const extra = o.mode === 'game' ? ['rule:beat:kill-on-beat'] : o.mode === 'vlog' ? ['rule:beat:liveliest-part'] : []
+        techniques?.used(id, { kind: o.mode, title, recipe: [], acts: [], extra })
+        techniques?.checked(id, check)
+      } catch { /* the video is still fine */ }
+      save(id, { ...info, title, size: fs.statSync(path.join(dir, 'video.mp4')).size, note: `幫我剪片・${modeNote}・${musicNote}`, check, job: { status: 'ready', step: null, progress: null, finishedAt: new Date().toISOString() } })
       fs.rmSync(path.join(dir, 'work'), { recursive: true, force: true })
     } catch (e) {
       fs.rmSync(path.join(dir, 'video.part.mp4'), { force: true })

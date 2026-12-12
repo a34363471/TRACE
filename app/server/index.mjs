@@ -16,7 +16,7 @@ import { STYLES as DECK_STYLES, byId as deckStyle } from './deck/styles.mjs'
 import { FAMILIES as DECK_FAMILIES } from './deck/families.mjs'
 import { makeToolJobs } from './tools.mjs'
 import { askOnce, CHARACTER_OPENING } from './ask.mjs'
-import { makeStickers } from './stickers.mjs'
+import { makeStickers, ITEMS as STICKER_ITEMS } from './stickers.mjs'
 import { makeWorkNotes } from './worknotes.mjs'
 import { makeVoices } from './voices.mjs'
 import { makeExporter } from './export.mjs'
@@ -33,6 +33,7 @@ import { makeDeckJobs } from './deck/job.mjs'
 import { readDocx, reportFiles } from './report.mjs'
 import { modelList, modelTarget } from './models.mjs'
 import { makeTopicJobs } from './video/topic.mjs'
+import { makeTechniques, cutOf } from './techniques.mjs'
 import { makeFootageJobs, parseScript, LOOKS } from './video/footage.mjs'
 import { makeEditJobs, MODES as EDIT_MODES, MUSIC_STYLES } from './video/edit.mjs'
 
@@ -198,12 +199,49 @@ const insideStyles = (...parts) => { const f = path.resolve(STYLES_DIR, ...parts
 const readJ = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return d } }
 const styleMeta = (id, patch) => { const f = path.join(STYLES_DIR, id, 'meta.json'); const m = { ...readJ(f, {}), ...(patch || {}) }; if (patch) fs.writeFileSync(f, JSON.stringify(m, null, 2)); return m }
 let styleRunning = null
+const techniques = makeTechniques({ dataDir: DATA_DIR })
+// a newly learned style gets the closest renderer TRACE has, chosen from what was measured, so it can be used at once;
+// its own techniques then shape the script through the recipe card
+const KIND_METHOD = { stage: '一句一畫面講解', promo: '節拍卡點宣傳', news: '直式資訊解說', host: '主持人卡片' }
+function guessKind(st) {
+  const f = st?.facts || {}, ids = (st?.techniques || []).map((t) => t.id)
+  if (f.orientation !== '直式') return 'stage'
+  if (!f.lines || (f.speechRatio ?? 0) < 0.25) return 'promo' // little or no talking: a beat-cut promo
+  return ids.includes('title-bar') || ids.includes('pop-in') ? 'news' : 'host'
+}
+// styles learned before the 招式庫 existed kept only their measured numbers: rebuild the techniques those numbers
+// prove (the same rules breakdown.py uses), so nothing has to be guessed or re-analysed
+function techFromFacts(f = {}) {
+  const t = []
+  if (f.cuts && f.duration) { const avg = Math.round((f.duration / (f.cuts + 1)) * 100) / 100
+    t.push({ id: 'hard-cut', name: avg < 6 ? '硬切換畫面' : '少量硬切', kind: 'visual', sure: 'measured', what: `整個畫面直接換掉，平均 ${avg} 秒一次（共 ${f.cuts} 次）。`, params: { avgShot: avg }, at: (f.cutTimes || []).slice(0, 12).map((x) => Math.round(x * 100) / 100) }) }
+  if (f.charsPerSec && f.avgLine) t.push({ id: 'voice-pace', name: f.charsPerSec > 5.8 ? '快節奏口白' : '口白節奏', kind: 'sound', sure: 'measured', what: `旁白每秒約 ${f.charsPerSec} 個字，每句約 ${f.avgLine} 秒。`, params: { charsPerSec: f.charsPerSec, avgLine: f.avgLine, speechRatio: f.speechRatio }, at: [] })
+  if (f.tempoGuess && !f.lines) t.push({ id: 'beat-tempo', name: '跟著拍子剪', kind: 'sound', sure: 'measured', what: `量到的節拍約 ${Math.round(f.tempoGuess)} BPM，沒有旁白，畫面跟著拍子換。`, params: { bpm: f.tempoGuess }, at: [] })
+  return t
+}
+const absorbStyle = (id) => { try {
+  const m = styleMeta(id), st = readJ(path.join(STYLES_DIR, id, 'style.json'))
+  if (st && !m.kind) { const k = guessKind(st); styleMeta(id, { kind: k, method: `${m.title || id}（${KIND_METHOD[k]}底子）`, kindGuessed: true }) }
+  const kind = styleMeta(id).kind || null
+  const full = st ? { ...st, techniques: st.techniques?.length ? st.techniques : techFromFacts(st.facts) } : { techniques: [] }
+  techniques.absorb(id, m.title || id, full, kind)
+} catch { /* the style itself is fine */ } }
+// start-up: built-in rules become cards, and every learned style (old ones included) is on its cut's card. This PC only, no AI.
+setTimeout(() => { try { techniques.seed(); for (const e of fs.readdirSync(STYLES_DIR, { withFileTypes: true })) if (e.isDirectory()) absorbStyle(e.name) } catch { /* no styles yet */ } }, 0)
+// the rhythm a cut's videos are checked against: the measured line length of the styles learned for that cut
+function targetFor(kind) {
+  const cut = cutOf(kind), vals = []
+  try { for (const e of fs.readdirSync(STYLES_DIR, { withFileTypes: true })) { if (!e.isDirectory()) continue
+    const m = styleMeta(e.name); if (!m.kind || cutOf(m.kind) !== cut) continue
+    const f = readJ(path.join(STYLES_DIR, e.name, 'style.json'))?.facts; if (f?.avgLine > 0) vals.push(f.avgLine) } } catch {}
+  return vals.length ? { avgLine: vals.reduce((a, b) => a + b, 0) / vals.length } : null
+}
 function styleList() {
   return fs.readdirSync(STYLES_DIR, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => {
     const d = path.join(STYLES_DIR, e.name), m = styleMeta(e.name), st = readJ(path.join(d, 'style.json'))
     return { id: e.name, title: m.title || e.name, status: m.status || 'ready', step: m.step || null, error: m.error || null, addedAt: m.addedAt || null,
       facts: st?.facts ? { ...st.facts, transcript: undefined, cutTimes: undefined } : null, transcript: st?.facts?.transcript || [], rhythm: st?.rhythm || [], unknown: st?.unknown || [],
-      sheet: fs.existsSync(path.join(d, 'sheet.jpg')), method: m.method || null, kind: m.kind || null, demo: m.demo || null, demoVideo: m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'video.mp4') || '') ? m.demoVideo : null, demoPoster: !!m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'poster.jpg') || ''), fromVideo: m.fromVideo || null }
+      sheet: fs.existsSync(path.join(d, 'sheet.jpg')), method: m.method || null, kind: m.kind || null, demo: m.demo || null, demoVideo: m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'video.mp4') || '') ? m.demoVideo : null, demoPoster: !!m.demoVideo && fs.existsSync(insideVideos(m.demoVideo, 'poster.jpg') || ''), fromVideo: m.fromVideo || null, techniques: st?.techniques || [], tracks: st?.tracks || null, kindGuessed: !!m.kindGuessed }
   }).sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')))
 }
 function analyzeStyle(id, then) {
@@ -214,7 +252,7 @@ function analyzeStyle(id, then) {
   c.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (l.startsWith('STEP ')) styleMeta(id, { step: l.slice(5).trim() }) })
   c.stderr.on('data', (d) => { err = (err + d).slice(-1500) })
   c.on('error', () => { styleRunning = null; styleMeta(id, { status: 'error', error: '這台電腦找不到 Python，沒辦法分析影片。' }) })
-  c.on('close', (code) => { styleRunning = null; if (code === 0 && fs.existsSync(path.join(STYLES_DIR, id, 'style.json'))) { styleMeta(id, { status: 'ready', step: '完成' }); then?.() } else styleMeta(id, { status: 'error', error: '分析失敗：' + (err.trim().split('\n').pop() || `代碼 ${code}`) }) })
+  c.on('close', (code) => { styleRunning = null; if (code === 0 && fs.existsSync(path.join(STYLES_DIR, id, 'style.json'))) { styleMeta(id, { status: 'ready', step: '完成' }); absorbStyle(id); then?.() } else styleMeta(id, { status: 'error', error: '分析失敗：' + (err.trim().split('\n').pop() || `代碼 ${code}`) }) })
 }
 // ---------- what this computer can do (so a school PC shows clearly which features work) ----------
 let envCache = null
@@ -862,6 +900,10 @@ route('POST', '/api/archive/preview', async (req) => {
   return { ok: true, url: `/archive-preview/${key}/preview.pdf` }
 })
 route('GET', '/api/styles', async () => styleList())
+// 招式庫 (replaces the hand-written 剪輯手冊), the per-video record behind each timeline, and 這支好／不行
+route('GET', '/api/techniques', async () => techniques.list())
+route('GET', '/api/techniques/work/:id', async (req, p) => { const id = decodeURIComponent(p.id), f = insideVideos(id, 'meta.json'); const m = f ? readJ(f, {}) : {}; return { ok: true, work: techniques.work(id), tracks: m.tracks || null, recipe: m.job?.recipe || null } })
+route('POST', '/api/techniques/feedback', async (req) => { const b = await json(req); if (!['good', 'bad'].includes(b.verdict)) return { ok: false, error: '只能選好或不好。' }; return techniques.feedback(String(b.video || ''), b.verdict, String(b.note || ''), Array.isArray(b.only) ? b.only.map(String) : null) })
 route('POST', '/api/styles/upload', async (req) => { // a video to learn the editing style from
   if (styleRunning) return { ok: false, error: '另一支影片還在分析，請等它完成。' }
   const title = safeName(decodeURIComponent(req.headers['x-title'] || '')) || '參考影片'
@@ -892,7 +934,7 @@ route('DELETE', '/api/styles/:id', async (req, p) => {
   const id = decodeURIComponent(p.id), f = insideStyles(id)
   if (!f || !fs.existsSync(f)) return { ok: false, error: '找不到。' }
   if (styleRunning === id) return { ok: false, error: '還在分析，等它完成再移除。' }
-  await recycle(f); return { ok: true }
+  await recycle(f); techniques.forget(id); return { ok: true }
 })
 route('POST', '/api/videos/upload', async (req) => { // put a finished MP4 into the gallery
   const title = safeName(decodeURIComponent(req.headers['x-title'] || '')) || '未命名影片'
@@ -935,7 +977,9 @@ async function voiceFor(id, id2) {
   return { ...ready, id: v.id, name: v.name, ...(v2 ? { dialog: true, id2: v2.id, name2: v2.name } : {}) }
 }
 const topicJobs = makeTopicJobs({ videosDir: VIDEOS_DIR, runAI, usageFor: (ids) => usageFor(ids), voiceProfile, voiceTools,
-  hostPng: path.join(ROOT, '..', 'public', 'art', 'trace.png'), probe: probeVideo })
+  hostPng: path.join(ROOT, '..', 'public', 'art', 'trace.png'), probe: probeVideo, techniques, targetFor,
+  // TRACE's own sticker set (only pictures that exist): each line of a video shows the one matching its mood
+  stickers: () => STICKER_ITEMS.map((x) => ({ id: x.id, mood: x.mood, file: path.join(DATA_DIR, 'stickers', 'pics', x.id + '.png') })).filter((x) => fs.existsSync(x.file)) })
 setTimeout(() => topicJobs.recover(), 0)
 // 小工具: music, pictures, my-voice reading, speech-to-text — all on this PC, one at a time, started only by the user's button
 const toolJobs = makeToolJobs({ toolsDir: path.join(DATA_DIR, 'tools'), voiceProfile, pronFile: PRON_FILE, ttsDir: () => TTS_DIR })
@@ -1111,7 +1155,8 @@ route('POST', '/api/videos/make', async (req) => {
   const seconds = Math.min(300, Math.max(10, Math.round(Number(b.seconds)) || 30)) // any length the user types
   const provider = ['claude', 'codex'].includes(b.provider) ? b.provider : getSettings().provider || 'claude'
   const voice = style !== 'promo' ? await voiceFor(b.voiceId, b.dialog ? b.voiceId2 : '') : { use: false, why: '宣傳短片不用旁白' }
-  return topicJobs.start({ topic, audience: String(b.audience || '').trim().slice(0, 80), facts: String(b.facts || '').trim().slice(0, 1500), seconds, style, provider }, voice)
+  const styleId = b.styleId && insideStyles(String(b.styleId)) && fs.existsSync(insideStyles(String(b.styleId))) ? String(b.styleId) : null
+  return topicJobs.start({ topic, audience: String(b.audience || '').trim().slice(0, 80), facts: String(b.facts || '').trim().slice(0, 1500), seconds, style, provider, styleId }, voice)
 })
 route('POST', '/api/videos/jobs/:id/retry', async (req, p) => { const b = await json(req); return topicJobs.retry(decodeURIComponent(p.id), ['claude', 'codex'].includes(b.provider) ? b.provider : undefined) })
 route('POST', '/api/videos/jobs/stop', async () => ({ ok: topicJobs.stop() }))
@@ -1179,7 +1224,7 @@ route('GET', '/api/videos/:id/stills', async (req, p) => { const f = insideVideo
 // ---------- 「幫我剪片」: the user's own footage, cut on this PC ----------
 const MUST_MAX = 6000 // 「一定要放的內容」: long enough for a project's facts; the UI shows the same limit
 const styleShot = (id) => { try { return JSON.parse(fs.readFileSync(path.join(STYLES_DIR, id, 'style.json'), 'utf8')).facts?.avgShot || null } catch { return null } }
-const editJobs = makeEditJobs({ videosDir: VIDEOS_DIR, runAI, usageFor: (ids) => usageFor(ids), probe: probeVideo, styleShot })
+const editJobs = makeEditJobs({ videosDir: VIDEOS_DIR, runAI, usageFor: (ids) => usageFor(ids), probe: probeVideo, styleShot, techniques })
 setTimeout(() => editJobs.recover(), 0)
 route('GET', '/api/edits', async () => editJobs.list())
 route('GET', '/api/music-styles', async () => { const env = await envCheck(); const t = Object.fromEntries(env.tools.map((z) => [z.id, z.ok])); return { ai: !!(t.gpu && t.ace), styles: Object.entries(MUSIC_STYLES).map(([id, s]) => ({ id, label: s.label, bpm: s.bpm })) } })

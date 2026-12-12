@@ -5,19 +5,21 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { VoicePick, type VoiceInfo } from './voice'
 import { archiveSrc, writeStoryboard } from './anim'
+import { CutStyleCard, type CutStyle } from './techlib'
 
 type Cut = 'stage' | 'promo' | 'news' | 'host' | 'talk' | 'game' | 'vlog' | 'anim'
-type Style = { id: string; title: string; status: string; kind?: 'stage' | 'promo' | 'news' | 'host' | null; demoVideo?: string | null; facts: { avgShot?: number | null } | null }
+type Style = { id: string; title: string; status: string; kind?: 'stage' | 'promo' | 'news' | 'host' | null; demoVideo?: string | null; facts: { avgShot?: number | null; orientation?: string } | null; kindGuessed?: boolean; techniques?: { name: string }[] }
 type Voice = VoiceInfo | null
 
-const CUTS: { id: Cut; icon: string; name: string; note: string; about: string }[] = [
-  { id: 'stage', icon: '🎬', name: '一句一畫面講解', note: '橫式・教學', about: '每唸一句，畫面就多一個動作。適合教學、介紹。' },
-  { id: 'promo', icon: '👾', name: '節拍卡點宣傳', note: '直式・宣傳', about: '跟著節拍換畫面，大標題加音樂。適合宣傳、招生。' },
-  { id: 'news', icon: '📰', name: '直式資訊解說', note: '直式・旁白', about: '上面段落標題、中間一塊畫面慢慢長出來、角色在右下角。適合介紹工具、懶人包。' },
-  { id: 'host', icon: '🎤', name: '主持人卡片', note: '直式・旁白', about: '角色滿版、縮成卡片、只看畫面、星空數字卡四種版面切換。適合開箱、教學帶貨。' },
+// 2026-12-12 (user approved): the 8 cuts were really 6. 直式解說 has two layouts; 節拍卡點 draws its own pictures when
+// no footage is given and cuts the footage (game or event) when it is; 一問一答 became a cut of its own.
+type UCut = 'stage' | 'qa' | 'vertical' | 'beat' | 'talk' | 'anim'
+const UCUTS: { id: UCut; icon: string; name: string; note: string; about: string }[] = [
+  { id: 'stage', icon: '🎬', name: '橫式講解', note: '橫式・有旁白', about: '每唸一句，畫面就多一個動作。適合教學、介紹。' },
+  { id: 'qa', icon: '💬', name: '一問一答', note: '橫式・兩個聲音', about: '一個聲音問、一個聲音答，像訪談。適合介紹作品、常見問題。要先錄好兩個聲音。' },
+  { id: 'vertical', icon: '📱', name: '直式解說', note: '直式・有旁白', about: '手機直式：上面段落標題、中間畫面一塊塊長出來、角色照每句的情緒換貼圖。適合介紹工具、懶人包、時事。' },
+  { id: 'beat', icon: '🥁', name: '節拍卡點', note: '跟著拍子剪', about: '跟著音樂的拍子換畫面。沒放素材就用大標題做宣傳片；放了素材就把素材剪到拍子上（遊戲錄影會自動找擊殺）。' },
   { id: 'talk', icon: '🗣️', name: '講話精華', note: '要放素材', about: '剪掉停頓，留下說話的段落。適合講話、螢幕錄影。' },
-  { id: 'game', icon: '🎮', name: '遊戲卡點', note: '要放素材', about: '把擊殺對到鼓點上。每支素材先剪成一個擊殺。' },
-  { id: 'vlog', icon: '📷', name: '課程需求', note: '要放素材', about: '每支素材挑最熱鬧的一段，跟著節拍剪在一起，配上生活感的音樂。適合課程作業、活動紀錄。' },
   { id: 'anim', icon: '🎞️', name: '動畫片', note: '橫式・手繪', about: '第 1 步打的是故事點子。AI 先寫劇本和分鏡給你看（呼叫 1 次）；滿意了再按「畫成動畫」，Claude 一個鏡頭一個鏡頭畫成手繪動畫（約 30～90 分鐘）。主角 Clawd 沒有台詞，靠動作說故事。' },
 ]
 
@@ -37,16 +39,23 @@ AI 幫你做完{作品}
 const MADE_AS: Partial<Record<Cut, string>> = { news: '直式資訊解說', host: '主持人卡片', talk: '講話／螢幕錄影', game: '遊戲擊殺卡點', vlog: '課程需求' }
 
 // the chat's 「我想做動畫片」 opens 做影片 with this cut picked
-const goCut = (): Cut => { try { return sessionStorage.getItem('trace-go-cut') === 'anim' ? 'anim' : 'stage' } catch { return 'stage' } }
+const goCut = (): UCut => { try { return sessionStorage.getItem('trace-go-cut') === 'anim' ? 'anim' : 'stage' } catch { return 'stage' } }
 
 export function Composer({ provider, voice, styles, videos, onStart, onScriptStart, onLearn, onStoryboard }: {
   provider: string; voice: Voice; styles: Style[]; videos: { id: string; style: string }[]; onStart: (r: any) => void; onScriptStart: () => void; onLearn: () => void; onStoryboard: () => void
 }) {
   const [text, setText] = useState('')
   const [files, setFiles] = useState<File[]>([])
-  const [cut, setCut] = useState<Cut>(goCut)
+  const [ucut, setUcut] = useState<UCut>(goCut)
+  const [layout, setLayout] = useState<'news' | 'host'>('news') // 直式解說's two layouts
+  const [beatKind, setBeatKind] = useState<'game' | 'vlog'>('vlog') // 節拍卡點 with footage: game recording or event/class clips
+  // the renderer each choice runs (the rest of this page and the server still speak in these)
+  const cut: Cut = ucut === 'qa' ? 'stage' : ucut === 'vertical' ? layout : ucut === 'beat' ? (files.length ? beatKind : 'promo') : ucut
+  const picked = null as Style | null
+  const [cutStyles, setCutStyles] = useState<CutStyle[]>([])
+  useEffect(() => { api('/techniques').then((l: any) => setCutStyles(l?.styles || [])).catch(() => {}) }, [])
   const [voiceId, setVoiceId] = useState('')
-  const [dialog, setDialog] = useState(false) // 一問一答: a second voice asks, the main voice answers
+  const dialog = ucut === 'qa' // 一問一答: a second voice asks, the main voice answers
   const [voiceId2, setVoiceId2] = useState('')
   const [animExample, setAnimExample] = useState<string | null>(null)
   const [animSeconds, setAnimSeconds] = useState(45)
@@ -72,14 +81,16 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
     const more = [...(list || [])]
     if (!more.length) return
     setFiles((f) => [...f, ...more]); setErr('')
-    if (!editing && !isScript) setCut('talk')
+    if (!editing && !isScript && ucut !== 'beat') setUcut('talk')
   }
   // what is missing, said before the button is pressed
   // the second voice: any saved voice other than the main one (the picked one, or the primary)
   const mainId = voiceId || voice?.voices.find((v) => v.primary)?.id || ''
   const others = (voice?.voices || []).filter((v) => v.id !== mainId)
   const second = others.some((v) => v.id === voiceId2) ? voiceId2 : others[0]?.id || ''
-  const missing = anim
+  const missing = ucut === 'qa' && way === 'topic' && !(voice?.ready.use && others.length > 0)
+    ? '一問一答要兩個聲音：先到「小工具 → 我的聲音」錄好兩個聲音。'
+    : anim
     ? (files.length ? '動畫片不用素材，請按「清掉」。' : text.trim().length < 4 ? '先在第 1 步打一句故事點子。' : '')
     : way === 'topic'
     ? (editing ? '這種剪法要先放素材。' : !text.trim() ? '先打一句你想做什麼。' : '')
@@ -104,7 +115,7 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
       const [first, ...rest] = text.trim().split('\n')
       if (!confirm(`要做一支「${first.slice(0, 40)}」嗎？\n你打的文字會交給 ${who} 寫逐句稿（呼叫 1 次），畫面和聲音在這台電腦做。`)) return
       setBusy('開始中…')
-      const r = await api('/videos/make', { body: { topic: first.slice(0, 80), facts: [first.length > 80 ? first : '', ...rest].join('\n').trim(), audience: '', style: cut, seconds: o.seconds, provider, voiceId, dialog: dialog && !!second, voiceId2: second } })
+      const r = await api('/videos/make', { body: { topic: first.slice(0, 80), facts: [first.length > 80 ? first : '', ...rest].join('\n').trim(), audience: '', style: cut, styleId: picked?.id, seconds: o.seconds, provider, voiceId, dialog: dialog && !!second, voiceId2: second } })
       if (!r.ok) return fail(r)
       done(); return onStart(r)
     }
@@ -152,10 +163,13 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
       <section>
         <h4><i>2</i>選一個剪法</h4>
         <div className="cuts">
-          {CUTS.map((c) => <button key={c.id} type="button" className={'cut' + (cut === c.id ? ' on' : '')} onClick={() => { setCut(c.id); setO({ ...o, music: '', musicStyle: '' }) }}><span>{c.icon}</span><b>{c.name}</b><small>{c.note}</small></button>)}
-          <button type="button" className="cut add" onClick={onLearn}><span>＋</span><b>學新的剪法</b><small>放一支喜歡的影片</small></button>
+          {UCUTS.map((c) => <button key={c.id} type="button" className={'cut' + (ucut === c.id ? ' on' : '')} onClick={() => { setUcut(c.id); setO({ ...o, music: '', musicStyle: '' }) }}><span>{c.icon}</span><b>{c.name}</b><small>{c.note}</small></button>)}
+          <button type="button" className="cut add" onClick={onLearn}><span>＋</span><b>教 TRACE 一支影片</b><small>學到的會併進同一種剪法</small></button>
         </div>
-        {CUTS.find((c) => c.id === cut)!.about && <p className="hint">{CUTS.find((c) => c.id === cut)!.about}</p>}
+        <p className="hint">{UCUTS.find((c) => c.id === ucut)!.about}</p>
+        {ucut === 'vertical' && <div className="row wrap"><span className="hint">版面：</span>{(['news', 'host'] as const).map((k) => <button key={k} type="button" className={'chip' + (layout === k ? ' on' : '')} onClick={() => setLayout(k)}>{k === 'news' ? '資訊卡（角色在旁邊陪講）' : '主持人（角色當主角）'}</button>)}</div>}
+        {ucut === 'beat' && files.length > 0 && <div className="row wrap"><span className="hint">素材是：</span>{(['vlog', 'game'] as const).map((k) => <button key={k} type="button" className={'chip' + (beatKind === k ? ' on' : '')} onClick={() => setBeatKind(k)}>{k === 'game' ? '遊戲錄影（找擊殺對鼓點）' : '活動／課程（挑最熱鬧的段落）'}</button>)}</div>}
+        {(() => { const st = cutStyles.find((x) => x.cut === ucut); return st ? <CutStyleCard s={st} compact /> : null })()}
         {anim
           ? (animExample
             ? <figure className="demo"><video key={animExample} controls muted playsInline preload="metadata" src={archiveSrc(animExample) + '#t=2'} /><figcaption className="hint">範例：頭頂上的鳥巢（74 秒），用這個方法一個鏡頭一個鏡頭畫出來的</figcaption></figure>
@@ -179,9 +193,8 @@ export function Composer({ provider, voice, styles, videos, onStart, onScriptSta
           {way === 'script' && <div className="row wrap">
             <label className="accrow"><input type="checkbox" checked={o.voice && !!voice?.ready.use} disabled={!voice?.ready.use} onChange={(e) => set({ voice: e.target.checked })} /> 用錄好的聲音唸旁白</label>
             {check('demoire', '素材是手機拍螢幕的')}</div>}
-          {way === 'topic' && cut !== 'promo' && !anim && voice?.ready.use && others.length > 0 && <div className="row wrap">
-            <label className="accrow"><input type="checkbox" checked={dialog} onChange={(e) => setDialog(e.target.checked)} /> 一問一答（兩個聲音：副聲音發問，主聲音回答）</label>
-            {dialog && <label className="accrow">副聲音（發問的人）<select value={second} onChange={(e) => setVoiceId2(e.target.value)}>{others.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>}</div>}
+          {way === 'topic' && dialog && voice?.ready.use && others.length > 0 && <div className="row wrap">
+            <label className="accrow">發問的聲音<select value={second} onChange={(e) => setVoiceId2(e.target.value)}>{others.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label></div>}
           {((way === 'script' && o.voice) || (way === 'topic' && cut !== 'promo' && !anim)) && voice?.ready.use && <VoicePick voices={voice.voices} value={voiceId} onChange={setVoiceId} />}
         </details>
       </section>

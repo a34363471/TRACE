@@ -2761,5 +2761,8 @@
  "依主題從 {n} 種風格挑一個，並配合主題調顏色（多呼叫 AI {n} 次）": "Picks one of {n} styles to fit your topic and tunes the colors (calls the AI {n} more time)",
  "{n} / {n} 字": "{n} / {n} characters",
  "你的主題": "your topic",
- "你的主題和參考檔轉出來的文字": "your topic and the text converted from your reference files"
+ "你的主題和參考檔轉出來的文字": "your topic and the text converted from your reference files",
+ "🎬 招式庫": "🎬 Technique library",
+ "招式庫": "Technique library",
+ "做好的範例、招式庫、AI 模型用法、這台電腦會的 Skill": "Samples, technique library, AI model guides and the installed Skills"
 }

@@ -26,7 +26,7 @@ export function makeMusic({ duration, mode = 'promo', cuts = [], ticks = [], bpm
       for (let k = 0; k < 4; k++) { const f = hz(ch[(bi * 4 + k) % 3] + 12); add(make(BEAT / 4, (x) => Math.sin(2 * Math.PI * f * x) * env(x, 0.002, 0.04) * 0.1), bt + k * BEAT / 4) }
     }
     if (bi % 4 === 0) { // pad per bar
-      add(make(BAR, (x) => (ch.reduce((a, m) => a + Math.sin(2 * Math.PI * hz(m) * x), 0) / 3) * Math.min(1, x / 0.4) * Math.min(1, (BAR - x) / 0.3)), bt, mode === 'promo' ? 0.08 : 0.1)
+      add(make(BAR, (x) => (ch.reduce((a, m) => a + Math.sin(2 * Math.PI * hz(m) * x), 0) / 3) * Math.min(1, x / 0.4) * Math.min(1, (BAR - x) / 0.3)), bt, mode === 'promo' ? 0.08 : mode === 'under' ? 0.05 : 0.1)
     }
   }
   if (mode === 'vlog') { // life video: warm chords, a soft pluck on every beat, a quiet low tap on each bar; no drum kit
@@ -35,6 +35,9 @@ export function makeMusic({ duration, mode = 'promo', cuts = [], ticks = [], bpm
       for (let k = 0; k < 2; k++) { const f = hz(ch[[0, 1, 2, 1][(bi * 2 + k) % 4]] + 12); add(make(0.45, (x) => Math.sin(2 * Math.PI * f * x) * env(x, 0.012, 0.16) * (k ? 0.05 : 0.09)), bt + k * BEAT / 2) }
       if (bi % 4 === 0) add(make(0.3, (x) => Math.sin(2 * Math.PI * 62 * x) * env(x, 0.01, 0.09) * 0.16), bt)
     }
+  }
+  if (mode === 'under') { // under a voice (learned from the mascot explainer: 34% of pops had a short sound): a soft pop per element
+    for (const t of ticks) { add(make(0.07, (x) => Math.sin(2 * Math.PI * (900 + 900 * Math.exp(-x / 0.02)) * x) * env(x, 0.001, 0.02) * 0.9), t) }
   }
   if (mode === 'promo') {
     let lp = 0

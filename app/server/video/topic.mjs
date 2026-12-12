@@ -6,12 +6,35 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { buildStage, renderVideo, renderStills } from './render.mjs'
 import { makeMusic, writeWav } from './music.mjs'
+import { autoCheck } from './autocheck.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const VIDEO_BUDGET = 30000 // tokens per video (one script call, retried once at most)
+// the character's sticker set: each spoken line picks a mood, the renderer shows the sticker with that mood
+// (2026-12-12: every video used to show the same one picture in the same corner)
+let MOODS = [], STICKERS = []
+export function setStickers(list) { STICKERS = list.filter((x) => x.file); MOODS = [...new Set(STICKERS.flatMap((x) => x.mood.split('、')))] }
+function pickStickers(beats) {
+  if (!STICKERS.length) return { pics: {}, beats }
+  const used = {}, pics = {}
+  let prev = '', corner = 0
+  const out = beats.map((b, i) => {
+    const end = b.act?.type === 'end'
+    const want = b.mood ? STICKERS.filter((x) => x.mood.split('、').some((w) => b.mood.includes(w) || w.includes(b.mood))) : []
+    const pool = (want.length ? want : STICKERS).filter((x) => x.id !== prev)
+    const pick = pool.sort((a, c) => (used[a.id] || 0) - (used[c.id] || 0) || (a.id < c.id ? -1 : 1))[want.length ? 0 : (i * 7) % Math.max(1, pool.length)]
+    used[pick.id] = (used[pick.id] || 0) + 1; prev = pick.id; pics[pick.id] = pick.file
+    // pose: big statements pop out, every fourth ordinary line peeks in from the edge, the end card shows two
+    const pose = end ? 'duo' : b.act?.type === 'big' ? 'pop' : (++corner % 4 === 0 ? 'peek' : 'corner')
+    return { ...b, pic: pick.id, pose }
+  })
+  const endB = out.find((b) => b.pose === 'duo')
+  if (endB) { const two = STICKERS.find((x) => x.id !== endB.pic && /開心|得意|有力|溫暖/.test(x.mood)) || STICKERS.find((x) => x.id !== endB.pic); if (two) { endB.pic2 = two.id; pics[two.id] = two.file } }
+  return { pics, beats: out }
+}
 export const STYLES = { stage: '舞台教學片', promo: '像素宣傳短片', news: '直式資訊解說', host: '主持人卡片' }
 const VERTICAL = ['promo', 'news', 'host']
-const ACTS = ['big', 'pills', 'cards', 'steps', 'checklist', 'counter', 'compare', 'typing', 'chapter', 'window', 'bars', 'end']
+const ACTS = ['big', 'pills', 'cards', 'steps', 'checklist', 'counter', 'compare', 'typing', 'chapter', 'window', 'bars', 'alert', 'verdict', 'timeline', 'toggle', 'end']
 const ACCENTS = { 金色: '#f4c95d', 天空藍: '#8fd3ff', 粉紅: '#ff8fc8', 薄荷綠: '#7ee0b5', 紫色: '#b79cff', 橘色: '#ff9e5e' }
 const readJSON = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return d } }
 const writeJSON = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2))
@@ -27,12 +50,14 @@ export function beatCount(style, seconds, voice) {
 
 // what TRACE really does, given to the AI when the topic is about TRACE so it does not invent features
 const TRACE_FACTS = `TRACE 的真實功能（主題提到 TRACE 時，只能照這些寫，不可以編造其他功能）：
-- 做簡報：填主題（可加給誰看、一定要放的數據）→ AI 寫內容並設計三個方向 → 使用者挑一個 → TRACE 組成 HTML（有動畫）＋ PPTX，逐頁檢查，有問題的頁只修那一頁；可以請 AI 評估、存成知識卡，下次套用。
-- 學一支影片的風格：使用者放一支 MP4 → TRACE 在這台電腦分析（不上傳）：剪接點、平均幾秒一刀、說話速度、配色、16 張關鍵畫面、逐字稿 ；做好的影片也可以按一下「學成風格」。
-- 用主題做影片：填主題 → AI 寫逐句稿 → TRACE 用程式畫畫面、用使用者自己的聲音（要 NVIDIA 顯示卡）或只上字幕 → MP4。兩種風格：橫式舞台教學片、直式節拍宣傳短片。
-- 照腳本做片：使用者放自己的錄影、影片或圖片並寫腳本 → TRACE 做成宣傳片或操作教學（步驟標題、字幕、旁白、轉場），不呼叫 AI。
-- 幫我剪片（使用者自己的素材，在這台電腦剪，不上傳）：講話／螢幕錄影＝剪掉安靜和「嗯」、可選上字幕、可選讓 AI 只讀逐字稿挑重點；遊戲擊殺卡點＝放一支或好幾支遊戲錄影，TRACE 找出每個擊殺（看準心下方的擊殺圖示＋槍聲）、使用者勾選確認，擊殺那一下對準音樂重拍，只在那一格閃光／放大，不自動放慢動作，實測誤差 8 毫秒內；生活片＝每段取最熱鬧的幾秒卡在拍點上。音樂可以用自己的、TRACE 合成的或不加。
-- 其他：Skill 圖鑑、用量帳本（記錄每次 AI 呼叫的 tokens）、可以放好幾個 Claude／Codex 帳號、搬家（匯出匯入資料）。TRACE 不會自己在背景呼叫 AI。`
+- 一人工作室：一個人用 TRACE 做簡報、報告、影片、配樂、貼圖；AI 用使用者自己的 Claude 或 Codex 帳號，每次呼叫都記在用量帳本。
+- 創作室：作業／報告、簡報大綱、影片腳本、社群貼文。AI 先給大綱和「還想知道這些」（照題目問缺的資料，可以按「去問答查」），使用者同意才寫全文；可以匯出 Word。
+- 做簡報：填主題 → AI 寫內容並設計三個方向 → 挑一個 → HTML（有動畫）＋ PPTX，逐頁檢查，有問題的頁只修那一頁。
+- 做影片（一個入口，6 種剪法，每種剪法一張「學到的風格」）：橫式講解、一問一答（兩個聲音）、直式解說（角色照每句情緒換貼圖）、節拍卡點（沒素材做宣傳片；有素材剪遊戲擊殺或活動）、講話精華（剪掉停頓、上字幕）、動畫片（先看分鏡再一個鏡頭一個鏡頭畫）。
+- 學影片的風格：丟一支喜歡的影片，在這台電腦量剪接、節奏、字幕、音效（不叫 AI、不上傳），併進同一種剪法的風格卡。
+- 招式庫：每支影片做完會在這台電腦自動檢查（黑畫面、音量、字幕、旁白對不對、節奏），分數加到用到的招上；使用者按 👍👎 算三倍。
+- 小工具（都在這台電腦跑）：問答（Claude 可以上網查今天的時事）、AI 配樂、生圖・改圖、貼圖工作室、錄我的聲音（用語音模型唸任何一段話）、語音轉文字。
+- 其他：成果展示、今日總結、聊天（角色會幫你打開對的功能）、白天／夜晚切換、中英文介面切換、背景音樂、資源包與搬家。TRACE 不會自己在背景呼叫 AI。`
 
 export function SCRIPT_PROMPT(brief, n, voice) {
   const dialog = !!voice?.dialog && brief.style !== 'promo'
@@ -48,8 +73,8 @@ ${brief.audience ? `給誰看：${brief.audience}\n` : ''}${/trace/i.test(brief.
 4. ${promo ? 'en：標題下面的一行小字（中文或英文都可以，最多 20 個字）。bars：這段幾小節，1 或 2（1 小節 = 2 秒）。' : `say：旁白要唸的句子，8～14 個字（和 zh 意思一樣，不要有 {}、不要有表情符號；英文縮寫照常寫）。en：英文翻譯，短。`}
 5. 不可以編造數字、統計、引用或品牌說法。counter 只能用「使用者提供」的數字，並把來源寫在 source；使用者沒提供數字就不要用 counter。
 6. ${promo ? '' : '大約每 40～60 秒放一句 chapter（章節卡）；30 秒的片可以只在開頭後放一次。'}文字要口語、短、有節奏，用繁體中文。
-${vert ? '另外：每一句可以加 "head"（段落標題，最多 10 個字，用 {} 標重點）；同一段的下一句不用重寫，大約 2～3 句換一個。\n' : ''}${brief.style === 'host' ? '另外：主持人要佔滿畫面時用 big；只看成果畫面時，那一句加 "full": true。\n' : ''}7. accent：從「${Object.keys(ACCENTS).join('、')}」挑一個最適合主題的顏色。
-${dialog ? '8. 這是一問一答的影片：有旁白的每一句都要加 "who"，"ask" 是觀眾（使用者）會問的問題，"answer" 是設計這個工具的人的回答。第一句一定是 ask；ask 和 answer 大致輪流，每個 ask 後面接一個 answer，不要連續三句都是同一個人。ask 要像真的會問的話（例如「這個要怎麼開始？」），answer 只回答有依據的內容。\n' : ''}
+${vert ? '另外：可以在 3～5 句加 "tag"：一個貼在畫面上方的短標籤（最多 8 字，例如「AI agent」「12/10 上線」）。\n' : ''}${vert ? '另外：每一句可以加 "head"（段落標題，最多 10 個字，用 {} 標重點）；同一段的下一句不用重寫，大約 2～3 句換一個。\n' : ''}${brief.style === 'host' ? '另外：主持人要佔滿畫面時用 big；只看成果畫面時，那一句加 "full": true。\n' : ''}7. accent：從「${Object.keys(ACCENTS).join('、')}」挑一個最適合主題的顏色。
+${!promo && MOODS.length ? `另外：每一句加 "mood"：從「${MOODS.join('、')}」挑一個最符合這句語氣的情緒（畫面上的角色會換成那個表情），相鄰兩句盡量不要一樣。\n` : ''}${dialog ? '8. 這是一問一答的影片：有旁白的每一句都要加 "who"，"ask" 是觀眾（使用者）會問的問題，"answer" 是設計這個工具的人的回答。第一句一定是 ask；ask 和 answer 大致輪流，每個 ask 後面接一個 answer，不要連續三句都是同一個人。ask 要像真的會問的話（例如「這個要怎麼開始？」），answer 只回答有依據的內容。\n' : ''}
 
 act 可以用的種類（欄位照寫）：
 - {"type":"big","text":"重點句，可以用 {}","sub":"一行補充（可省略）"}
@@ -63,10 +88,14 @@ act 可以用的種類（欄位照寫）：
 - {"type":"chapter","text":"章節小字","text2":"章節大字（最多 6 字）"}
 - {"type":"window","label":"視窗名稱（最多 14 字）","items":["2～4 行畫面上的內容，每行最多 12 字"]}
 - {"type":"bars","items":[{"label":"最多 6 字","value":10}],"unit":"單位","source":"來源"}（2～3 根，只能用使用者提供的數字）
+- {"type":"alert","text":"要小心的重點（最多 12 字）","sub":"補一句（最多 16 字）"}（風險、警告、權限太大這類）
+- {"type":"verdict","options":["真的","沒證據"],"pick":0}（兩個選項亮起其中一個：判斷是不是、對不對）
+- {"type":"timeline","items":[{"when":"10 月","what":"最多 8 字"}]}（2～4 個時間點，只能用主題或使用者提供的時間）
+- {"type":"toggle","label":"設定名稱（最多 12 字）","from":"開","to":"關"}（教觀眾去改一個設定）
 - {"type":"end","title":"片名或一句收尾（最多 12 字）","sub":"一行小字"}
 
 只輸出 JSON，不要其他文字：
-{"title":"影片名稱（最多 16 字）","accent":"金色","${promo ? 'sections' : 'lines'}":[{${promo ? '"zh":"…","en":"…","bars":2' : '"say":"…","zh":"…","en":"…"' + (dialog ? ',"who":"ask"' : '')},"act":{…}}]}`
+{"title":"影片名稱（最多 16 字）","accent":"金色","${promo ? 'sections' : 'lines'}":[{${promo ? '"zh":"…","en":"…","bars":2' : '"say":"…","zh":"…","en":"…"' + (MOODS.length ? ',"mood":"…"' : '') + (dialog ? ',"who":"ask"' : '')},"act":{…}}]}`
 }
 
 /** Clean the AI's script into beats. Returns { script } or { problems }. */
@@ -89,14 +118,18 @@ export function checkVideoScript(raw, style) {
     if (a.type === 'typing') Object.assign(act, { label: str(a.label, 12), text: str(a.text, 20) })
     if (a.type === 'chapter') Object.assign(act, { text: str(a.text, 12), text2: str(a.text2, 8) })
     if (a.type === 'end') Object.assign(act, { title: str(a.title, 18), sub: str(a.sub, 30) })
+    if (a.type === 'alert') Object.assign(act, { text: str(a.text || b.zh, 16), sub: str(a.sub, 20) })
+    if (a.type === 'verdict') { const o = (Array.isArray(a.options) ? a.options : []).map((x) => str(x, 6)).filter(Boolean).slice(0, 2); Object.assign(act, o.length === 2 ? { options: o, pick: Number(a.pick) === 1 ? 1 : 0 } : { type: 'big', text: str(b.zh, 30) }) }
+    if (a.type === 'timeline') act.items = items.slice(0, 4).map((x) => ({ when: str(x?.when, 8), what: str(x?.what, 10) })).filter((x) => x.when && x.what)
+    if (a.type === 'toggle') Object.assign(act, { label: str(a.label, 14), from: str(a.from, 4) || '開', to: str(a.to, 4) || '關' })
     if (act.items && act.items.length < 2) { act.type = 'big'; act.text = str(b.zh, 30); delete act.items }
     if (act.type === 'counter' && !act.to) { act.type = 'big'; act.text = str(b.zh, 30) }
     const zh = str(b.zh, style === 'promo' ? 16 : 22) || str(act.text || act.title, 16)
-    return { zh, say: style === 'promo' ? '' : str(b.say || PLAIN(zh), 40), en: str(b.en, 70), bars: style === 'promo' ? (Number(b.bars) === 1 ? 1 : 2) : undefined, head: str(b.head, 16) || undefined, full: b.full === true || undefined, who: b.who === 'ask' ? 'ask' : b.who === 'answer' ? 'answer' : undefined, act }
+    return { zh, say: style === 'promo' ? '' : str(b.say || PLAIN(zh), 40), en: str(b.en, 70), bars: style === 'promo' ? (Number(b.bars) === 1 ? 1 : 2) : undefined, head: str(b.head, 16) || undefined, full: b.full === true || undefined, who: b.who === 'ask' ? 'ask' : b.who === 'answer' ? 'answer' : undefined, mood: str(b.mood, 8) || undefined, tag: str(b.tag, 10) || undefined, act }
   }).filter((b) => b.zh)
   if (beats.length < 3) return { problems: ['逐句稿太短'] }
   if (beats.at(-1).act.type !== 'end') beats.push({ zh: str(raw.title, 16) || 'THE END', say: '', en: '', bars: 2, act: { type: 'end', title: str(raw.title, 18), sub: '' } })
-  return { script: { title: str(raw.title, 20) || PLAIN(beats[0].zh), accent: ACCENTS[raw.accent] || ACCENTS.金色, beats }, problems }
+  return { script: { title: PLAIN(str(raw.title, 20)) || PLAIN(beats[0].zh), accent: ACCENTS[raw.accent] || ACCENTS.金色, beats }, problems }
 }
 
 export function proc(cmd, args, { cwd, env = {}, timeout = 1200000, onChild = () => {} } = {}) {
@@ -147,7 +180,7 @@ export async function speak(dir, says, { voiceProfile, voiceProfile2, whos, voic
   return { timing, heard: timing.lines.map((x) => ({ match: x.match, heard: x.heard })) }
 }
 
-export function makeTopicJobs({ videosDir, runAI, usageFor, voiceProfile, voiceTools, hostPng, probe }) {
+export function makeTopicJobs({ videosDir, runAI, usageFor, voiceProfile, voiceTools, hostPng, probe, techniques = null, targetFor = () => null, stickers = () => [] }) {
   const metaFile = (id) => path.join(videosDir, id, 'meta.json')
   const meta = (id) => readJSON(metaFile(id), {})
   const save = (id, patch) => { const m = meta(id); writeJSON(metaFile(id), { ...m, ...patch, job: { ...(m.job || {}), ...(patch.job || {}) } }) }
@@ -159,7 +192,10 @@ export function makeTopicJobs({ videosDir, runAI, usageFor, voiceProfile, voiceT
     const n = beatCount(b.style, b.seconds, m.job.voice?.use)
     const parse = (raw) => { const r = checkVideoScript(raw, b.style); if (!r.script) { parse.lastError = r.problems.join('、'); return null } return r }
     parse.lastError = '格式不對'
-    const prompt = SCRIPT_PROMPT(b, n, m.job.voice?.use)
+    // the recipe card: a few techniques picked on this PC from the 招式庫 (the AI never reads the library itself)
+    const rc = techniques ? techniques.recipe(b.style, b.styleId || null) : { text: '', ids: [], tokens: 0 }
+    job(id, { recipe: { ids: rc.ids, avoid: rc.avoid || [], tokens: rc.tokens, text: rc.text } })
+    const prompt = SCRIPT_PROMPT(b, n, m.job.voice?.use) + (rc.text ? `\n\n補充（TRACE 的招式庫挑出來的，寫稿時照著做；仍然只輸出 JSON）：\n${rc.text}` : '')
     for (let attempt = 1; attempt <= 2; attempt++) {
       const used = usageFor(meta(id).job.calls || []).fresh
       if (used >= VIDEO_BUDGET) throw new Error(`這支影片已經用了 ${used.toLocaleString()} tokens，達到每支上限 ${VIDEO_BUDGET.toLocaleString()}，TRACE 先停下來。`)
@@ -181,7 +217,7 @@ export function makeTopicJobs({ videosDir, runAI, usageFor, voiceProfile, voiceT
   function timeline(id, script) {
     const m = meta(id), b = m.job.brief, dir = path.join(videosDir, id)
     const promo = b.style === 'promo'
-    let beats, duration, audio = null, cuts = [], ticks = []
+    let beats, duration, audio = null, cuts = [], ticks = [], under = null
     if (promo) {
       let t = 0
       beats = script.beats.map((x) => { const d = x.bars * 2, o = { ...x, t0: t, t1: t + d }; t += d; return o })
@@ -194,17 +230,21 @@ export function makeTopicJobs({ videosDir, runAI, usageFor, voiceProfile, voiceT
       beats = script.beats.map((x) => { const l = x.say ? tm.lines[k++] : null; const o = l ? { ...x, t0: l.start, t1: l.end, voice: true } : { ...x, t0: prev + 0.2, t1: prev + 2.4 }; prev = o.t1; return o })
       const last = beats.at(-1); if (last.act.type === 'end') last.t1 = Math.max(last.t1, last.t0 + 2.2)
       duration = Math.max(tm.duration, last.t1 + 0.6); audio = path.join(dir, 'vo', 'voice.wav')
+      // a quiet pad and a soft pop on each element entrance under the voice (the voice stays the loudest)
+      for (const x of beats) { ticks.push(x.t0); const n = (x.act.items || []).length; for (let k = 1; k < n; k++) ticks.push(x.t0 + (0.06 + (k / (n - 1)) * 0.62) * (x.t1 - x.t0)) }
+      under = path.join(dir, 'music.wav'); writeWav(under, makeMusic({ duration, mode: 'under', ticks }))
     } else { // captions only: enough time to read each line
       let t = 0.5
       beats = script.beats.map((x) => { const d = Math.min(4.5, Math.max(1.8, PLAIN(x.zh).length / 5 + 0.7)) + (x.act.type === 'end' ? 1 : 0); const o = { ...x, t0: t, t1: t + d }; t += d + 0.15; return o })
       duration = t + 1.2
     }
     if (!audio) { audio = path.join(dir, 'music.wav'); writeWav(audio, makeMusic({ duration, mode: promo ? 'promo' : 'pad', cuts, ticks })) }
-    return { beats, duration, audio }
+    return { beats, duration, audio, under }
   }
 
   async function run(id) {
     active = id; stopFlag = false
+    try { setStickers(stickers()) } catch { setStickers([]) }
     const dir = path.join(videosDir, id)
     try {
       const m = meta(id), b = m.job.brief
@@ -225,24 +265,46 @@ export function makeTopicJobs({ videosDir, runAI, usageFor, voiceProfile, voiceT
       // 3. frames -> MP4
       job(id, { status: 'running', step: 'render', error: null, progress: '準備畫面…' })
       const promo = b.style === 'promo', tall = VERTICAL.includes(b.style), w = tall ? 1080 : 1920, h = tall ? 1920 : 1080
-      const { beats, duration, audio } = timeline(id, script)
+      const tl = timeline(id, script), { beats, duration } = tl
+      let audio = tl.audio
+      if (tl.under) { // mix: voice at full level, music + pops about 15 dB below it
+        const mixed = path.join(dir, 'mix.wav')
+        const ok = await new Promise((res) => { const c = spawn('ffmpeg', ['-v', 'error', '-y', '-i', tl.audio, '-i', tl.under, '-filter_complex', '[1]volume=0.3[b];[0][b]amix=inputs=2:duration=longest:normalize=0', mixed], { windowsHide: true }); c.on('close', (code) => res(code === 0)); c.on('error', () => res(false)) })
+        if (ok) audio = mixed
+      }
       const html = path.join(dir, 'stage.html')
-      fs.writeFileSync(html, buildStage({ skin: b.style, w, h, title: script.title, series: 'TRACE 小教室', duration, accent: script.accent, beats }, hostPng))
+      const stk = promo ? { pics: {}, beats } : pickStickers(beats)
+      fs.writeFileSync(html, buildStage({ skin: b.style, w, h, title: script.title, series: 'TRACE 小教室', duration, accent: script.accent, beats: stk.beats }, hostPng, stk.pics))
       const part = path.join(dir, 'video.part.mp4')
       await renderVideo({ htmlFile: html, w, h, duration, fps: 30, audio, out: part, shouldStop: () => stopFlag,
         onProgress: (k, n) => job(id, { progress: `一格一格畫畫面：${Math.round((k / n) * 100)}%（${k}/${n} 格）` }) })
       // a few stills along the timeline for checking
       fs.mkdirSync(path.join(dir, 'stills'), { recursive: true })
-      await renderStills(html, w, h, beats.map((x) => x.t0 + (x.t1 - x.t0) * 0.8), path.join(dir, 'stills')).catch(() => {})
+      const stills = await renderStills(html, w, h, beats.map((x) => x.t0 + (x.t1 - x.t0) * 0.8), path.join(dir, 'stills')).catch(() => null)
       fs.renameSync(part, path.join(dir, 'video.mp4'))
+      // 4. automatic check on this PC, inside this same job (no AI): black frames, freezes, loudness, voice vs script, captions, rhythm
+      job(id, { step: 'check', progress: '自動檢查成品（黑畫面、音量、字幕、旁白、節奏）…' })
+      let check = null
+      try {
+        const tm = meta(id).job.voice?.use ? readJSON(path.join(dir, 'timing.json'), null) : null
+        check = await autoCheck({ video: path.join(dir, 'video.mp4'), duration, captions: stills?.captions?.length ? stills.captions : null, lines: tm?.lines || null, target: targetFor(b.style) })
+      } catch (e) { check = { checks: [], passed: 0, ran: 0, error: String(e.message || e) } }
       const info = await probe(dir)
       const v = meta(id).job.voice || {}
       const note = [promo ? '直式・跟著 120 BPM 節拍剪' : b.style === 'news' ? '直式資訊解說' : b.style === 'host' ? '直式・主持人卡片' : '橫式教學片',
         promo ? '背景音樂是 TRACE 用程式合成的' : v.use ? `旁白用「${v.name || '我的聲音'}」的聲音（在這台電腦合成）` : `沒有旁白（${v.why || '只有字幕'}），背景音樂是 TRACE 用程式合成的`,
         'AI 只寫了逐句稿，畫面是 TRACE 用程式畫的'].join('・')
       // keep the settings (brief, voice) so 成果展示 can make the same video again; older videos have none and cannot be repeated
-      save(id, { ...info, size: fs.statSync(path.join(dir, 'video.mp4')).size, note, job: { status: 'ready', step: null, progress: null, finishedAt: new Date().toISOString(), brief: b, voice: v } })
-      for (const f of ['music.wav', 'script.json']) fs.rmSync(path.join(dir, f), { force: true })
+      // what this video used, for its timeline and for 這支好／不行 feedback
+      const tracks = { duration, cuts: beats.slice(1).map((x) => +x.t0.toFixed(2)), acts: beats.map((x) => ({ t: +x.t0.toFixed(2), end: +x.t1.toFixed(2), type: x.act.type })),
+        voice: beats.filter((x) => x.voice).map((x) => [+x.t0.toFixed(2), +x.t1.toFixed(2)]), subs: beats.filter((x) => x.zh).map((x) => +x.t0.toFixed(2)),
+        bgm: promo || !v.use ? 'TRACE 合成的配樂' : tl.under ? 'TRACE 合成的輕音樂（在旁白底下）' : null }
+      try {
+        techniques?.used(id, { kind: b.style, title: script.title, recipe: meta(id).job.recipe?.ids || [], acts: beats.map((x) => x.act.type), dialog: !!v.dialog && !!v.id2 })
+        if (check) techniques?.checked(id, check)
+      } catch { /* the video is still fine */ }
+      save(id, { ...info, size: fs.statSync(path.join(dir, 'video.mp4')).size, note, tracks, check, job: { status: 'ready', step: null, progress: null, finishedAt: new Date().toISOString(), brief: b, voice: v } })
+      for (const f of ['music.wav', 'mix.wav', 'script.json']) fs.rmSync(path.join(dir, f), { force: true })
     } catch (e) {
       fs.rmSync(path.join(dir, 'video.part.mp4'), { force: true })
       job(id, { status: 'error', error: String(e.message || e), progress: null })
@@ -255,7 +317,7 @@ export function makeTopicJobs({ videosDir, runAI, usageFor, voiceProfile, voiceT
       if (active) return { ok: false, error: '另一支影片還在做，請等它完成。' }
       const id = `${(brief.topic || '影片').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 20)}-${Date.now().toString(36)}`
       fs.mkdirSync(path.join(videosDir, id), { recursive: true })
-      writeJSON(metaFile(id), { title: brief.topic, style: STYLES[brief.style], source: 'generated', addedAt: new Date().toISOString(),
+      writeJSON(metaFile(id), { title: brief.topic, style: voice?.dialog && voice?.id2 ? '一問一答' : STYLES[brief.style], source: 'generated', addedAt: new Date().toISOString(),
         job: { status: 'running', step: 'script', brief, voice, calls: [], progress: '準備中…' } })
       run(id); return { ok: true, id }
     },

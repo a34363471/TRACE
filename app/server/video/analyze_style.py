@@ -4,10 +4,12 @@ Run: python analyze_style.py <folder containing source.mp4>
 Needs ffmpeg/ffprobe; faster-whisper and librosa are used when installed (otherwise those numbers say "unknown").
 """
 import json, os, re, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 D = sys.argv[1]
 SRC = os.path.join(D, 'source.mp4')
-out = {'facts': {}, 'unknown': []}
+out = {'facts': {}, 'unknown': [], 'tracks': {}, 'techniques': []}
+seg_times, audio_y = [], None
 def step(msg): print('STEP', msg, flush=True)
 
 def run(args):
@@ -66,11 +68,13 @@ if has_audio:
         rms = librosa.feature.rms(y=y)[0]
         db = 20 * np.log10(rms + 1e-9)
         out['facts']['tempoGuess'] = round(float(np.atleast_1d(tempo)[0]), 1)
+        audio_y = (y, sr)
         out['facts']['loudnessSpread'] = round(float(np.percentile(db, 90) - np.percentile(db, 30)), 1)
         try:
             os.environ.setdefault('HF_HUB_OFFLINE', '1')
             from faster_whisper import WhisperModel
             segs = list(WhisperModel('small', device='cpu', compute_type='int8').transcribe(y.astype(np.float32), vad_filter=True)[0])
+            seg_times = [(s.start, s.end) for s in segs]
             speech = sum(s.end - s.start for s in segs)
             chars = sum(len(re.sub(r'\W', '', s.text)) for s in segs)
             out['facts'].update({'lines': len(segs), 'avgLine': round(speech / max(1, len(segs)), 2), 'speechRatio': round(speech / max(dur, 1), 2),
@@ -82,6 +86,19 @@ if has_audio:
         out['unknown'].append(f'沒有辦法分析聲音（{e.__class__.__name__}）')
 else:
     out['unknown'].append('影片沒有聲音軌')
+
+step('拆解招式與時間軸')
+try:
+    import breakdown
+    vt, vtech = breakdown.visual(SRC, dur, out['facts']['orientation'] == '直式', cuts, line_starts=[a for a, _ in seg_times])
+    out['tracks'].update(vt); out['techniques'] += vtech
+    if audio_y is not None:
+        st, stech = breakdown.sound(audio_y[0], audio_y[1], seg_times, dur, vt.get('pops', []))
+        out['tracks'].update(st); out['techniques'] += stech
+        if st.get('bgm') is None: out['unknown'].append('旁白幾乎沒有停頓，量不到底下有沒有背景音樂')
+    out['techniques'] += breakdown.voice_tech(out['facts'])
+except Exception as e:
+    out['unknown'].append(f'招式拆解沒有完成（{e.__class__.__name__}: {e}）')
 
 # plain-language rhythm summary (computed, not guessed)
 f = out['facts']; tips = []

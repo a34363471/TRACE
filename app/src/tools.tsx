@@ -109,7 +109,7 @@ const ASK_IDEAS = [
   ['查最新資訊', '輝達（NVIDIA）今天的股價多少？最近為什麼漲跌？'],
   ['生圖提示詞', '我要做一張「期末成果發表會」的 IG 海報，提示詞要怎麼下？'],
   ['音樂提示詞', '我想要適合讀書、下雨天的輕音樂，音樂提示詞怎麼寫？'],
-  ['報告找資料', '台灣 2026 年手搖飲市場規模有多大？有哪些可以引用的數據？'],
+  ['報告找資料', '台灣大學生使用生成式 AI 的比例是多少？有哪些可以引用的數據？'],
 ]
 // 問答 answer: plain text for a question, or a ready image / music prompt
 // a long answer is cut into short paragraphs (two sentences each) so it is not one wall of text; the words are not changed

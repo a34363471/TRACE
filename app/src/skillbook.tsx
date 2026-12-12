@@ -1,6 +1,7 @@
 // Skill 圖鑑: a picture book of every skill on this PC — what it is for, how to ask for it, and where it showed up in past work.
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
+import { TechLib } from './techlib'
 import { useLang } from './i18n'
 
 type Skill = { name: string; where: string; folder: string; isNew: boolean; aiIntro: boolean; translated: boolean; archived: boolean; zh: string; cat: string; what: string; use: string[]; try: string; description: string; used: string[]; status: 'used' | 'unused' | 'archived'; hasScripts: boolean; en: { name: string; what: string; use: string[]; try: string } | null }
@@ -17,10 +18,6 @@ function Atlas() {
   return <iframe className="atlas" title="成品圖鑑" src="/atlas/index.html" style={{ width: '100%', height: 'max(420px, calc(100vh - 340px))', border: 0, display: 'block' }} />
 }
 
-// the editing handbook (public/handbook, generated from the planning folder): techniques, which cut for which video, how to ask
-function Handbook() {
-  return <iframe className="atlas" title="剪輯手冊" src={'/handbook/index.html?theme=' + (document.documentElement.dataset.theme || 'light')} style={{ width: '100%', height: 'max(420px, calc(100vh - 340px))', border: 0, display: 'block' }} />
-}
 
 // the local AI models: what each is for, where to use it inside TRACE, where it is on this PC, and buttons that open it
 function ModelsPage({ say }: { say: (t: string) => void }) {
@@ -100,9 +97,9 @@ export function SkillBook({ say }: { say: (t: string) => void }) {
   return (
     <div className="skillbook">
       <div className="booktabs">
-        {([['atlas', '✨ 看成品'], ['handbook', '🎬 剪輯手冊'], ['models', '🧠 AI 模型用法'], ['book', '📖 全部 Skill']] as const).map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+        {([['atlas', '✨ 看成品'], ['handbook', '🎬 招式庫'], ['models', '🧠 AI 模型用法'], ['book', '📖 全部 Skill']] as const).map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
-      {tab === 'atlas' ? <Atlas /> : tab === 'handbook' ? <Handbook /> : tab === 'models' ? <ModelsPage say={say} /> : list === null ? <p className="hint">翻書中…</p> : (
+      {tab === 'atlas' ? <Atlas /> : tab === 'handbook' ? <TechLib /> : tab === 'models' ? <ModelsPage say={say} /> : list === null ? <p className="hint">翻書中…</p> : (
         <>
           {counts && <p className="hint">這台電腦有 {list.length} 個 skill：案子裡出現過 {counts.used} 個、還沒用過 {counts.unused} 個、封存 {counts.archived} 個。「出現過」是看工作素材的紀錄裡有沒有提到它。</p>}
           {list.some((x) => x.isNew) && <div className="newbanner"><span>✨ 有 {list.filter((x) => x.isNew).length} 個新 skill 還沒有中文介紹（例如剛在 Claude 或 Codex 裝的）</span>

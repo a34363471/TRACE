@@ -64,7 +64,7 @@ await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
 await p.goto('http://127.0.0.1:' + PORT + '/?skip', { waitUntil: 'networkidle0' }); await w(1200)
 // the user removed 匯入參考 from the app (2026-11-26); the skill book replaced the knowledge page
 await click('.spot[aria-label^="書櫃"]'); await w(1200)
-ok('atlas page loads inside the skill book', await p.evaluate(() => (document.querySelector('iframe.atlas')?.contentDocument?.querySelectorAll('.card').length || 0) === 4))
+ok('atlas page loads inside the skill book', await p.evaluate(() => (document.querySelector('iframe.atlas')?.contentDocument?.querySelectorAll('.card').length || 0) === 7))  // 看成品 lists every kind of result TRACE makes (7 since 2026-12-12)
 await clickText('全部 Skill'); await w(600)
 ok('skill book lists real skills', (await p.evaluate(() => document.querySelectorAll('.bitem').length)) >= 5)
 await p.keyboard.press('Escape'); await w(300)

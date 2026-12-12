@@ -2,6 +2,7 @@
 import { Composer } from './composer'
 import { useEffect, useRef, useState } from 'react'
 import { api, uploadVideo } from './api'
+import { Tracks, TechList, TechLib, CutStyleCard, KINDCUT, type TrackData, type CutStyle } from './techlib'
 import { VoiceSetup, type VoiceInfo } from './voice'
 import { AnimBoards, archiveSrc } from './anim'
 import { FilmGallery, films } from './gallery'
@@ -13,12 +14,12 @@ import { FootageJobs } from './footage'
 
 export type Video = { id: string; title: string; style: string; duration: number | null; width: number | null; height: number | null; size: number | null; source: string; note: string; addedAt: string | null; poster: boolean; redo?: boolean }
 type Facts = { duration: number; width: number; height: number; fps: number; orientation: string; hasAudio: boolean; cuts: number; avgShot: number | null; palette?: string[]; tempoGuess?: number; loudnessSpread?: number; lines?: number; avgLine?: number; speechRatio?: number; charsPerSec?: number }
-type StyleCard = { id: string; title: string; status: 'running' | 'ready' | 'error'; step: string | null; error: string | null; facts: Facts | null; transcript: { t: number; text: string }[]; rhythm: string[]; unknown: string[]; sheet: boolean
-  method?: string | null; kind?: 'stage' | 'promo' | 'news' | 'host' | null; demo?: string | null; demoVideo?: string | null; demoPoster?: boolean; fromVideo?: string | null
+type StyleCard = { id: string; title: string; status: 'running' | 'ready' | 'error'; step: string | null; error: string | null; facts: Facts | null; transcript: { t: number; text: string }[]; rhythm: string[]; unknown: string[]; sheet: boolean; techniques?: { id: string; name: string; what: string; kind: string; at: number[]; sure?: string }[]; tracks?: TrackData | null; kindGuessed?: boolean
+  method?: string | null; kind?: 'stage' | 'promo' | 'news' | 'host' | null; demo?: string | null; demoVideo?: string | null; demoPoster?: boolean; fromVideo?: string | null }
 const vsrc = (v: Video, f: string) => `/videos/${encodeURIComponent(v.id)}/${f}`
 const ssrc = (s: StyleCard, f: string) => `/styles/${encodeURIComponent(s.id)}/${f}`
 const secs = (n: number | null | undefined) => (n == null ? '—' : n >= 60 ? `${Math.floor(n / 60)} 分 ${Math.round(n % 60)} 秒` : `${Math.round(n)} 秒`)
-const STEPS = ['讀取影片資訊', '找出畫面切換', '擷取關鍵畫面', '聽口白與節奏', '完成']
+const STEPS = ['讀取影片資訊', '找出畫面切換', '擷取關鍵畫面', '聽口白與節奏', '拆解招式與時間軸', '完成']
 
 async function uploadStyle(file: File, title: string) {
   const res = await fetch('/api/styles/upload', { method: 'POST', headers: { 'x-trace': '1', 'x-title': encodeURIComponent(title) }, body: file })
@@ -26,8 +27,8 @@ async function uploadStyle(file: File, title: string) {
 }
 
 // finished videos are filed by the cut that made them (the label saved with each video), not by what they talk about
-const GROUPS: [string, string[]][] = [['🎬 一句一畫面講解', ['舞台教學片', '舞台型教學片（學自 Claude in Chrome）']], ['👾 節拍卡點宣傳', ['像素宣傳短片']], ['📰 直式資訊解說', ['直式資訊解說']], ['🎤 主持人卡片', ['主持人卡片']],
-  ['🗣️ 講話精華', ['講話／螢幕錄影']], ['🎮 遊戲卡點', ['遊戲擊殺卡點']], ['📚 課程需求', ['課程需求']], ['📝 照腳本做的', ['宣傳片', '操作教學']], ['📁 自己放進來的', []]]
+const GROUPS: [string, string[]][] = [['🎬 橫式講解', ['舞台教學片', '舞台型教學片（學自 Claude in Chrome）']], ['💬 一問一答', ['一問一答']], ['📱 直式解說', ['直式資訊解說', '主持人卡片']],
+  ['🥁 節拍卡點', ['像素宣傳短片', '遊戲擊殺卡點', '課程需求']], ['🗣️ 講話精華', ['講話／螢幕錄影']], ['📝 照腳本做的', ['宣傳片', '操作教學']], ['📁 自己放進來的', []]]
 const kindOf = (v: Video) => (GROUPS.find(([, labels]) => labels.includes(v.style)) || GROUPS[GROUPS.length - 1])[0].replace(/^\S+\s/, '')
 
 export function VideoCard({ v, onDelete, onLearn, learned }: { v: Video; onDelete?: () => void; onLearn?: () => void; learned?: boolean }) {
@@ -56,7 +57,7 @@ function StyleView({ s, onChange, say, provider, onStart }: { s: StyleCard; onCh
   const make = async () => {
     if (!confirm(`要用這個剪法做一支「${topic.trim()}」嗎？\n主題會交給 ${provider === 'codex' ? 'Codex（OpenAI）' : 'Claude（Anthropic）'} 寫逐句稿（呼叫 1 次），畫面和聲音在這台電腦做。`)) return
     setBusy(true)
-    const r = await api('/videos/make', { body: { topic: topic.trim(), style: s.kind, seconds: secs, audience: '', facts: '', provider } })
+    const r = await api('/videos/make', { body: { topic: topic.trim(), style: s.kind, styleId: s.id, seconds: secs, audience: '', facts: '', provider } })
     setBusy(false)
     if (!r.ok) return say(r.error)
     setTopic(''); onStart(r)
@@ -88,6 +89,9 @@ function StyleView({ s, onChange, say, provider, onStart }: { s: StyleCard; onCh
           {f.palette && <span className="fact"><span className="swatches">{f.palette.map((c) => <i key={c} style={{ background: c }} title={c} />)}</span><small>主要配色</small></span>}
         </div>
         {s.rhythm.length > 0 && <ul className="buse">{s.rhythm.map((r, i) => <li key={i}>{r}</li>)}</ul>}
+        {s.tracks && f.duration && <><h4>時間軸<small className="hint">（全部是在這台電腦量出來的，滑鼠移上去看第幾秒）</small></h4><Tracks d={{ ...s.tracks, duration: f.duration }} /></>}
+        <h4>拆出來的招<small className="hint">（會放進「能做什麼 → 招式庫」）</small></h4><TechList list={s.techniques || []} />
+        <div className="row"><button className="link" onClick={retry}>用最新的方法重新分析</button>{s.kindGuessed && <small className="hint">做影片時用「{s.method}」：TRACE 從量到的結果挑了最接近的底子，再照上面的招寫稿。</small>}</div>
         {s.unknown.length > 0 && <p className="hint">量不到的：{s.unknown.join('；')}</p>}
         {s.transcript.length > 0 && <details className="hint"><summary>逐字稿（{s.transcript.length} 句，本機語音辨識，可能有錯字）</summary>{s.transcript.map((x, i) => <div key={i}>{x.t}s　{x.text}</div>)}</details>}
         {err && <p className="err">{err}</p>}
@@ -206,6 +210,7 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
   const [tab, setTab] = useTab('videos', 'made')
   const [list, setList] = useState<Video[] | null>(null)
   const [styles, setStyles] = useState<StyleCard[]>([])
+  const [cutStyles, setCutStyles] = useState<CutStyle[]>([])
   const [busy, setBusy] = useState('')
   const [arc, setArc] = useState<Archive | null>(null)
   const loadArc = () => api<Archive>('/archive').then(setArc).catch(() => {})
@@ -214,7 +219,7 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
   const [err, setErr] = useState<string | null>(null)
   const addVideo = useRef<HTMLInputElement>(null)
   const learn = useRef<HTMLInputElement>(null)
-  const load = () => { api<Video[]>('/videos').then(setList).catch(() => setList([])); api<StyleCard[]>('/styles').then(setStyles).catch(() => {}); api<EditJob[]>('/edits').then(setEdits).catch(() => {}); api<Job[]>('/videos/jobs').then(setJobs).catch(() => {}) }
+  const load = () => { api<Video[]>('/videos').then(setList).catch(() => setList([])); api<StyleCard[]>('/styles').then(setStyles).catch(() => {}); api<any>('/techniques').then((l) => setCutStyles(l?.styles || [])).catch(() => {}); api<EditJob[]>('/edits').then(setEdits).catch(() => {}); api<Job[]>('/videos/jobs').then(setJobs).catch(() => {}) }
   useEffect(() => { load(); loadVoice() }, [])
   const running = styles.some((s) => s.status === 'running')
   const editingNow = edits.some((j) => j.status === 'running')
@@ -251,7 +256,7 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
   if (book) return (
     <div>
       <button className="link" onClick={() => setBook(false)}>← 回做影片</button>
-      <iframe title="剪輯手法手冊" src={'/handbook/index.html?theme=' + (document.documentElement.dataset.theme || 'light')} style={{ width: '100%', height: 'max(420px, calc(100vh - 300px))', border: 0, display: 'block', borderRadius: 14 }} />
+      <TechLib />
     </div>
   )
   // everything finished on one shelf: made or added videos, then animation films
@@ -262,7 +267,7 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
   return (
     <div className="videos">
       <div className="row wrap" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn small" onClick={() => setBook(true)}>📖 打開剪輯手法手冊</button>
+        <button className="btn small" onClick={() => setBook(true)}>🎬 招式庫</button>
         <button className="link" onClick={() => setShowVoice(!showVoice)}>🎙️ 我的聲音{voice?.profile ? '' : '（還沒設定）'}</button>
       </div>
       {showVoice && <VoiceSetup info={voice} onChange={loadVoice} />}
@@ -275,10 +280,16 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
       <AnimBoards say={say} tick={tick} />
       {busy && <p className="hint">{busy}</p>}
       {err && <p className="err">{err}</p>}
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'made', label: '做好的影片', count: shelf.length }, { key: 'styles', label: '學到的風格', count: styles.length }]}
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'made', label: '做好的影片', count: shelf.length }, { key: 'styles', label: '學到的風格', count: cutStyles.length || 6 }]}
         right={tab === 'made' && <button className="link" onClick={() => addVideo.current?.click()} disabled={!!busy}>＋ 放進做好的影片</button>} />
       {tab === 'styles'
-        ? (!styles.length ? <p className="hint">還沒有。在「做好的影片」按「學成風格」，或在上面按「學新的剪法」放一支別的影片。</p> : styles.map((s) => <StyleView key={s.id} s={s} onChange={load} say={say} provider={provider} onStart={composed} />))
+        ? <>
+          <p className="hint">每種剪法一張風格卡。教 TRACE 的影片會併進它屬於的那一種，不會多出新的一張；按「這支好／這支不行」也記在同一張。</p>
+          {styles.filter((s) => !s.kind || s.status !== 'ready').map((s) => <StyleView key={s.id} s={s} onChange={load} say={say} provider={provider} onStart={composed} />)}
+          {cutStyles.map((c) => { const refs = styles.filter((s) => s.kind && s.status === 'ready' && KINDCUT[s.kind] === c.cut)
+            return <section key={c.cut} className="wp-section"><CutStyleCard s={c} />
+              {refs.length > 0 && <details><summary className="hint">看教過的影片（{refs.length} 支）</summary>{refs.map((s) => <StyleView key={s.id} s={s} onChange={load} say={say} provider={provider} onStart={composed} />)}</details>}</section> })}
+        </>
         : (list === null ? <p className="hint">讀取中…</p> : !shelf.length ? <p className="hint">還沒有影片。在上面打一句話做一支，或放進一支做好的影片。</p> : <>
           {/* one shelf for everything finished: videos TRACE made or you added, and animation films, each tile tagged with its kind */}
           {shelf.filter((t) => t.key === open).map((t) => t.v ? <VideoCard key={t.key} v={t.v} onDelete={() => removeVideo(t.v!)} onLearn={() => learnVideo(t.v!)} learned={styles.some((s) => s.fromVideo === t.v!.id)} /> : <FilmGallery key={t.key} data={arc} only={t.key} reload={loadArc} />)}

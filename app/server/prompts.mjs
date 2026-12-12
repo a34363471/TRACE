@@ -22,7 +22,7 @@ videos-voice：同 tools-voice
 studio：創作室（電腦桌）・選要做什麼（簡報大綱、報告、影片腳本、社群貼文），寫需求，按「先寫大綱」
 studio-report：直接寫報告，可以放老師給的範本 Word（照它的字型、頁邊界、頁首頁尾、標題樣式），可下載 Word
 atlas：看成品範例（書櫃）
-handbook：剪輯手冊（書櫃 → 剪輯手冊）：每種剪法是什麼、什麼片用哪幾招、跟 AI 下指令要講什麼
+handbook：招式庫（書櫃 → 招式庫）：TRACE 學到的剪輯招式、每一招的分數、做下一支片時給 AI 的配方卡
 models：AI 模型的位置、啟動和資料夾（平常用小工具就好，不用自己開）
 skills：全部 Skill 介紹
 outputs-decks / outputs-videos / outputs-text / outputs-archive：成果展示（電視）的簡報、影片、報告與文字、之前的成果

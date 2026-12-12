@@ -58,7 +58,8 @@ if (hasFfmpeg) {
 // learned styles and editing jobs (validation only; real analysis needs footage)
 ok('style upload refuses non-MP4', (await call('/api/styles/upload', 'POST', Buffer.from('hello world, not mp4'), { 'x-title': 'x' })).ok === false)
 ok('learning from a missing video is refused', (await call('/api/videos/nope/learn', 'POST', { consent: true })).ok === false)
-ok('learning a video needs consent', /同意/.test((await call('/api/videos/nope/learn', 'POST', {})).error || ''))
+// learning is measured on this computer only (no AI call since 2026-12-12), so it no longer asks for upload consent
+ok('learning a missing video without consent is refused as missing', /找不到/.test((await call('/api/videos/nope/learn', 'POST', {})).error || ''))
 ok('style list loads', Array.isArray(await call('/api/styles')))
 ok('removing a missing style is refused', (await call('/api/styles/nope', 'DELETE')).ok === false)
 ok('edit needs a mode', (await call('/api/edits', 'POST', {})).ok === false)

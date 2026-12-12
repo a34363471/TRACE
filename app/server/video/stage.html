@@ -23,6 +23,22 @@ html,body{overflow:hidden;background:var(--bg);font-family:'Microsoft JhengHei',
 .abs{position:absolute;will-change:transform,opacity}
 #brand{left:40px;top:30px;font-size:22px;color:#8d97ab;letter-spacing:1px;font-weight:700}
 #chip{left:40px;top:66px;padding:6px 18px;border-radius:999px;background:var(--acc);color:#241c06;font-weight:900;font-size:22px}
+.alert{width:860px;border-radius:26px;border:6px solid var(--red);background:rgba(60,12,16,.88);box-shadow:0 0 70px color-mix(in srgb,var(--red) 40%,transparent);padding:46px 40px 40px;text-align:center}
+.alert .ic{font-size:96px;line-height:1}.alert b{display:block;font-size:66px;font-weight:900;color:#ffd6d6;margin-top:14px;line-height:1.2}.alert small{display:block;font-size:36px;color:#f0b4b4;margin-top:16px;font-weight:700}
+.vd{display:flex;gap:0;border-radius:999px;border:4px solid var(--line);overflow:hidden;background:rgba(20,24,33,.85)}
+.vd span{padding:22px 60px;font-size:54px;font-weight:900;color:#7d8597;transition:none}.vd span.on{background:var(--acc);color:#241c06}.vd span.on.no{background:var(--red);color:#fff}
+.tln{position:relative;height:6px;background:var(--line);border-radius:3px;width:100%}
+.tpt{position:absolute;top:-30px;margin-left:-120px;text-align:center;width:240px}
+.tpt i{display:block;margin:0 auto;width:60px;height:60px;border-radius:50%;border:5px solid var(--line);background:var(--bg)}
+.tpt.on i{background:var(--acc);border-color:var(--acc);box-shadow:0 0 30px var(--acc)}
+.tpt b{display:block;margin-top:18px;font-size:44px;font-weight:900;color:var(--acc2)}.tpt small{display:block;margin-top:6px;font-size:34px;font-weight:700;color:var(--soft)}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:30px;width:860px;padding:34px 40px;border-radius:26px;background:#f3f5fa;color:#1d2433;font-size:48px;font-weight:900;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.tg .sw{flex:none;width:150px;height:80px;border-radius:40px;background:var(--ok);position:relative}
+.tg .sw i{position:absolute;top:8px;left:78px;width:64px;height:64px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.tg.on .sw{background:#b8bfcc}.tg.on .sw i{left:8px}
+.tg small{display:block;font-size:30px;color:#6b7385;margin-top:8px}
+.tagl{padding:10px 30px;border-radius:12px;background:var(--sub);color:#06223a;font-weight:900;font-size:38px;white-space:nowrap}
+#host2{display:none;background-repeat:no-repeat;background-position:bottom;background-size:contain;transform-origin:50% 100%;filter:drop-shadow(0 18px 24px rgba(0,0,0,.5))}
 #host{background-repeat:no-repeat;background-position:bottom;background-size:contain;transform-origin:50% 100%;filter:drop-shadow(0 18px 24px rgba(0,0,0,.5))}
 #cap{left:0;right:0;text-align:center;padding:0 60px}
 #cap .zh{font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.85)}
@@ -85,7 +101,7 @@ html,body{overflow:hidden;background:var(--bg);font-family:'Microsoft JhengHei',
   <div id="brand" class="abs"></div><div id="chip" class="abs"></div>
   <div id="beats"></div>
   <div id="hl" class="abs hl"></div><div id="hsub" class="abs"></div><div id="head" class="abs"></div>
-  <div id="host" class="abs"></div>
+  <div id="host" class="abs"></div><div id="host2" class="abs"></div>
   <div id="cap" class="abs"><div class="zh"></div><div class="en"></div></div>
   <div id="wipe"></div><div id="flash"></div>
 </div>
@@ -188,6 +204,23 @@ function build(b, i) {
     list.forEach((x, k) => { const bx = el('div', 'b' + (k === list.length - 1 ? ' hi' : ''), `<i style="font-style:normal">${ESC(x.value)}${ESC(a.unit)}</i><span style="height:${Math.max(24, (x.value / max) * 460)}px"></span>${ESC(x.label)}`, 0.05 + k * 0.3); bx.dataset.kind = 'up'; g.appendChild(bx) })
     if (a.source) r.appendChild(el('div', 'lab', '資料來源：' + ESC(a.source), 0.4))
     root.appendChild(r)
+  } else if (a.type === 'alert') {
+    const r = place(el('div', 'col'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'
+    const c = el('div', 'alert', `<div class="ic">⚠️</div><b>${ESC(a.text)}</b>${a.sub ? `<small>${ESC(a.sub)}</small>` : ''}`, 0.05); if (!C) c.style.width = '980px'
+    r.appendChild(c); root.appendChild(r)
+  } else if (a.type === 'verdict') {
+    const r = place(el('div', 'col'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'
+    const v = el('div', 'vd', null, 0.05); (a.options || []).forEach((o, k) => { const sp = document.createElement('span'); sp.textContent = o; sp.dataset.at = 0.05; sp.dataset.kind = 'fade'; if (k === a.pick) { sp.dataset.on = 0.45; if (k === 1) sp.classList.add('no') } v.appendChild(sp) })
+    r.appendChild(v); root.appendChild(r)
+  } else if (a.type === 'timeline') {
+    const r = place(el('div', 'col'), A.x + 80, A.y, A.w - 160, A.h); r.style.justifyContent = 'center'
+    const line = el('div', 'tln', null, 0.02); const list = a.items || []
+    list.forEach((p, k) => { const pt = el('div', 'tpt', `<i></i><b>${ESC(p.when)}</b><small>${ESC(p.what)}</small>`, at(k)); pt.style.left = (list.length === 1 ? 50 : (k / (list.length - 1)) * 100) + '%'; pt.dataset.on = at(k) + 0.04; line.appendChild(pt) })
+    r.appendChild(line); root.appendChild(r)
+  } else if (a.type === 'toggle') {
+    const r = place(el('div', 'col'), A.x, A.y, A.w, A.h); r.style.justifyContent = 'center'
+    const g = el('div', 'tg', `<div>${ESC(a.label)}<small>${ESC(a.from)} → ${ESC(a.to)}</small></div><div class="sw"><i></i></div>`, 0.05); g.dataset.on = 0.5
+    r.appendChild(g); root.appendChild(r)
   } else if (a.type === 'end') {
     const t1 = el('div', 'big', ESC(a.title || DATA.title), 0.05); place(t1, 0, C ? H * 0.36 : H * 0.3); const tl = PLAIN(a.title || DATA.title).length; t1.style.fontSize = Math.round((C ? 110 : 120) * Math.min(1, (C ? 8 : 13) / Math.max(1, tl))) + 'px'; t1.style.color = 'var(--acc2)'; t1.style.padding = '0 60px'; root.appendChild(t1)
     if (a.sub) { const t2 = el('div', 'big', ESC(a.sub), 0.3); place(t2, 0, (C ? H * 0.36 : H * 0.3) + (C ? 300 : 190)); t2.style.fontSize = '44px'; t2.style.color = 'var(--soft)'; t2.style.padding = '0 60px'; root.appendChild(t2) }
@@ -195,6 +228,7 @@ function build(b, i) {
     const t1 = el('div', 'big', MARK(a.text || PLAIN(b.zh)).replace(/<em>/g, '<em style="font-style:normal;color:var(--acc2)">'), 0.05); place(t1, 0, A.y + A.h * (C ? 0.25 : 0.22)); t1.style.fontSize = (C ? 104 : 120) + 'px'; t1.style.padding = '0 60px'; t1.style.lineHeight = '1.25'; root.appendChild(t1)
     if (a.sub) { const t2 = el('div', 'big', ESC(a.sub), 0.35); place(t2, 0, A.y + A.h * (C ? 0.25 : 0.22) + (C ? 300 : 190)); t2.style.fontSize = '42px'; t2.style.color = 'var(--soft)'; t2.style.padding = '0 60px'; root.appendChild(t2) }
   }
+  if (b.tag && V) { const tg = el('div', 'tagl abs', ESC(b.tag), 0.02); place(tg, A.x + 20, A.y - 90); root.appendChild(tg) }
   return root
 }
 const roots = B.map((b, i) => { const r = build(b, i); $('beats').appendChild(r); return r })
@@ -237,6 +271,44 @@ function vertical(t, cur) {
   cap.firstElementChild.classList.toggle('blue', ['steps', 'typing', 'window'].includes(b.act?.type))
   const dt = t - b.t0; $('flash').style.opacity = cur && now === 'content' && dt >= 0 && dt < 0.3 ? 0.7 * Math.exp(-dt / 0.07) : 0
 }
+// the character changes picture with each line's mood (TRACE's own sticker set) and takes a different pose:
+// corner = standing beside the content, pop = bigger and bouncing in for a key line, peek = leaning in from the edge,
+// duo = two pictures on the end card. Positions stay clear of the content area.
+const PICS = DATA.pics || {}, host2 = $('host2')
+host2.style.position = 'absolute'
+function stickerPose(t, cur) {
+  const b = B[cur], pic = PICS[b.pic]
+  if (!pic) return
+  host.style.backgroundImage = `url("${pic}")`
+  if (HOST) return
+  const dt = t - b.t0, inP = clamp(dt / 0.35), breathe = Math.sin(t * 2.2) * 3
+  const speaking = b.voice && t >= b.t0 && t <= b.t1, hop = speaking ? Math.abs(Math.sin(t * 9)) * 6 : 0
+  host2.style.display = 'none'
+  const set = (el, o) => Object.assign(el.style, { left: 'auto', right: 'auto', ...o })
+  if (b.pose === 'duo' && PICS[b.pic2]) {
+    const w = NEWS ? 300 : 300, h = NEWS ? 440 : 420, y = NEWS ? '1180px' : '70px'
+    set(host, { left: (NEWS ? 120 : W / 2 - 430) + 'px', bottom: y, width: w + 'px', height: h + 'px' })
+    set(host2, { left: (NEWS ? W - 420 : W / 2 + 130) + 'px', bottom: y, width: w + 'px', height: h + 'px', display: 'block', backgroundImage: `url("${PICS[b.pic2]}")` })
+    host.style.transform = `translateY(${breathe - hop}px) scale(${0.5 + 0.5 * back(inP)})`
+    host2.style.transform = `translateY(${-breathe}px) scale(${0.5 + 0.5 * back(clamp((dt - 0.15) / 0.35))})`
+    return
+  }
+  if (b.pose === 'pop') {
+    if (NEWS) set(host, { right: '10px', bottom: '300px', width: '340px', height: '520px' })
+    else set(host, { left: '16px', bottom: '-6px', width: '330px', height: '560px' })
+    host.style.transform = `translateY(${breathe - hop}px) scale(${0.55 + 0.45 * back(inP)})`
+    return
+  }
+  if (b.pose === 'peek') {
+    const slide = (1 - easeOut(inP)) * 220
+    if (NEWS) { set(host, { right: '-70px', bottom: '760px', width: '260px', height: '400px' }); host.style.transform = `translateX(${slide}px) rotate(-14deg) translateY(${breathe}px)` }
+    else { set(host, { left: '-60px', bottom: '160px', width: '250px', height: '420px' }); host.style.transform = `translateX(${-slide}px) rotate(14deg) translateY(${breathe}px)` }
+    return
+  }
+  if (NEWS) { if (b.act?.type !== 'end') set(host, { right: '30px', bottom: '340px', width: '250px', height: '390px' }) }
+  else set(host, { left: '40px', bottom: '-6px', width: '240px', height: '430px' })
+  host.style.transform = `translateY(${breathe - hop}px) scale(${0.92 + 0.08 * easeOut(inP)})`
+}
 window.render = function (t) {
   const END = DATA.duration
   if (!C) $('floor').style.backgroundPosition = `0 ${(t * 40) % 140}px`
@@ -250,6 +322,7 @@ window.render = function (t) {
   let chap = DATA.title; for (const b of B) if (b.t0 <= t && b.act?.type === 'chapter') chap = PLAIN(b.act.text)
   $('chip').textContent = chap
   if (V && cur >= 0) vertical(t, cur)
+  if (!P && cur >= 0) stickerPose(t, cur)
   // captions (stage, news, host) / headline (promo)
   if (!P) {
     if (cur >= 0 && B[cur].act?.type !== 'end') {

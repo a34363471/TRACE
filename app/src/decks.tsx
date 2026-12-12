@@ -232,7 +232,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
         <button className="btn" onClick={() => { setSameAs(null); setShowForm(true) }} disabled={running}>＋ 做一份新簡報</button>
       ) : (
         <div className="deckform">
-          <label className="field">簡報主題<input value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} placeholder="例如：手搖飲品牌年輕化提案" autoFocus /></label>
+          <label className="field">簡報主題<input value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} placeholder="例如：社團期末成果發表" autoFocus /></label>
           {sameAs
             ? <p className="hint">照《{sameAs.title}》做一份一樣的：頁面順序和設計（{sameAs.recipe?.styleName}）沿用，內容換成新主題。<button type="button" className="link" onClick={() => setSameAs(null)}>改成全新的</button></p>
             : <div className="field">風格
