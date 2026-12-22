@@ -38,5 +38,5 @@ Write-Host '[v] 基本包裝好了。' -ForegroundColor Green
 Write-Host ''
 Write-Host '接下來像遊戲下載資源包：雙擊「啟動 TRACE.cmd」→ 右上角頭像「帳號與設定」→「資源包與搬家」。' -ForegroundColor Cyan
 Write-Host '  每一包都寫了「裝了能用什麼」和大小，需要哪個功能再裝哪一包。' -ForegroundColor Cyan
-Write-Host '  至少要裝一個「AI 大腦」（Claude 或 Codex）並登入，才能做簡報、報告和聊天。' -ForegroundColor Cyan
+Write-Host '  至少要裝一個「AI 大腦」（Claude 或 Codex）並登入，才能做簡報和報告；聊天要裝「本機聊天包」。' -ForegroundColor Cyan
 Write-Host '  從別台電腦帶資料過來：在同一頁按「匯入資料」，選搬家的 zip。' -ForegroundColor Cyan

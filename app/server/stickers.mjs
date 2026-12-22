@@ -10,6 +10,10 @@ import { fileURLToPath } from 'node:url'
 
 // the caption (meme name, pixel look A) is drawn by sticker_caption.py, never by the AI
 const CAPTION_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sticker_caption.py')
+// the built-in characters' pictures ship with the app, so a new computer (empty 我的檔案) can still draw them;
+// a copy the user keeps in 我的檔案 wins when it is there
+const SHIPPED = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets')
+const pickRef = (own, shipped) => fs.existsSync(own) || !fs.existsSync(path.join(SHIPPED, shipped)) ? own : path.join(SHIPPED, shipped)
 export const PACK_PARENT = '4_做好的作品' // inside 我的檔案; each set of finished, captioned pictures is a folder in it
 const DIGITS = '一二三四五六七八九'
 export const chineseNumber = (n) => (n < 10 ? DIGITS[n - 1] : `${n < 20 ? '' : DIGITS[Math.floor(n / 10) - 1]}十${n % 10 ? DIGITS[(n % 10) - 1] : ''}`)
@@ -96,8 +100,8 @@ export function makeStickers({ dataDir, myDir, toolJobs, opening }) {
   const charData = () => ({ names: {}, custom: [], imported: {}, ...(readJSON(charFile, {}) || {}) })
   const saveCharData = (d) => { fs.mkdirSync(root, { recursive: true }); fs.writeFileSync(charFile, JSON.stringify(d, null, 2)) }
   const BUILTIN = [
-    { id: 'trace', name: 'TRACE 小助手', opening, ref: path.join(myDir, ...REFERENCE_DIR, REFERENCE_NAME), refLabel: path.join(...REFERENCE_DIR, REFERENCE_NAME), dir: root, legacy: true, builtin: true },
-    { id: 'black', name: '小黑', opening: BLACK_OPENING, ref: path.join(myDir, PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), refLabel: path.join(PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), dir: path.join(root, 'black'), legacy: false, builtin: true },
+    { id: 'trace', name: 'TRACE 小助手', opening, get ref() { return pickRef(path.join(myDir, ...REFERENCE_DIR, REFERENCE_NAME), 'char-trace.png') }, refLabel: path.join(...REFERENCE_DIR, REFERENCE_NAME), dir: root, legacy: true, builtin: true },
+    { id: 'black', name: '小黑', opening: BLACK_OPENING, get ref() { return pickRef(path.join(myDir, PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), 'char-black.png') }, refLabel: path.join(PACK_PARENT, '角色-黑髮男生', '01_打招呼.png'), dir: path.join(root, 'black'), legacy: false, builtin: true },
   ]
   const ownOpening = (k) => k.style === 'from'
     ? `請畫圖1裡的同一個角色，臉、髮型、衣服、配件都照圖1，不要改設計${k.look ? '：' + k.look : ''}。畫風完全照圖2（另一個角色的貼圖）：同樣的像素格子大小、深色外框、上色方式、頭身比例和可愛程度，不要保留圖1原本的寫實質感。全身、置中、單一角色、純淺薄荷綠背景（#cdeed9）、腳下不要影子、畫面不要有文字、頭上不要有任何符號、背景不要有任何場景。這次的動作和表情是：`

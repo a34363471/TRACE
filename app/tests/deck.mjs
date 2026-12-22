@@ -43,6 +43,11 @@ for (const family of ['stage', 'block', 'paper']) {
   ok('section tags renumbered to match the 目錄', out.map((x) => x.tag || '').join('|') === '|目錄|01 問題|01 原因與做法|02 小屋與架構|03 功能展示|03 功能展示|04 開發時程|', out.map((x) => x.tag || '').join('|'))
   const plain = numberAgenda([{ layout: 'agenda', items: [{ title: '甲' }, { title: '乙' }] }, { tag: '01 開場' }, { tag: '02 結論' }])
   ok('目錄 falls back to tag numbers', plain[0].items.map((x) => x.page).join() === '2,3' && plain[2].tag === '02 結論')
+  // 2026-12-23: 「回到那一杯」 matched no page (the closing page has no tag and another title) and lost its page number
+  const close = numberAgenda([{ layout: 'cover' }, { layout: 'agenda', items: [{ title: '為什麼', page: 3 }, { title: '回到那一杯', page: 4 }] }, { tag: '01 為什麼', title: 'x' }, { layout: 'closing', title: '那杯又淡又澀的奶茶' }])
+  ok('目錄 keeps the AI page when no page matches', close[1].items.map((x) => x.page).join() === '3,4', close[1].items.map((x) => x.page).join())
+  const wild = numberAgenda([{ layout: 'agenda', items: [{ title: '甲', page: 99 }] }, { title: '乙' }])
+  ok('目錄 drops an AI page that does not exist', wild[0].items[0].page === undefined)
 }
 for (const [s, n, e] of results) console.log(s, n, e)
 const failed = results.filter((r) => r[0] === 'FAIL').length

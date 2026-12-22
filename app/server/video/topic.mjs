@@ -158,7 +158,10 @@ export async function speak(dir, says, { voiceProfile, voiceProfile2, whos, voic
   await proc('python', [path.join(HERE, 'say.py'), dir, voiceTools().pron || ''], opts)
   if (stopped()) throw new Error('已停止。')
   progress(`用你的聲音唸稿（${says.length} 句，每句唸 3 次，挑最清楚的）…`)
-  const a = await proc(py, [path.join(HERE, 'tts.py'), dir, '3'], opts)
+  // this step takes minutes: count the takes on disk so the card shows it is still moving (2026-12-23 test: 10 min with no change)
+  const takes = () => { try { return fs.readdirSync(path.join(dir, 'vo')).filter((f) => /^line\d+_v\d+\.wav$/.test(f)).length } catch { return 0 } }
+  const tick = setInterval(() => progress(`用你的聲音唸稿：已唸 ${Math.min(takes(), says.length * 3)}／${says.length * 3} 次（${says.length} 句，每句唸 3 次，挑最清楚的；第一次要先載入聲音模型）…`), 5000)
+  const a = await proc(py, [path.join(HERE, 'tts.py'), dir, '3'], opts).finally(() => clearInterval(tick))
   if (stopped()) throw new Error('已停止。')
   if (!a.ok) throw new Error('聲音模型失敗：' + a.out.slice(-300))
   progress('用語音辨識挑最清楚的一次…')

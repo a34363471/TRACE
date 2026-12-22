@@ -31,6 +31,8 @@ export function numberAgenda(slides) {
     let k = after((x) => { const nm = tagName(x.tag); return nm.length >= 2 && title.length >= 2 && (title.startsWith(nm.slice(0, 2)) || nm.startsWith(title.slice(0, 2))) })
     if (k < 0) k = after((x) => { const m = String(x.tag || '').match(tagNum); return !!m && Number(m[1]) === i + 1 })
     if (k < 0) k = after((x) => !!title && String(x.title || '').includes(title.slice(0, 4)))
+    // nothing matched (e.g. 「回到那一杯」 for a closing page titled differently): keep the page the AI gave, when it is still ahead
+    if (k < 0 && Number.isInteger(Number(it.page)) && Number(it.page) - 1 >= from && Number(it.page) <= slides.length) k = Number(it.page) - 1
     if (k >= 0) from = k + 1
     return k
   })

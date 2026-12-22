@@ -241,9 +241,9 @@ textarea.doc{font-family:inherit;resize:vertical}
 .look{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:18px;background:var(--card);box-shadow:0 3px 0 var(--line);border:2px solid transparent;text-align:left}
 .look.on{border-color:var(--blue)}
 .look .sw{height:90px;border-radius:12px;background:url(/art/bg_simple.jpg) center/cover}
-.look .sw.dark{background:url(/art/bg_night.jpg) center/cover}
-.look .sw.auto{background:linear-gradient(90deg,transparent 50%,#000 50%),url(/art/bg_simple.jpg) left/cover;background:linear-gradient(105deg,rgba(0,0,0,0) 50%,rgba(0,0,0,0) 50%),url(/art/bg_simple.jpg) center/cover;position:relative;overflow:hidden}
-.look .sw.auto::after{content:"";position:absolute;inset:0;left:50%;background:url(/art/bg_night.jpg) center/cover}
+.look .sw.sw-dark{background:url(/art/bg_night.jpg) center/cover}
+.look .sw.sw-auto{background:linear-gradient(90deg,transparent 50%,#000 50%),url(/art/bg_simple.jpg) left/cover;background:linear-gradient(105deg,rgba(0,0,0,0) 50%,rgba(0,0,0,0) 50%),url(/art/bg_simple.jpg) center/cover;position:relative;overflow:hidden}
+.look .sw.sw-auto::after{content:"";position:absolute;inset:0;left:50%;background:url(/art/bg_night.jpg) center/cover}
 .look small{color:var(--ink3);font-size:12px}
 .confirm-bg{position:fixed;inset:0;background:rgba(30,45,75,.35);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:40}
 .confirm{width:min(440px,90vw);padding:22px}.confirm h3{margin:0 0 10px;font-size:18px}.confirm-text{font-size:14px;line-height:1.8;color:var(--ink2)}

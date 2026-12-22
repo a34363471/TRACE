@@ -43,6 +43,8 @@ suite('照腳本做片', 'footage.mjs')
 const server = spawn(process.execPath, ['server/index.mjs'], { cwd: app, env, stdio: 'ignore' })
 try {
   for (let i = 0; i < 40 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250))
+  // another program took the port after the check above: the suites would test (and change) that program instead
+  if (server.exitCode !== null) { console.error(`測試用的 TRACE 沒有啟動（連接埠 ${PORT} 可能被別的程式搶走了），停止測試。`); process.exit(2) }
   suite('主要 API', 'regression.mjs')
   suite('畫面操作', 'ui.mjs')
   suite('其他功能', 'features.mjs') // last: it closes the test server

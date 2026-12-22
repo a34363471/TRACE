@@ -432,7 +432,7 @@ function Look({ ctx }: { ctx: Ctx }) {
   return (
     <div className="looks">
       {[['light', '白天', '柔和的藍天和奶油色'], ['dark', '夜晚', '星空，室內暖暖的燈'], ['auto', '跟著電腦', '電腦是深色就切換成夜晚']].map(([k, l, d]) => (
-        <button key={k} className={cur === k ? 'look on' : 'look'} onClick={() => ctx.setTheme(k)}><span className={'sw ' + k} /><b>{l}</b><small>{d}</small></button>
+        <button key={k} className={cur === k ? 'look on' : 'look'} onClick={() => ctx.setTheme(k)}><span className={'sw sw-' + k} /><b>{l}</b><small>{d}</small></button>
       ))}
       <p className="hint">幫 TRACE 換衣服的功能還在準備中。</p>
     </div>

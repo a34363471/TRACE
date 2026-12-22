@@ -337,7 +337,7 @@ export function Decks({ say, setAtDesk, provider }: { say: Say; setAtDesk: (v: b
             )}
             {s.refs && <p className="hint">參考檔：{[s.refs.photos ? `${s.refs.photos} 張照片` : '', ...s.refs.texts].filter(Boolean).join('、') || '沒有讀到內容'}{s.refs.skipped.length > 0 && `；沒用到：${s.refs.skipped.join('、')}`}</p>}
             {s.generated && s.usage.calls > 0 && (
-              <p className="hint">AI 用量：{s.usage.reported ? `${fmtN(s.usage.total)} tokens（輸入 ${fmtN(s.usage.input)}，其中快取 ${fmtN(s.usage.cacheRead)}；輸出 ${fmtN(s.usage.output)}）` : '服務商沒有回報部分數字'}・{s.usage.calls} 次呼叫・CLI 回報</p>
+              <p className="hint">AI 用量：{s.usage.reported ? `${fmtN(s.usage.total)} tokens（輸入 ${fmtN(s.usage.input)}，快取讀取 ${fmtN(s.usage.cacheRead)}；輸出 ${fmtN(s.usage.output)}）` : '服務商沒有回報部分數字'}・{s.usage.calls} 次呼叫・CLI 回報</p>
             )}
             {(s.missing?.length || 0) > 0 && <p className="hint">📝 寫的時候還是缺這些資料，所以這幾頁寫得比較籠統（沒有放占位字，也沒有編）：{s.missing!.join('、')}。這不會自動補：TRACE 不知道真實的資料，要你告訴它。<button className="link" onClick={() => fillMissing(s)} disabled={running}>補上這些資料再做一次 →</button></p>}
             {s.warnings.length > 0 && <details className="hint"><summary>{s.warnings.length} 個自動檢查提醒</summary>{s.warnings.map((w, i) => <div key={i}>・{w}</div>)}</details>}

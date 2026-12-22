@@ -95,7 +95,8 @@ export function StickerWorkshop() {
   const set = sets.find((x) => x.name === openSet)
   const item = items.find((x) => x.id === openItem)
 
-  const act = async (path: string, body: object) => { const r = await api(path, { body }); setMsg(r.ok ? '' : r.error); await load(); return r }
+  // drawing requests answer only when the picture is done: refresh once right away so 「正在畫」 shows (and polling starts)
+  const act = async (path: string, body: object) => { const req = api(path, { body }); const early = setTimeout(() => { load() }, 800); const r = await req; clearTimeout(early); setMsg(r.ok ? '' : r.error); await load(); return r }
   const draw = async () => {
     if (!form.action.trim()) return setMsg('請寫他在做什麼。')
     const fromPack = form.pack ? pack.find((x) => x.id === form.pack) : null
