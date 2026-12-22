@@ -745,16 +745,33 @@ route('GET', '/api/backup/export', async (req, p, url, res) => {
       zip.file(`${name}/${rel}`, fs.readFileSync(f), { compression: /\.(mp4|jpg|png|pptx|zip)$/i.test(f) ? 'STORE' : 'DEFLATE' })
     }
   }
+  // stickers (every character's pictures and sets) and the 招式庫 votes; merged file by file on import
+  const stRoot = path.join(DATA_DIR, 'stickers')
+  for (const f of walk(stRoot)) zip.file('stickers/' + path.relative(stRoot, f).split(path.sep).join('/'), fs.readFileSync(f), { compression: /\.png$/i.test(f) ? 'STORE' : 'DEFLATE' })
+  const techFile = path.join(DATA_DIR, 'techniques.json')
+  if (fs.existsSync(techFile)) zip.file('techniques.json', fs.readFileSync(techFile))
   zip.file('data.json', JSON.stringify({ version: 1, exportedAt: new Date().toISOString(),
     knowledge: all(`SELECT * FROM knowledge`), projects: all(`SELECT * FROM projects`), outputs: all(`SELECT * FROM outputs`),
     settings: Object.fromEntries(Object.entries(getSettings()).filter(([k]) => k === 'theme' || k === 'provider' || k.startsWith('model_'))) }))
   return { __raw: await zip.generateAsync({ type: 'nodebuffer' }), type: 'application/zip', name: `TRACE資料_${today()}.zip` }
 })
+// the local copy wins, the imported one fills what is missing; a sticker drawn on either computer stays drawn
+function mergeStickerJson(name, mine, theirs) {
+  const union = (a = [], b = [], key) => { const seen = new Set(a.map(key)); return [...a, ...b.filter((x) => !seen.has(key(x)))] }
+  if (name === 'set.json') {
+    const items = { ...(theirs.items || {}) }
+    for (const [id, it] of Object.entries(mine.items || {})) if (it?.status === 'ready' || !items[id]) items[id] = it
+    return { ...theirs, ...mine, items }
+  }
+  if (name === 'custom.json' && Array.isArray(mine) && Array.isArray(theirs)) return union(mine, theirs, (x) => `${x.char}/${x.id}`)
+  if (name === 'characters.json') return { ...theirs, ...mine, names: { ...(theirs.names || {}), ...(mine.names || {}) }, imported: { ...(theirs.imported || {}), ...(mine.imported || {}) }, custom: union(mine.custom, theirs.custom, (x) => x.id) }
+  return mine
+}
 route('POST', '/api/backup/import', async (req) => {
   let zip; try { zip = await JSZip.loadAsync(await readBody(req, 2000 * 1024 * 1024)) } catch { return { ok: false, error: '這不是 TRACE 匯出的 zip 檔。' } }
   const data = zip.file('data.json') ? JSON.parse(await zip.file('data.json').async('string')) : null
   if (!data?.version) return { ok: false, error: '這不是 TRACE 匯出的 zip 檔（缺少 data.json）。' }
-  const added = { decks: 0, videos: 0, styles: 0, tools: 0, animations: 0, voice: 0, voices: 0, knowledge: 0, projects: 0, outputs: 0, skipped: 0 }
+  const added = { decks: 0, videos: 0, styles: 0, tools: 0, animations: 0, voice: 0, voices: 0, stickers: 0, knowledge: 0, projects: 0, outputs: 0, skipped: 0 }
   const bases = { ...Object.fromEntries(BACKUP_DIRS().map(([d, n]) => [n, d])), voice: path.join(DATA_DIR, 'voice'), voices: path.join(DATA_DIR, 'voices') }
   const tops = new Set()
   for (const name of Object.keys(zip.files)) {
@@ -767,6 +784,18 @@ route('POST', '/api/backup/import', async (req) => {
     if (tops.has('skip:' + key)) continue // already here: keep the local one
     fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, await zip.files[name].async('nodebuffer'))
   }
+  // stickers go file by file: a new computer writes its own empty set.json as soon as the sticker page opens,
+  // so skipping whole folders (as above) would lose the user's pictures and their 「畫好了」 marks
+  const stRoot = path.join(DATA_DIR, 'stickers')
+  for (const name of Object.keys(zip.files)) {
+    const m = name.match(/^stickers\/(.+)$/); if (!m || zip.files[name].dir) continue
+    const target = path.resolve(stRoot, ...m[1].split('/')); if (!target.startsWith(stRoot + path.sep)) continue
+    const buf = await zip.files[name].async('nodebuffer')
+    if (!fs.existsSync(target)) { fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, buf); if (/\.png$/i.test(target)) added.stickers++; continue }
+    if (!/\.json$/i.test(target)) { if (/\.png$/i.test(target)) added.skipped++; continue }
+    try { fs.writeFileSync(target, JSON.stringify(mergeStickerJson(path.basename(target), JSON.parse(fs.readFileSync(target, 'utf8')), JSON.parse(buf.toString('utf8'))), null, 2)) } catch { /* a broken file: keep the local one */ }
+  }
+  if (zip.file('techniques.json')) { try { techniques.merge(JSON.parse(await zip.file('techniques.json').async('string'))) } catch { /* keep the local library */ } }
   const projMap = {}
   for (const r of data.projects || []) {
     const hit = get(`SELECT id FROM projects WHERE name=?`, r.name)

@@ -75,6 +75,22 @@ export function makeTechniques({ dataDir }) {
   }
 
   return {
+    /** 搬家: fold another computer's library in; counts and votes take the larger side, lists are joined */
+    merge(other) {
+      if (!other || typeof other !== 'object') return
+      const db = load()
+      for (const [id, c] of Object.entries(other.cards || {})) {
+        const m = db.cards[id]
+        if (!m) { db.cards[id] = c; continue }
+        for (const k of ['uses', 'good', 'bad', 'autoGood', 'autoBad']) m[k] = Math.max(m[k] || 0, c[k] || 0)
+        const key = (x) => JSON.stringify([x.from, x.ref, x.when])
+        const seen = new Set((m.sources || []).map(key)); m.sources = [...(m.sources || []), ...(c.sources || []).filter((x) => !seen.has(key(x)))]
+        const notes = new Set((m.notes || []).map((x) => JSON.stringify(x))); m.notes = [...(m.notes || []), ...(c.notes || []).filter((x) => !notes.has(JSON.stringify(x)))]
+      }
+      db.works = { ...(other.works || {}), ...(db.works || {}) }
+      if (other.refs || db.refs) db.refs = { ...(other.refs || {}), ...(db.refs || {}) }
+      save(db)
+    },
     // a reference video finished learning: each measured technique becomes (or strengthens) a card
     // every learned style belongs to one cut; a style with no measured techniques (a shipped template) is still listed on its cut's card
     absorb(styleId, title, style, kind = null) {

@@ -491,7 +491,7 @@ function EnvAndMove({ say }: { say: (t: string) => void }) {
     setBusy('正在匯入…'); setMsg(null)
     const r = await (await fetch('/api/backup/import', { method: 'POST', headers: { 'x-trace': '1' }, body: f })).json()
     setBusy(''); if (!r.ok) return setMsg(r.error)
-    const a = r.added; setMsg(`匯入完成：簡報 ${a.decks}、影片 ${a.videos}、風格 ${a.styles}、文字成果 ${a.outputs}、小工具作品 ${a.tools}、動畫分鏡 ${a.animations}、聲音 ${a.voice + a.voices}${a.skipped ? `；已經有的 ${a.skipped} 份保留原本的` : ''}。`); say('搬家完成！')
+    const a = r.added; setMsg(`匯入完成：簡報 ${a.decks}、影片 ${a.videos}、風格 ${a.styles}、文字成果 ${a.outputs}、小工具作品 ${a.tools}、動畫分鏡 ${a.animations}、貼圖 ${a.stickers ?? 0}、聲音 ${a.voice + a.voices}${a.skipped ? `；已經有的 ${a.skipped} 份保留原本的` : ''}。`); say('搬家完成！')
   }
   return (
     <>
