@@ -241,8 +241,9 @@ export const SIG = {
       const w = note ? 1640 : 500
       m.rect(140, 560, w, 380, { fill: '#ffffff', radius: 40, stroke: T.line, sw: 2, anim: A('up', 0.9) })
       m.rect(170, 590, 440, 320, { fill: c, radius: 28, anim: A('up', 0.9) })
-      m.oval(290, 650, 200, 200, { fill: mix(c, T.accent, 0.55), anim: A('pop', 1.2) })
-      m.text(290, 650, 200, 200, glyphOf(s), { size: 110, weight: 700, color: '#ffffff', align: 'c', valign: 'm', nowrap: true, anim: A('pop', 1.3) })
+      const disc = mix(c, T.accent, 0.55)
+      m.oval(290, 650, 200, 200, { fill: disc, anim: A('pop', 1.2) })
+      m.text(290, 650, 200, 200, glyphOf(s), { size: 110, weight: 700, color: onColor(disc, T), align: 'c', valign: 'm', nowrap: true, anim: A('pop', 1.3) })
       if (note) m.text(680, 590, 1060, 320, note, { size: 40, min: 28, weight: 700, color: T.ink, lh: 1.5, valign: 'm', role: 'note', anim: A('fade', 1.4) })
     },
   },
