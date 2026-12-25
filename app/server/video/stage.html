@@ -172,7 +172,7 @@ function build(b, i) {
     items.forEach((t, k) => { const c = el('div', 'chk', `<i>✓</i><span>${ESC(t)}</span>`, 0.03); c.dataset.on = at(k); if (C) c.style.minWidth = '860px'; r.appendChild(c) })
     root.appendChild(r)
   } else if (a.type === 'counter') {
-    const v = el('div', 'big num', '', 0.04); place(v, 0, A.y + A.h * (C ? 0.22 : 0.18)); const clen = String(a.prefix || '').length + String(a.to).length + String(a.suffix || '').length; v.style.fontSize = Math.round((C ? 220 : 200) * Math.min(1, 7 / Math.max(7, clen))) + 'px'; v.style.whiteSpace = 'nowrap'; v.style.color = 'var(--acc2)'
+    const v = el('div', 'big num', '', 0.04); place(v, 0, A.y + A.h * (C ? 0.22 : 0.18)); const txt = String(a.prefix || '') + (Number(a.to) || 0).toLocaleString('en-US') + String(a.suffix || ''), wide = [...txt].reduce((n, c) => n + (/[,. ]/.test(c) ? 0.3 : c.charCodeAt(0) > 255 ? 1 : 0.68), 0); v.style.fontSize = Math.round(Math.min(C ? 220 : 200, (C ? 940 : 1400) / wide)) + 'px'; v.style.whiteSpace = 'nowrap'; v.style.color = 'var(--acc2)'
     v.dataset.counter = JSON.stringify({ to: Number(a.to) || 0, prefix: a.prefix || '', suffix: a.suffix || '', dec: String(a.to).includes('.') ? String(a.to).split('.')[1].length : 0 })
     root.appendChild(v)
     if (a.label) { const l = el('div', 'big', ESC(a.label), 0.3); place(l, 0, A.y + A.h * (C ? 0.22 : 0.18) + (C ? 280 : 250)); l.style.fontSize = '46px'; l.style.color = 'var(--soft)'; root.appendChild(l) }
@@ -349,7 +349,7 @@ window.render = function (t) {
         else if (e.classList.contains('ln')) { const nx = e.nextElementSibling; e.classList.toggle('on', on && !(nx && t >= b.t0 + snap(Number(nx.dataset.on), d))) }
         else e.classList.toggle('on', on)
       }
-      if (e.dataset.counter) { const c = JSON.parse(e.dataset.counter), p = easeOut(clamp((t - tIn) / Math.max(0.6, d * 0.6))); e.textContent = c.prefix + (c.to * p).toFixed(c.dec) + c.suffix }
+      if (e.dataset.counter) { const c = JSON.parse(e.dataset.counter), p = easeOut(clamp((t - tIn) / Math.max(0.6, d * 0.6))); e.textContent = c.prefix + (c.to * p).toLocaleString('en-US', { minimumFractionDigits: c.dec, maximumFractionDigits: c.dec }) + c.suffix }
       if (e.dataset.type !== undefined) { const s = e.dataset.type, n = Math.floor(clamp((t - tIn - 0.1) / Math.max(0.5, d * 0.7)) * [...s].length); e.textContent = [...s].slice(0, n).join('') + (t < b.t1 && Math.floor(t * 3) % 2 ? '｜' : '') }
     }
   })

@@ -23,6 +23,8 @@ const typedLevel = (text) => (text.length <= 30 ? TYPED_LEVELS.find(([, re]) => 
 const FRONT = /^(摘\s*要|目\s*錄|目\s*次|abstract|誌\s*謝|謝\s*誌|致\s*謝|圖目錄|表目錄|序)$/i
 const paragraphs = (doc) => [...doc.matchAll(/<w:p\b(?:[^>]*\/>|[^>]*>[\s\S]*?<\/w:p>)/g)].map((m) => ({ xml: m[0], at: m.index,
   text: unesc([...m[0].matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>/g)].map((x) => x[1] ?? ' ').join('')).trim() }))
+// a line of a filled-in contents page (「第二章 文獻探討 …… 5」): a tab, then only a page number. It is not a chapter of the report itself
+const contentsLine = (p) => /<w:tab\/>/.test(p.xml.replace(/<w:pPr>[\s\S]*?<\/w:pPr>/, '')) && /\s([\d]+|[ivxlc]+)$/i.test(p.text)
 // AI reports use "# 第一章" for chapters; when there is more than one "#" line, "#" is a chapter (Heading 1), not the title
 export const chapterLevels = (md) => ((String(md).match(/^#\s/gm) || []).length > 1 ? String(md).replace(/^(#{1,3})\s/gm, '#$1 ') : String(md))
 
@@ -45,7 +47,7 @@ export async function readDocx(buf) {
   for (const { xml: p, text, at } of paragraphs(d.doc)) {
     if (!text) continue
     lines.push(text)
-    if (at < start) continue // cover / abstract / contents: big cover text is not the body format
+    if (at < start || contentsLine({ xml: p, text })) continue // cover / abstract / contents: big cover text is not the body format
     const lv = level.get(attr(p, 'pStyle', 'val')) || typedLevel(text)
     if (lv) { headings.push({ level: lv, text }); continue }
     const f = attr(p, 'rFonts', 'eastAsia'), z = attr(p, 'sz', 'val') || 'style', l = attr(p, 'spacing', 'line')
@@ -79,7 +81,7 @@ export async function readDocx(buf) {
 function bodyStart(doc, level) {
   const toc = doc.search(/<w:instrText[^>]*>\s*TOC\b/)
   for (const p of paragraphs(doc)) {
-    if (!p.text || FRONT.test(p.text) || (toc >= 0 && p.at < toc)) continue
+    if (!p.text || FRONT.test(p.text) || (toc >= 0 && p.at < toc) || contentsLine(p)) continue
     const lv = level.get(attr(p.xml, 'pStyle', 'val')) || typedLevel(p.text)
     if (lv === 1) {
       // nothing worth keeping before it (no cover, no section break): the whole body is the report

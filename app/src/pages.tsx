@@ -24,13 +24,13 @@ import { SavedVoiceList, type SavedVoice, type VoiceInfo } from './voice'
 
 type Ctx = { state: State | null; refresh: () => void; say: (t: string) => void; close: () => void; open: (p: PageKey) => void; setTheme: (t: string) => void; setAtDesk: (v: boolean) => void }
 
-const ICON: Record<string, string> = { guide: 'books', decks: 'slides', videos: 'video', refs: 'import', knowledge: 'books', studio: 'slides', outputs: 'gallery', tools: 'sprout', today: 'report', settings: 'tea', chat: 'tea', look: 'gallery' }
+const ICON: Record<string, string> = { guide: 'books', decks: 'slides', videos: 'video', refs: 'import', knowledge: 'books', studio: 'report', outputs: 'gallery', tools: 'sprout', today: 'report', settings: 'tea', chat: 'tea', look: 'gallery' }
 const TITLE: Record<PageKey, [string, string]> = {
   refs: ['參考庫', '放進你喜歡的作品，讓 TRACE 分析它是怎麼做的'], knowledge: ['能做什麼', '做好的範例、招式庫、AI 模型用法、這台電腦會的 Skill'],
   guide: ['使用說明', '第一次用、要準備什麼、每個功能怎麼用'],
   videos: ['做影片', '做好的影片都在這裡，可以播放和下載'],
   decks: ['做簡報', '輸入主題、挑一個風格，做出可以播放的簡報和 PPTX'],
-  studio: ['創作室', '寫報告、簡報大綱、影片腳本和社群貼文；寫好後要 Word、PDF 還是純文字，按哪個就下載哪個'], outputs: ['成果展示', '簡報、影片、動畫片、音樂、圖片、聲音和文字，做好的作品都在這裡'],
+  studio: ['做報告', '說要寫什麼 → 看過大綱 → 下載 Word 或 PDF'], outputs: ['成果展示', '簡報、影片、動畫片、音樂、圖片、聲音和文字，做好的作品都在這裡'],
   tools: ['小工具', '錄自己的聲音、做配樂、生圖、語音轉文字，都在這台電腦做'], today: ['今日總結', '今天做了什麼、用了多少 AI'],
   settings: ['帳號與設定', 'AI 服務、用量上限與資料位置'], chat: ['聊天紀錄', '在沙發上跟 TRACE 聊聊天'], look: ['外觀與主題', '換成你喜歡的樣子'],
 }
@@ -52,7 +52,7 @@ export function Page({ page, ctx }: { page: PageKey; ctx: Ctx }) {
     <section className={'page paper' + (full ? ' full' : '')} key={page}>
       <span className="tape" />
       <header className="page-head">
-        {full && <button type="button" className="home" onClick={ctx.close}>← 回小屋</button>}
+        {full && <button type="button" className="home" onClick={ctx.close}>← 回首頁</button>}
         <img src={`/art/icons/${ICON[page]}.png`} alt="" />
         <div><h2>{t}</h2><p>{sub}</p></div>
         <button type="button" className="fs" onClick={() => setFull(!full)} title={full ? '縮小成旁邊的小紙' : '放大成全螢幕'}>{full ? '⛶ 縮小' : '⛶ 放大'}</button>
@@ -193,21 +193,21 @@ function Refs({ ctx }: { ctx: Ctx }) {
   )
 }
 
-/* ---------- 創作室 ---------- */
+/* ---------- 做報告（電腦桌） ---------- */
 const DRAFT = 'trace-outline-draft' // an outline costs a call, so it survives leaving the page
 const readDraft = (): { outline: Outline; kind: string; brief: string } | null => { try { return JSON.parse(sessionStorage.getItem(DRAFT) || 'null') } catch { return null } }
-// what each kind in 創作室 really gives back (the writer prompt has a format per kind: server/prompts.mjs KIND_FORMAT)
+// what each kind on this page really gives back (the writer prompt has a format per kind: server/prompts.mjs KIND_FORMAT)
 const KIND_HINT: Record<string, string> = {
-  報告: '寫成一篇有標題和章節的文章，可以套學校的 Word 樣板、附截圖；也可以選「簡單作答」只回答題目。',
-  簡報大綱: '一頁一個標題、2～4 個短重點，加上版面建議。是給你自己排投影片的草稿，不是做好的簡報。',
   影片腳本: '一場一段，每場分成「畫面／旁白／字幕音效」三行，標好秒數，可以直接照著拍或錄旁白。',
   社群貼文: '150～300 字的手機短文：第一行抓眼球、短段落、行動邀請、hashtag，再附一句配圖建議。',
 }
 function Studio({ ctx }: { ctx: Ctx }) {
-  const [f, setF] = useState({ kind: (() => { try { const k = sessionStorage.getItem('trace-studio-kind'); sessionStorage.removeItem('trace-studio-kind'); return k || readDraft()?.kind || '簡報大綱' } catch { return '簡報大綱' } })(), title: '', brief: readDraft()?.brief || '', provider: ctx.state?.settings.provider || 'claude' })
+  const [f, setF] = useState({ kind: (() => { try { const k = sessionStorage.getItem('trace-studio-kind'); sessionStorage.removeItem('trace-studio-kind'); const want = k || readDraft()?.kind; return want === '影片腳本' || want === '社群貼文' ? want : '報告' } catch { return '報告' } })(), title: '', brief: readDraft()?.brief || '', provider: ctx.state?.settings.provider || 'claude' })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [outline, setOutline] = useState<Outline | null>(() => readDraft()?.outline || null)
+  const report = f.kind === '報告'
+  const pickKind = (kind: string) => { setF({ ...f, kind }); setOutline(null); setErr(null) }
   const skel = guessSkeleton(f.kind, f.brief) // picked automatically; nothing to choose on this form
   useEffect(() => { try { outline ? sessionStorage.setItem(DRAFT, JSON.stringify({ outline, kind: f.kind, brief: f.brief })) : sessionStorage.removeItem(DRAFT) } catch { /* private window */ } }, [outline, f.kind, f.brief])
   const [word, setWord] = useState<WordSpec>(NO_WORD)
@@ -235,25 +235,27 @@ function Studio({ ctx }: { ctx: Ctx }) {
   }
   return (
     <div className="form">
-      <div className="field">要做什麼
-        <div className="seg">{[['報告', '作業／報告'], ['簡報大綱', '簡報大綱'], ['影片腳本', '影片腳本'], ['社群貼文', '社群貼文']].map(([k, l]) => <button key={k} type="button" className={f.kind === k ? 'on' : ''} onClick={() => setF({ ...f, kind: k })}>{l}</button>)}</div>
-        <small className="hint">{KIND_HINT[f.kind] || ''}</small>
-      </div>
-      {f.kind === '報告' && <div className="field">寫法
-        <div className="seg">{([[false, '完整報告'], [true, '簡單作答（只回答題目）']] as const).map(([v, l]) => <button key={l} type="button" className={plain === v ? 'on' : ''} onClick={() => { setPlain(v); setOutline(null) }}>{l}</button>)}</div>
-      </div>}
-      <label className="field">標題（可以不填）<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="例如：生成式 AI 在校園的應用" /></label>
-      <label className="field">需求<textarea rows={4} value={f.brief} onChange={(e) => setF({ ...f, brief: e.target.value })} placeholder="想做給誰看？要講哪些重點？大概幾頁？風格？" /></label>
-      {f.kind === '報告' && <ReportFromWord value={word} onChange={setWord} provider={f.provider} />}
-      {f.kind === '報告' && <ReportSources value={src} onChange={setSrc} />}
+      {/* one job per screen: this page writes reports. Slides start at 做簡報 and videos at 做影片, each with its own outline,
+          so the old four-way choice is gone; the two short kinds are one quiet link away at the bottom. */}
+      {report ? <ol className="flow3">{['說要寫什麼', '看大綱、改大綱', '下載 Word 或 PDF'].map((t, i) => <li key={t} className={i === (outline ? 1 : 0) ? 'on' : ''}><i>{i + 1}</i>{t}</li>)}</ol>
+        : <div className="row"><button type="button" className="btn small ghost" onClick={() => pickKind('報告')}>← 回到做報告</button><b>{f.kind}</b><small className="hint">{KIND_HINT[f.kind]}</small></div>}
+      <label className="field">{report ? '要寫什麼？' : '要講什麼？'}<textarea rows={5} value={f.brief} onChange={(e) => setF({ ...f, brief: e.target.value })} placeholder={report ? '例如：期末報告，主題是生成式 AI 在校園的應用，要有緒論、方法、結論，大約 8 頁。老師的題目也可以整段貼上來。' : '想做給誰看？要講哪些重點？'} /></label>
+      {report && <ReportFromWord value={word} onChange={setWord} provider={f.provider} />}
+      <details><summary className="hint">更多設定（都可以不填）{report && (src.refs.length || src.shots.length || src.notes.trim()) ? '・已放作業材料' : ''}</summary>
+        <label className="field">標題<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="不填就照內容取一個" /></label>
+        {report && <div className="field">寫法
+          <div className="seg">{([[false, '完整報告'], [true, '簡單作答（只回答題目）']] as const).map(([v, l]) => <button key={l} type="button" className={plain === v ? 'on' : ''} onClick={() => { setPlain(v); setOutline(null) }}>{l}</button>)}</div>
+        </div>}
+        {report && <ReportSources value={src} onChange={setSrc} />}
+        <div className="field">用哪個 AI<div className="row"><ProviderPick value={f.provider} onChange={(v) => setF({ ...f, provider: v })} /></div></div>
+      </details>
       {outline && <OutlineEditor value={outline} onChange={setOutline} />}
-      {outline && <MissingAsk items={outline.missing || []} store="studio" back={{ go: 'studio', label: '創作室', key: 'studio' }} topic={f.title || f.kind} />}
-      <div className="row"><ProviderPick value={f.provider} onChange={(v) => setF({ ...f, provider: v })} />
-        {busy ? <><Busy text="TRACE 在電腦前努力創作中…" /><QueueNote on={busy} match={/^(創作|大綱|讀報告要求)：?/} /></> : !outline ? <button className="btn" onClick={draft} disabled={!ready}>先寫大綱</button>
-          : <><button className="btn" onClick={go} disabled={!ready || !outlineReady(outline)}>照這個大綱寫全文</button><button className="link" onClick={() => setOutline(null)}>丟掉大綱</button></>}</div>
+      {outline && <MissingAsk items={outline.missing || []} store="studio" back={{ go: 'studio', label: '做報告', key: 'studio' }} topic={f.title || f.kind} />}
+      <div className="row">{busy ? <><Busy text="TRACE 在電腦前努力創作中…" /><QueueNote on={busy} match={/^(創作|大綱|讀報告要求)：?/} /></> : !outline ? <button className="btn" onClick={draft} disabled={!ready}>先寫大綱</button>
+        : <><button className="btn" onClick={go} disabled={!ready || !outlineReady(outline)}>照這個大綱寫全文</button><button className="link" onClick={() => setOutline(null)}>丟掉大綱</button></>}
+        <span className="hint">會呼叫 AI 兩次：先寫大綱給你看，同意後才寫全文。</span></div>
       <Err text={err} />
-      <p className="hint">會呼叫 AI 兩次：先寫大綱給你看，同意後才寫全文。</p>
-      <p className="hint">寫好後會打開「成果展示」。要哪種檔案就按哪個：下載 Word、下載 PDF、下載純文字，不用先決定，也可以三種都下載。要做有設計的投影片請到「做簡報」。</p>
+      {report && !busy && !outline && <p className="hint">也可以在這裡寫：<button type="button" className="link" onClick={() => pickKind('社群貼文')}>社群貼文</button>・<button type="button" className="link" onClick={() => pickKind('影片腳本')}>影片腳本</button></p>}
     </div>
   )
 }
@@ -376,7 +378,7 @@ function Outputs({ ctx }: { ctx: Ctx }) {
         : <Empty icon="gallery">還沒有素材。資料夾名字以「角色-」開頭或含「素材」的，會放在這裡。</Empty>)}
       {tab === 'voices' && <SavedVoiceList voices={voiceList} onRecord={() => toTool('voice')} />}
       {tab === 'voices' && <><h4 className="sec">唸好的句子和轉好的文字</h4><ToolGallery jobs={plain} kinds={['speak', 'transcribe']} reload={loadWorks} empty="還沒有唸好的句子或轉好的文字。" onMake={() => toTool('voice')} say={ctx.say} /></>}
-      {tab === 'text' && !list.length && !n(textArc) && <Empty icon="slides">還沒有報告或文字成果。<button className="link" onClick={() => ctx.open('studio')}>去創作室 →</button></Empty>}
+      {tab === 'text' && !list.length && !n(textArc) && <Empty icon="slides">還沒有報告或文字成果。<button className="link" onClick={() => ctx.open('studio')}>去做報告 →</button></Empty>}
       {tab === 'text' && n(textArc) > 0 && <ArchiveList data={textArc} reload={() => api<Archive>('/archive').then(setArchive)} />}
     {tab === 'text' && !!list.length && <div className="desk"><div className="split">
       <div className="list">{list.map((o) => <button key={o.id} className={sel?.id === o.id ? 'li on' : 'li'} onClick={() => openOut(o.id)}><b>{o.title}</b><small>{o.kind}·{o.created_at.slice(5, 16)}</small></button>)}</div>

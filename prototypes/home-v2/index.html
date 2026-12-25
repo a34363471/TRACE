@@ -260,7 +260,7 @@ body:not(.ready) .stage{filter:blur(6px);transform:translate(-50%,-50%) scale(1.
 // ---------- hotspots (positions in % of the house image) ----------
 const I='assets/icons/'
 const F={ // features: open the drawer
-  desk:['電腦桌','創作室','用知識庫裡學到的做法，產生新的簡報、報告和影片。','slides'],
+  desk:['電腦桌','做報告','用知識庫裡學到的做法，產生新的簡報、報告和影片。','slides'],
   shelf:['書櫃','知識庫','分析參考作品後，整理出可以重複使用的設計知識。','books'],
   tv:['電視','成果展示','看做好的作品，和 AI 給的評估建議。','gallery'],
   door:['大門','匯入參考','把 PPTX、PDF、圖片放進來，交給 AI 分析怎麼做的。','import'],
@@ -273,7 +273,7 @@ const F={ // features: open the drawer
 }
 const SPOTS=[
   // [key, x, y, w, h, label, sub]  feature keys open the drawer; others are little interactions
-  ['desk',69,27,21,13,'電腦桌','創作室'],['shelf',12,18,8,23,'書櫃','知識庫'],['tv',35,54,12,12,'電視','成果展示'],
+  ['desk',69,27,21,13,'電腦桌','做報告'],['shelf',12,18,8,23,'書櫃','知識庫'],['tv',35,54,12,12,'電視','成果展示'],
   ['door',57,55,7,18,'大門','匯入參考'],['garden',78,62,22,26,'陽台花台','專案總覽'],['bed',21,28,27,15,'床','今日總結'],
   ['wardrobe',43,13,8,18,'衣櫃','助手造型'],['sofa',9,68,20,14,'沙發','休息區'],['cabinet',57,10,7,26,'收納櫃','素材庫'],
   ['clock',45,4,6,8,'時鐘','看時間'],['clock2',50,49,6,7,'時鐘','看時間'],['win',20,9,20,17,'窗戶','看天氣'],['win2',13,49,17,15,'窗戶','看天氣'],

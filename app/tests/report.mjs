@@ -33,4 +33,11 @@ assert.equal((await readDocx(await files.exportDocx(7, '內容', '標題'))).for
 assert.equal(files.load('../../etc'), null)
 fs.rmSync(dir, { recursive: true, force: true })
 if (process.argv[2]) fs.writeFileSync(process.argv[2], out)
+// a template whose contents page is already filled in: its lines (title, tab, page number) are not chapters
+const tocLine = (t, n) => `<w:p><w:r><w:t>${t}</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>${n}</w:t></w:r></w:p>`
+const plain = (t) => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`
+const tz = await JSZip.loadAsync(template)
+const td = await tz.file('word/document.xml').async('string')
+tz.file('word/document.xml', td.replace(/<w:body>[\s\S]*?(<w:sectPr)/, `<w:body>${plain('目錄')}<w:p><w:r><w:instrText> TOC </w:instrText></w:r></w:p>${tocLine('第一章 緒論', 1)}${tocLine('第二章 文獻探討', 5)}${plain('第一章 緒論')}${plain('內文')}${plain('第二章 文獻探討')}$1`))
+assert.deepEqual((await readDocx(await tz.generateAsync({ type: 'nodebuffer' }))).headings.map((h) => h.text), ['第一章 緒論', '第二章 文獻探討'])
 console.log('report: ok')

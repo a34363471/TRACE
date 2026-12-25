@@ -17,7 +17,28 @@ try:  # compare in one script: recognition answers in Simplified as often as Tra
     shown = opencc.OpenCC('s2tw').convert
 except ImportError:
     simple = shown = lambda t: t
-norm = lambda t: re.sub(r'[\W_]', '', simple(t)).lower().replace('ptx', 'pptx')
+# speech recognition writes 「3萬5」 where the script says 「三萬五」: turn every number into plain digits on both sides before comparing
+_D = {c: str(i) for i, c in enumerate('零一二三四五六七八九')}; _D['两'] = '2'
+def _val(s):
+    if '万' in s:
+        a, b = s.split('万', 1)
+        return (_val(a) if a else 1) * 10000 + (0 if not b else int(b) * 1000 if re.fullmatch(r'[1-9]', b) else _val(b))
+    if '.' in s:
+        a, b = s.split('.', 1)
+        b = re.sub(r'\D', '', b)
+        return (_val(a) if a else 0) + (float('0.' + b) if b else 0)
+    total, last = 0, 1
+    for n, u in re.findall(r'(\d*)([千百十]?)', s):
+        if not n and not u: continue
+        if u: last = {'千': 1000, '百': 100, '十': 10}[u]; total += int(n or 1) * last
+        else: total += int(n) * (last // 10 if last >= 100 and len(n) == 1 and '0' not in s else 1)
+    return total
+def numbers(t):
+    t = re.sub(r'(?<=\d),(?=\d{3})', '', t)
+    t = re.sub(r'[零一二三四五六七八九两]', lambda m: _D[m.group()], t)
+    t = re.sub(r'(?<=[\d十百千])点(?=\d)', '.', t)
+    return re.sub(r'[\d十百千][\d十百千万.]*', lambda m: str(int(round(_val(m.group()) * 100))) if re.search(r'[十百千万.]', m.group()) else str(int(m.group()) * 100), t)
+norm = lambda t: re.sub(r'[\W_]', '', numbers(simple(t))).lower().replace('ptx', 'pptx')
 
 out, timing, t = [np.zeros(int(LEAD * SR), np.float32)], [], LEAD
 for i, ln in enumerate(S['lines']):

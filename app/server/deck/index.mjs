@@ -25,7 +25,9 @@ export function numberAgenda(slides) {
   if (ai < 0) return slides
   const ag = slides[ai]
   let from = ai + 1
-  const pages = (ag.items || []).map((it, i) => {
+  // one item for every page that follows (the AI's own numbers say so too): the list is simply the pages in order
+  const one = (ag.items || []).length > 1 && ag.items.length === slides.length - from && ag.items.every((it, i) => Number(it.page) === from + i + 1)
+  const pages = one ? ag.items.map((_, i) => from + i) : (ag.items || []).map((it, i) => {
     const title = String(it.title || '').trim()
     const after = (test) => { for (let k = from; k < slides.length; k++) if (test(slides[k])) return k; return -1 }
     let k = after((x) => { const nm = tagName(x.tag); return nm.length >= 2 && title.length >= 2 && (title.startsWith(nm.slice(0, 2)) || nm.startsWith(title.slice(0, 2))) })

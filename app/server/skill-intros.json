@@ -17,7 +17,7 @@
   "animation-screenwriter": { "zh": "動畫編劇", "cat": "角色", "what": "把一句話的點子寫成有起承轉合的動畫劇本、節拍表和分鏡清單。", "use": ["寫短動畫劇本", "排分鏡和音樂節拍"], "try": "幫我把「小鳥在頭上築巢」寫成 30 秒動畫劇本" },
   "threejs-fundamentals": { "zh": "3D 基礎", "cat": "3D", "what": "Three.js 的 3D 場景基礎：相機、燈光、物件、算圖。", "use": ["做網頁上的 3D 場景"], "try": "做一個可以旋轉看的 3D 小房間" },
   "threejs-animation": { "zh": "3D 動畫", "cat": "3D", "what": "讓 3D 角色和物件動起來：關鍵影格、骨架、表情。", "use": ["播放 3D 模型的動作", "混合不同動作"], "try": "讓 3D 角色從走路切換成揮手" },
-  "threejs-interaction": { "zh": "3D 互動", "cat": "3D", "what": "讓使用者能點、拖、轉動 3D 物件。", "use": ["點 3D 物件出現說明", "拖曳和旋轉物件"], "try": "點房間裡的電腦就打開創作室" },
+  "threejs-interaction": { "zh": "3D 互動", "cat": "3D", "what": "讓使用者能點、拖、轉動 3D 物件。", "use": ["點 3D 物件出現說明", "拖曳和旋轉物件"], "try": "點房間裡的電腦就打開做報告" },
   "threejs-performance": { "zh": "3D 效能", "cat": "3D", "what": "找出 3D 畫面變慢的原因並加速。", "use": ["3D 畫面卡頓時健檢"], "try": "幫我看看這個 3D 場景為什麼會卡" },
   "threejs-postprocessing": { "zh": "3D 特效", "cat": "3D", "what": "3D 畫面的後製特效：光暈、景深、調色。", "use": ["加發光、模糊、復古特效"], "try": "幫 3D 房間加一點夜晚的光暈" },
   "threejs-react-three-fiber": { "zh": "React 3D", "cat": "3D", "what": "用 React 寫 3D 場景（React Three Fiber）。", "use": ["在 React 網站裡放 3D"], "try": "把 3D 房間放進 TRACE 的 React 頁面" },

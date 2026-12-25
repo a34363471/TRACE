@@ -235,7 +235,7 @@ export function Videos({ say, provider }: { say: (t: string) => void; provider: 
     const f = fl?.[0]; if (!f) return
     const title = prompt(kind === 'style' ? '這支參考影片叫什麼名字？' : '這支影片叫什麼名字？', f.name.replace(/\.mp4$/i, ''))
     if (title === null) return
-    setErr(null); setBusy(kind === 'style' ? '正在把影片放進來，等一下就開始分析…' : '正在放進小屋…')
+    setErr(null); setBusy(kind === 'style' ? '正在把影片放進來，等一下就開始分析…' : '正在放進工作室…')
     const r = kind === 'style' ? await uploadStyle(f, title || f.name) : await uploadVideo(f, title || f.name)
     setBusy(''); if (!r.ok) return setErr(r.error)
     // the analysis shows its progress in 「學到的風格」 far below the form: open that tab and bring the new card into view

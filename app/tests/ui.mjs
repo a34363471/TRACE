@@ -46,7 +46,7 @@ for (const scheme of ['light', 'dark']) {
   await click('.spot[aria-label^="檯燈"]'); await w(500)
   ok(`[${scheme}] lamp toggles with a speech bubble`, (await text('.bubble')).includes('燈'))
   // every feature page opens, then Esc closes it
-  for (const [label, title] of [['大門', '做影片'], ['書櫃', '能做什麼'], ['電腦桌', '創作室'], ['電視', '成果展示'], ['陽台花台', '小工具'], ['床', '今日總結'], ['衣櫃', '外觀與主題'], ['收納櫃', '做簡報']]) {
+  for (const [label, title] of [['大門', '做影片'], ['書櫃', '能做什麼'], ['電腦桌', '做報告'], ['電視', '成果展示'], ['陽台花台', '小工具'], ['床', '今日總結'], ['衣櫃', '外觀與主題'], ['收納櫃', '做簡報']]) {
     await click(`.spot[aria-label^="${label}"]`); await w(700)
     ok(`[${scheme}] ${label} opens ${title}`, (await text('.page-head h2')) === title)
     if (scheme === 'light') await p.screenshot({ path: `${OUT}/${scheme}_${title}.png` })

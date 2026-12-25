@@ -40,7 +40,8 @@
 .how-box>header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #2a3452}
 .how-box>header b{flex:1;min-width:0;font-size:19px;overflow-wrap:anywhere}
 .how-box>header small{margin-left:10px;color:#9aa6c4;font-size:13px;font-weight:400}
-.how-box>header .btn.ghost{color:#e8ecf6}
+/* the box is always dark, so its light buttons are too (in day mode they were white with near-white text) */
+.how-box .btn.ghost{background:#333e5c;color:#eef2fa;box-shadow:0 3px 0 #1f2740}
 .how-body{flex:1;overflow:auto;padding:4px 20px 28px}
 .how-body .wp{padding-left:0;padding-right:0}
 .wp-board{width:100%;height:70vh;border:1px solid var(--wp-line);border-radius:14px;background:var(--wp-bg)}

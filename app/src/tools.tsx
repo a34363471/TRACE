@@ -286,7 +286,7 @@ export function Tools({ say }: { say: (t: string) => void }) {
           <Files accept="audio/*,video/*" max={1} files={txtFiles} setFiles={setTxtFiles} upload={txtUp} label="把錄音或影片拖進來，或點這裡選" />
           <div className="row"><button className="btn" disabled={running || !txtFiles.length} onClick={() => start('transcribe', { upload: txtUp }, () => { setTxtFiles([]); setTxtUp(newUpload()) })}>轉成文字</button>
             <span className="hint">{txtFiles.length ? '準備好了，按下去就開始' : '先放一個錄音或影片，按鈕才會亮'}</span></div>
-          <p className="hint">訪談、上課錄音、自己講的稿子都可以（mp3、m4a、wav、mp4…）。同音字可能打錯，用之前看一遍。文字可以貼到「創作室」或「做簡報」。</p>
+          <p className="hint">訪談、上課錄音、自己講的稿子都可以（mp3、m4a、wav、mp4…）。同音字可能打錯，用之前看一遍。文字可以貼到「做報告」或「做簡報」。</p>
         </div>
         {data && <Results jobs={data.jobs} kind="transcribe" reload={load} say={say} />}
       </>}

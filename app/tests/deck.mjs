@@ -46,6 +46,8 @@ for (const family of ['stage', 'block', 'paper']) {
   // 2026-12-23: 「回到那一杯」 matched no page (the closing page has no tag and another title) and lost its page number
   const close = numberAgenda([{ layout: 'cover' }, { layout: 'agenda', items: [{ title: '為什麼', page: 3 }, { title: '回到那一杯', page: 4 }] }, { tag: '01 為什麼', title: 'x' }, { layout: 'closing', title: '那杯又淡又澀的奶茶' }])
   ok('目錄 keeps the AI page when no page matches', close[1].items.map((x) => x.page).join() === '3,4', close[1].items.map((x) => x.page).join())
+  const each = numberAgenda([{ layout: 'agenda', items: [{ title: '開場問題', page: 2 }, { title: '請人要多少', page: 3 }, { title: '用 AI 要多少', page: 4 }] }, { layout: 'statement' }, { tag: '01 人事行情' }, { tag: '02 卡住點' }])
+  ok('目錄 one item per page keeps the pages in order', JSON.stringify(each[0].items.map((x) => x.page)) === '[2,3,4]' && each[2].tag === '02 人事行情' && each[3].tag === '03 卡住點')
   const wild = numberAgenda([{ layout: 'agenda', items: [{ title: '甲', page: 99 }] }, { title: '乙' }])
   ok('目錄 drops an AI page that does not exist', wild[0].items[0].page === undefined)
 }

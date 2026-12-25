@@ -1315,12 +1315,12 @@ route('POST', '/api/report/requirements', async (req) => {
   if (!found) return { ok: false, error: 'AI 沒有給出看得懂的結果，可以再按一次。' }
   return { ok: true, found, cut: info.text.length > 20000 }
 })
-route('POST', '/api/outline', async (req) => { // step 1 of 創作室: one AI call, the user reads and edits the result
+route('POST', '/api/outline', async (req) => { // step 1 of 做報告: one AI call, the user reads and edits the result
   const b = await json(req)
   if (!b.brief?.trim()) return { ok: false, error: '請先寫下需求。' }
   const ids = (b.knowledgeIds || []).map(Number)
   const cards = ids.length ? all(`SELECT title, category, rule FROM knowledge WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) : []
-  const kind = b.kind || '簡報大綱'
+  const kind = b.kind || '報告'
   const r = await runAI({ task: `大綱：${kind}`, prompt: b.plain ? PLAIN_OUTLINE({ brief: b.brief }) : OUTLINE({ kind, brief: b.brief, cards, skeleton: b.skeleton }), provider: b.provider })
   if (!r.ok) return r
   let outline = null; try { outline = cleanOutline({ ...JSON.parse(r.text.match(/\{[\s\S]*\}/)[0]), plain: !!b.plain }) } catch {}
@@ -1334,7 +1334,7 @@ route('POST', '/api/create', async (req) => {
   if (more) b.brief = b.brief + String.fromCharCode(10, 10) + more
   const ids = (b.knowledgeIds || []).map(Number)
   const cards = ids.length ? all(`SELECT title, category, rule FROM knowledge WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) : []
-  const kind = b.kind || '簡報大綱'
+  const kind = b.kind || '報告'
   const r = await runAI({ task: `創作：${kind}`, prompt: CREATE(kind, b.brief, cards, { skeleton: b.skeleton, outline: cleanOutline(b.outline) }), provider: b.provider })
   if (!r.ok) return r
   const title = b.title?.trim() || b.brief.trim().slice(0, 24)

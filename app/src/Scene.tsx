@@ -5,7 +5,7 @@ export type PageKey = 'guide' | 'decks' | 'videos' | 'studio' | 'knowledge' | 'o
 // Hotspots in % of the house illustration. `page` opens a real feature; `fun` is a small interaction.
 type Spot = { k: string; x: number; y: number; w: number; h: number; label: string; sub: string; page?: PageKey }
 export const SPOTS: Spot[] = [
-  { k: 'desk', x: 67.1, y: 23.3, w: 16.7, h: 12.8, label: '電腦桌', sub: '創作室', page: 'studio' },
+  { k: 'desk', x: 67.1, y: 23.3, w: 16.7, h: 12.8, label: '電腦桌', sub: '做報告', page: 'studio' },
   { k: 'shelf', x: 9.0, y: 16.4, w: 5.1, h: 21.2, label: '書櫃', sub: '能做什麼', page: 'knowledge' },
   { k: 'tv', x: 31.8, y: 49.0, w: 12.3, h: 12.6, label: '電視', sub: '成果展示', page: 'outputs' },
   { k: 'door', x: 52.6, y: 52.9, w: 7.8, h: 15.3, label: '大門', sub: '做影片', page: 'videos' },

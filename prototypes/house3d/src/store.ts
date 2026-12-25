@@ -12,7 +12,7 @@ export interface FurnitureInfo {
 }
 
 export const FURNITURE: Record<FurnitureId, FurnitureInfo> = {
-  desk: { id: 'desk', name: '電腦桌', feature: '創作室', description: '用知識庫裡的做法產生新作品（簡報、報告、影片）。', status: 'planned' },
+  desk: { id: 'desk', name: '電腦桌', feature: '做報告', description: '用知識庫裡的做法產生新作品（簡報、報告、影片）。', status: 'planned' },
   bookshelf: { id: 'bookshelf', name: '書櫃', feature: '知識庫', description: '分析參考作品後整理出的可重用知識卡。', status: 'planned' },
   tv: { id: 'tv', name: '電視', feature: '成果展示', description: '看做好的作品與評估結果。', status: 'planned' },
   door: { id: 'door', name: '大門', feature: '匯入參考作品', description: '把 PPTX、PDF、圖片放進參考庫，交給 AI 分析。', status: 'planned' },

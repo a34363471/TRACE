@@ -72,6 +72,13 @@ def key_out(img, color=None, tol=40.0, shadow_tol=70.0):
     return Image.fromarray(rgba, "RGBA")
 
 
+def flat_edges(img, tol=12.0):
+    """Share of the four edges that is one flat colour. A character on a plain background is close to 1; a full scene is far below."""
+    rgb = np.array(img.convert("RGB")).astype(np.float32)
+    edge = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    return float((np.sqrt(((edge - np.median(edge, axis=0)) ** 2).sum(axis=1)) <= tol).mean())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
@@ -81,7 +88,12 @@ def main():
     ap.add_argument("--shadow-tol", type=float, default=70.0)
     a = ap.parse_args()
     color = tuple(int(v) for v in a.color.split(",")) if a.color else None
-    out = key_out(Image.open(a.src), color, a.tol, a.shadow_tol)
+    img = Image.open(a.src)
+    # a whole scene (a room, a poster) has no plain background: cutting it would punch holes in the picture, so nothing is written
+    if color is None and flat_edges(img) < 0.5:
+        print("kept: no flat background")
+        return
+    out = key_out(img, color, a.tol, a.shadow_tol)
     out.save(a.dst)
     print("saved", a.dst, out.size)
 

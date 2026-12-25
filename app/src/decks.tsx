@@ -120,7 +120,7 @@ export function DeckViewer({ title, url, onClose }: { title: string; url: string
   }, [onClose])
   return createPortal(<div className="sgal" onClick={onClose}><div className="sgal-box viewer" onClick={(e) => e.stopPropagation()}>
     <header className="sgal-top"><div><b>{title}</b><span>← → 或下面的按鈕換頁，點畫面也可以</span></div><button className="btn small ghost" onClick={onClose}>關閉</button></header>
-    <iframe id="deckview" title={title} src={url} sandbox="allow-scripts allow-fullscreen" allow="fullscreen" style={{ width: "100%", aspectRatio: "16/9", maxHeight: "calc(100vh - 200px)", border: 0, background: "#000" }} />
+    <iframe id="deckview" title={title} src={url} sandbox="allow-scripts allow-fullscreen" allow="fullscreen" style={{ display: "block", width: "min(100%, calc((100vh - 200px) * 16 / 9))", aspectRatio: "16/9", margin: "0 auto", border: 0, background: "#000" }} />
     <div className="row" style={{ justifyContent: "center", padding: 10 }}><button className="btn small ghost" onClick={() => turn("trace-prev")}>‹ 上一頁</button><button className="btn small" onClick={() => turn("trace-next")}>下一頁 ›</button></div></div></div>, document.body)
 }
 

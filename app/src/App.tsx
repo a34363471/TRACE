@@ -125,7 +125,7 @@ export default function App() {
 
       <div className="ui">
         <header className="top">
-          <div className="logo paper in"><div className="mark"><img src="/art/logo.png" alt="" /></div><div><b>TRACE</b><small>你的創作小屋</small></div></div>
+          <div className="logo paper in"><div className="mark"><img src="/art/logo.png" alt="" /></div><div><b>TRACE</b><small>你的一人工作室</small></div></div>
           <div className="hud paper in">
             <div><div className="time">{now.toTimeString().slice(0, 5)}</div><div className="day">{now.toLocaleDateString(lang === 'en' ? 'en-US' : 'zh-TW', { month: 'long', day: 'numeric', weekday: 'short' })}</div></div>
             {/* the left card with 今天的 AI 用量 is covered while a page is open: the same numbers, small, up here */}
@@ -165,7 +165,7 @@ export default function App() {
             <div className="tiles">{QUICK.map((q) => <button key={q.label} className="tile" onClick={() => { if (q.label === '做報告') try { sessionStorage.setItem('trace-studio-kind', '報告') } catch { /* private mode */ } openPage(q.page) }}><img src={`/art/icons/${q.icon}.png`} alt="" /><b>{q.label}</b></button>)}</div>
           </section>
           <section className="card paper in"><span className="tape blue" />
-            <h3 className="t">我的小屋</h3>
+            <h3 className="t">我的工作室</h3>
             <div className="counts">
               {([['knowledge', '圖鑑', 'books'], ['tools', '小工具做的', 'sprout'], ['outputs', '成果', 'gallery']] as const).map(([k, l, ic]) => (
                 <button key={k} onClick={() => openPage(k)}><img src={`/art/icons/${ic}.png`} alt="" /><b>{state?.counts[k === 'knowledge' ? 'skills' : k] ?? '—'}</b><small>{l}</small></button>
@@ -196,7 +196,7 @@ export default function App() {
           <div className="plate">
             <img className="peek" src="/art/mood/wave.png" alt="" />
             <h1>TRACE</h1>
-            <div className="rib">～ 你的創作小屋 ～</div>
+            <div className="rib">～ 你的一人工作室 ～</div>
             <div className="start">點一下·開始</div>
           </div>
         </div>

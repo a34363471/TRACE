@@ -2,11 +2,11 @@
 
 <img src="app/public/art/logo.png" alt="TRACE" width="110">
 
-# TRACE・你的創作小屋
+# TRACE・你的一人工作室
 
 **做簡報、寫報告、做影片、配樂、生圖，點一點就好，不用自己寫提示詞。**
 
-裝在自己電腦上的 AI 創作小屋（AI Creative Studio）
+裝在自己電腦上的 AI 一人工作室：文書自己來，影片也自己來
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-5b8def?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-22.5%2B-6cc24a?style=flat-square)
@@ -15,7 +15,7 @@
 
 [快速開始](#-快速開始) ・ [能做什麼](#-能做什麼) ・ [資源包](#-資源包) ・ [學校展示](SETUP.md)
 
-<img src="docs/readme/home-day.jpg" alt="TRACE 首頁：兩層樓的小屋" width="900">
+<img src="docs/readme/home-day.jpg" alt="TRACE 一人工作室首頁" width="900">
 
 *點房間裡的東西，就打開那個功能*
 
@@ -41,7 +41,7 @@
 | 房間裡的東西 | 功能 | 你會得到 |
 |---|---|---|
 | 🗄️ **收納櫃** | **做簡報** | 打主題、挑 32 種風格之一，先看大綱，再做出 HTML（有動畫）＋ PPTX（可編輯），逐頁自動檢查 |
-| 🖥️ **電腦桌** | **寫報告** | 報告、影片腳本、社群貼文；套學校 Word 範本，封面、目錄、格式都保留 |
+| 🖥️ **電腦桌** | **做報告** | 說要寫什麼 → 看過大綱 → 下載 Word 或 PDF；可以套學校或公司的 Word 樣板。也能寫社群貼文和影片腳本 |
 | 🚪 **大門** | **做影片** | 用主題做片、照腳本做片、剪自己的素材、學一支影片的剪法、畫手繪動畫短片 |
 | 🌱 **陽台花台** | **小工具** | 錄自己的聲音、唸稿、AI 配樂、生圖改圖、貼圖、語音轉文字（在本機做，不花 AI 額度） |
 | 📺 **電視** | **成果展示** | 看作品、下載；每個作品旁邊的「做法」記著提示詞和步驟 |
@@ -62,9 +62,25 @@
 
 ### 也有夜晚模式
 
-<img src="docs/readme/home-night.jpg" alt="夜晚模式的小屋" width="900">
+<img src="docs/readme/home-night.jpg" alt="夜晚模式的一人工作室" width="900">
 
 </div>
+
+## 💰 一個月差多少
+
+| 做法 | 每月 | 來源 |
+|---|---:|---|
+| 請一位行政助理（平均月薪） | NT$35,000 | [104 薪資情報](https://guide.104.com.tw/salary/cat/2002001000?type=catjobs&salary=monthly)（2026/12/21 更新） |
+| 請一位剪輯師（平均月薪） | NT$41,000 | [104 薪資情報](https://guide.104.com.tw/salary/cat/2013002000?type=catjobs&salary=monthly)（2026/12/21 更新） |
+| Claude Pro 月繳，搭配 TRACE | NT$630 | [Claude 定價頁](https://claude.com/pricing)（含稅，2026/12/26 查詢） |
+
+這是用薪資行情做的估算，沒有算獎金、勞健保、勞退、電腦和電費。AI 做的是初稿和剪輯，確認內容、跟客戶溝通還是要人來。
+
+## 🏗️ 系統架構
+
+<div align="center"><img src="docs/readme/architecture.png" alt="TRACE 三層架構：畫面、本機伺服器、雲端 AI 與本機工具" width="760"></div>
+
+寫字的工作交給雲端 AI（用你自己的帳號），配音、配樂、生圖、聽寫、剪輯都在自己的電腦上跑。
 
 ## 🤝 誠實原則
 
@@ -116,7 +132,7 @@
 |---|---|
 | 簡報、網頁設計 | `huashu-design`、`theme-factory`、`impeccable` |
 | 影片、動畫 | `stage-tutorial-style`（介紹片）、`tutorial-editing-style`（直式短片）、`huashu-motion`、`huashu-art-motion`、`animation-screenwriter`、`claude-animation-base-native`、`video-research-and-skill-library` |
-| 角色 | `spritfy-character`（小屋裡的像素角色） |
+| 角色 | `spritfy-character`（工作室裡的像素角色） |
 | 文件 | `docx`、`pptx`、`xlsx`、`pdf` |
 | 3D | `threejs-*`（6 個） |
 | 其他 | `prompt-master`（寫提示詞）、`find-skills`（找新的 Skill）、`skill-creator`（做 Skill） |
@@ -132,7 +148,7 @@
   - `providers.mjs`：所有 AI 呼叫都經過這一層，Claude／Codex CLI 以隔離方式執行，每次呼叫都寫進帳本。
   - `index.mjs`：API 和檔案服務。
 - `app/src/`：React 畫面。
-  - `Scene.tsx`：小屋、熱點、角色。
+  - `Scene.tsx`：首頁場景、熱點、角色。
   - `pages.tsx`：各功能頁。
   - `App.tsx`：主畫面、開場、深色模式。
 - 資料放在 `%LOCALAPPDATA%\TRACE`（或搬過來後的 `data/`），不會上傳到 GitHub；使用者自己的檔案在 `我的檔案/`。
@@ -156,4 +172,4 @@
 - 給別人安裝用的安裝檔
 - 正式的使用者測試
 
-`prototypes/` 是之前的 3D 小屋和首頁樣張，留著參考。
+`prototypes/` 是之前的 3D 首頁和樣張，留著參考。

@@ -32,7 +32,7 @@ const EXAMPLE = `[開場] 作品做完了 / 做法呢？
 AI 幫你做完{作品}
 [畫面 1 0-8] 1 先填主題
 做簡報，先{填上主題} | For slides, type a topic
-[結尾] TRACE / AI 創作小屋
+[結尾] TRACE / 你的一人工作室
 現在就試試看`
 
 // the edited cuts have no learned style card: their preview is the newest video this PC made with that cut

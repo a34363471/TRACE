@@ -24,6 +24,6 @@ export function bringBack(b: Back, value: unknown) { write('trace-back:' + b.key
 /** what was brought back for this key (read once) */
 export function takeBack<T>(key: string): T | null { const v = read<T>('trace-back:' + key); if (v !== null) write('trace-back:' + key, null); return v }
 
-/** answers typed for an outline's missing items, kept per deck / per 創作室 draft while the user goes to look them up */
+/** answers typed for an outline's missing items, kept per deck / per 做報告 draft while the user goes to look them up */
 export const answersOf = (key: string) => read<Record<string, string>>('trace-missing:' + key) || {}
 export const saveAnswers = (key: string, v: Record<string, string> | null) => write('trace-missing:' + key, v)

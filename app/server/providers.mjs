@@ -180,7 +180,7 @@ export async function runAI({ task, prompt, system = '', format = null, provider
     return { ok: false, error: blocked, callId: Number(info.lastInsertRowid) }
   }
   // one AI call at a time: a second job waits its turn (up to 10 minutes) instead of failing at once.
-  // Found 2026-12-10: a deck and a 創作室 post started together, and the deck failed halfway with this message.
+  // Found 2026-12-10: a deck and a 做報告 post started together, and the deck failed halfway with this message.
   // While it waits it is listed in waitingTasks() and onWait(text) tells the job's own screen (e.g. a deck card) who it waits for.
   if (running) {
     const me = { task, since: Date.now() }

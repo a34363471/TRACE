@@ -1,4 +1,4 @@
-// Story skeleton picker and outline editor, shared by 做簡報 and 創作室 (the AI-facing rules live in server/story.mjs).
+// Story skeleton picker and outline editor, shared by 做簡報 and 做報告 (the AI-facing rules live in server/story.mjs).
 import { useState } from 'react'
 import { answersOf, askFor, saveAnswers, type Back } from './handoff'
 export type Outline = { hook: string; points: string[]; closing: string; plain?: boolean; missing?: string[] }
